@@ -56,7 +56,9 @@ sub-issues are written when it is next, not before.
   xcrun devicectl device process launch --device <UDID> se.carlsmeister.strive
   ```
 
-  The free Apple ID signs for 7 days; reinstall at least weekly.
+  The free Apple ID signs for 7 days; reinstall at least weekly. This is the development
+  copy. The copy in daily use is installed through SideStore and refreshed on the phone
+  (ADR 0009). It is a different app with its own data.
 - **Tests:** `./gradlew :shared:testAndroidHostTest` (JVM), `./gradlew :shared:iosSimulatorArm64Test`
   (iOS simulator).
 - **Lint:** `./gradlew lint`, both modules. **Coverage:** `./gradlew :shared:koverHtmlReport`, report
