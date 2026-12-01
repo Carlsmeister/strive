@@ -1,6 +1,6 @@
 # 0001. The iOS route: Compose Multiplatform, built in Xcode, signed with a free Apple ID
 
-- Status: accepted
+- Status: accepted; the daily app's install route superseded by 0009
 - Date: 2026-10-26
 - Issue: #12
 
