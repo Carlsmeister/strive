@@ -25,11 +25,8 @@ logged in another app. One real session in Strive is recorded (2026-10-30), befo
 | | Work | Why | How often | Issue |
 |---|---|---|---|---|
 | ☐ | **Logged sets stay as logged** (list below) | Loses or changes logged data | 0 of 1 Strive sessions; 2 of 6 logged sessions carry an RIR | #92 |
-| ☐ | **A distance set holds weight and time as well as metres**, and the library gets the missing stations (wall balls, sandbag lunges) | Only metres can be logged, so a sled push or a farmer's carry cannot | 3 of 6 sessions | #93 |
-| ☐ | **An added-weight field for bodyweight exercises** | The boards draw "+10 kg × 9"; no field writes it. Blocks #46 | 11 of 98 sessions | #94 |
+| ☐ | **The dock takes every value a set has:** weight and time on a distance set, added weight on a bodyweight set. The library gets the missing stations (wall balls, sandbag lunges) | A sled push, a farmer's carry or a weighted dip cannot be logged. Blocks #46 | 3 of 6 sessions; added weight in 11 of 98 | #93 |
 | ☐ | **Back up and restore the database file** through the share sheet. Export formats stay in #70 | Lost data: the app has no copy of its own outside the phone, and it is how the log moves between the Xcode and SideStore copies | 0 of 1 | #95 |
-| ☐ | **Store the unit with the logged weight** | Lost data once #63 ships a unit setting. Blocks #63 | 0 of 1 | #87 |
-| ☐ | **A bar set to None can be set back** | One tap removes plates for that exercise until the database is reset | 0 of 1 | #89 |
 | ☐ | **Run the iOS tests on `dev`, nightly** | They run only on pull requests to `main`. Confirm the macOS cost for a public repository, and raise the 30-minute limit | Ran on 0 of the 16 pull requests merged since 2026-10-27 | A commit, no issue |
 
 ### What #92 covers
@@ -45,6 +42,11 @@ Loses or changes data:
   100 kg × 5 becomes +100 × 5 on a bodyweight exercise (`App.kt:240`, `data/Sessions.kt:328`).
 - Log sets, skip that exercise, finish: with no other exercise the only offer is to discard the
   workout (`workout/WorkoutScreen.kt:305`).
+
+Merged into it on 2026-12-23: Finish follows the working sets, as the header does (was #76); a
+bar set to None can be set back (was #89); a swap across units is refused once a set is logged,
+and the unit menu says that logged numbers stay (was #87). ADR 0007 stands: a unit per exercise,
+and nothing is converted.
 
 Small fixes in the same files, in the same pull request:
 
@@ -63,13 +65,16 @@ needs another app for gym sessions.
 
 | | Step | Issue | Add to its scope |
 |---|---|---|---|
-| ◐ | 6 Rest timer, notification, Live Activity | #43 | **Give the rest one owner first**, outside the composables, that starts, changes, ends and stores it. Fixes four defects: correcting a logged set restarts the rest; the buzz is missed unless the card shows; the rest outlives its set and its workout; a killed app loses it |
-| ◐ | 7 Summary, session detail, History | #59 | Give the previous column its own query: every set written rereads all finished workouts, twice (`workout/WorkoutScreen.kt:252`, `:991`). Count RIR against working sets only. Settle #76 |
-| ☐ | Strength export for the training log | #70, split | Moved up from step 23. The reader on the other side is not built |
-| ◐ | 8 Library and own exercises | #60 | |
-| ☐ | 9 Templates | #44 | |
+| ☐ | The type scale matches the boards | #81 | First, because every new screen is compared with its board: about 39 of the 107 rows in `deviations-42.md` concern text width or placement |
+| ☐ | **Spike: read a Suunto run from Apple Health** | #66 | Depends on nothing, and decides whether #65 is in version 1. 5 of 7 logged runs carry watch or heart-rate data |
+| ◐ | 6 Rest timer and notification | #43 | **Give the rest one owner first**, outside the composables, that starts, changes, ends and stores it. Fixes four defects: correcting a logged set restarts the rest; the buzz is missed unless the card shows; the rest outlives its set and its workout; a killed app loses it |
+| ☐ | The rest's Live Activity | #97 | Split from #43. A spike first; nothing waits for it |
+| ◐ | 7 Summary, session detail, History | #59 | Give the previous column its own query: every set written rereads all finished workouts, twice (`workout/WorkoutScreen.kt:252`, `:991`). Count RIR against working sets only |
+| ☐ | Strength export for the training log | #70, part 1 | Moved up from step 23. The reader on the other side is not built |
+| ◐ | 8 Library and own exercises | #60 | Merging two exercises waits: 0 duplicates among 553 names |
+| ☐ | 9 Templates | #44 | Metres and time as targets: 3 of 6 sessions need them |
 | ☐ | 10 Template editor | #61 | The keypad is private to `workout/Dock.kt` and has to be extracted |
-| ◐ | Exercise data | #40 | Fields and prompts exist for all 553. None is marked verified; start with the 91 marked as Carl's. No illustrations. Before corrections ship, keep Carl's step, bar and unit apart from the seeded fields: changing one sets `edited`, and that exercise then takes no more corrections |
+| ◐ | Exercise data | #40 | Fields and prompts exist for all 553. None of 553 is marked verified; Carl checks step, bar and type on the 91 marked as his, and the rest when he meets a fault. No illustrations. Before corrections ship, keep Carl's step, bar and unit apart from the seeded fields: changing one sets `edited`, and that exercise then takes no more corrections |
 
 ## Phase 2 · Programme and progress
 
@@ -80,31 +85,34 @@ Exit: **checkpoint 3.** Carl's verdict on all of strength.
 | ☐ | 11 Hints and progression | #45 | |
 | ☐ | 12 Programme and the week | #47 | |
 | ☐ | 13 Programme screen | #62 | |
-| ☐ | 14 You, Settings, plates | #63 | **Blocked by #87.** Its "bodyweight e1RM" criterion belongs to #46 |
-| ☐ | 15 Records | #46 | Needs #94 |
+| ☐ | 14 You, Settings, plates | #63 | No language setting and no default unit: 0 of 104 sessions use lb, and the phone sets the language |
+| ☐ | Import the Strong history | #98 | New. 98 of 104 gym sessions are only there, and records without them are false. Take a backup (#95) first |
+| ☐ | 15 Records | #46 | Needs #93 and #98. Takes bodyweight e1RM from #63 |
 | ☐ | 16 Progress · Strength | #64 | |
 
 ## Phase 3 · Running
 
-Exit: a real run with the screen locked, within ±3 % of a reference (#5).
+Exit: a real run is in Strive, its distance within ±3 % of a reference (#5).
+
+**The spike in phase 1 decides the way in.** If a Suunto run arrives from Apple Health with its
+route, #65 moves after version 1. If it does not, #65 comes first here. ADR 0001 says HealthKit is
+allowed on the free account; that a route arrives, or that it works in the SideStore copy, is not
+verified.
 
 | | Step | Issue | Add to its scope |
 |---|---|---|---|
-| ☐ | 17 Record a run | #65 | **Smooth the fixes before summing distance.** The spike measured +9.7 % raw (#11), and #65 does not mention it. Save fixes as they arrive, so a killed app keeps the run |
-| ☐ | 18 Devices and Apple Health | #66 | |
+| ☐ | 18 Apple Health | #66 | Takes over #27. Never writes a workout the watch has already saved |
+| ☐ | 17 Record a run | #65 | **Only if the spike fails.** Smooth the fixes before summing distance: the raw sum was +9.7 % (#11). Save fixes as they arrive |
 | ☐ | 19 Run summary | #67 | |
-| ☐ | 20 Map and flyover | #68 | |
-| ☐ | 21 Gear | #52 | |
 | ☐ | 22 Progress · Running | #69 | |
 
 ## Phase 4 · Version 1 done
 
 | | Step | Issue |
 |---|---|---|
-| ☐ | 23 The rest of export: runs, CSV, GPX | #70 |
-| ☐ | 24 Home, onboarding, hints | #71 |
-| ☐ | Visual leftovers | #73, #74, #77, #81, #86 |
-| ☐ | Build warnings | #75 |
+| ☐ | 23 The rest of export: runs, CSV, GPX | #70, part 2 |
+| ☐ | 24 Home. Onboarding and hints are out: 0 of 1 users is new | #71 |
+| ☐ | Menus at the boards' width and place | #86 |
 | ☐ | A full pass on Android: no run is recorded since PR #53 | Definition of Done |
 | ☐ | `dev` to `main`, with the iOS checks green | Carl merges |
 
@@ -114,5 +122,8 @@ proposal until Carl approves it.
 
 ## After version 1
 
-Import (#7), sync (#8), watches (#27), more activity types (#26), nutrition (#9). None is
-broken into sub-issues yet.
+The full-screen map and flyover (#68), gear (#52), and recording with GPS (#65) if the spike works.
+Then import from other apps (#7), walks, hikes and rides (#26), and nutrition (#9).
+
+Closed in the review on 2026-12-23: sync through a server (#8), since #95 gives a backup, and
+#74, #75 and #77, which nothing in use meets. Each says why.
