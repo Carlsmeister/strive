@@ -40,6 +40,8 @@ Definition of Done and the architecture decision records.
 5. Running
 6. Export
 
+**The order today and what blocks what:** [`docs/roadmap.md`](docs/roadmap.md).
+
 After version 1: import, Supabase sync, nutrition. Each step is a parent issue; its
 sub-issues are written when it is next, not before.
 
