@@ -668,7 +668,7 @@ internal fun SetRow(
             letter?.let { Tag(it, Modifier.padding(end = 8.dp)) }
             // A distance set's three values wrap beside its three cells rather than lose the time.
             Text(prev?.let { setText(it, type, sv) } ?: "–", style = MaterialTheme.typography.bodyMedium.board(),
-                color = colors.onSurfaceVariant, maxLines = if (type == ExerciseType.Distance) 3 else 1, overflow = TextOverflow.Ellipsis)
+                color = colors.onSurfaceVariant, maxLines = if (type == ExerciseType.Distance) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
         }
         texts.forEachIndexed { i, v ->
             // An optional value not given is left blank, not a dash waiting for a value; VoiceOver reads its column's name instead.

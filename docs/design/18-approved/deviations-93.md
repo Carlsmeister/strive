@@ -7,7 +7,7 @@ list. Labels are quoted in kg; an exercise in lb reads lb.
 | Board | Element | Difference | Reason | Owner |
 |---|---|---|---|---|
 | WO-02-s10td | Walking Lunge's row | Three value columns (kg, m, Time), the optional two blank until given, where the board draws "m" alone | A distance set records weight and time too, and only the metres are required | Carl to settle |
-| None (no board draws it) | Previous on a distance row | "28 × 40 m · 0:45", on up to three lines | Three values do not fit one line beside three cells, and the time is not to be lost | Carl to settle |
+| None (no board draws it) | Previous on a distance row | "28 × 40 m · 0:45", on as many lines as it needs | Three values do not fit one line beside three cells, and the time is not to be lost | Carl to settle |
 | None (no board draws it) | The focus card for a distance set | "28 kg × 40 m · 0:45", wrapping onto further lines when it does not fit | The card shows every value given, and wraps by whole values | Carl to settle |
 | None (no board draws it) | The dock for a distance set | Weight, Distance, Time and Rest two by two; Weight and Time are optional | Four fields do not fit one row | Carl to settle |
 | None (no board draws it) | The dock for a time exercise | Time and Rest side by side, and Time typed as minutes and seconds | A time exercise has no RIR, so Rest stands among the fields, and Time reads as Rest does | Carl to settle |
