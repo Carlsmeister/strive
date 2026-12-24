@@ -468,8 +468,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
                                     Box(Modifier.edge(superset).bleed(6.dp).padding(top = top, bottom = 1.5.dp).animateItem(placementSpec = place)) {
                                         SwipeToDelete(RowShape, onDelete = { scope.launch { sessions.deleteSet(s.id) } }) {
                                             SetRow(
-                                                "set ${e.name} ${i + 1}", badge, s, e.type, current = s.id == current, prev = previousOf(e.sets, i, previous[e.exerciseId]),
-                                                number = numberAsWorking(e.sets, i),
+                                                "set ${e.name} ${i + 1}", badge, s, e.type, e.unitIn(defaultUnit), current = s.id == current,
+                                                prev = previousOf(e.sets, i, previous[e.exerciseId]), number = numberAsWorking(e.sets, i),
                                                 onKind = { kind -> scope.launch { sessions.setKind(s.id, kind) } },
                                                 onOpen = { f -> tap { edit(s.id, f) } },
                                                 onCheck = {

@@ -117,8 +117,10 @@ class DockTest {
         assertEquals("9", setText(log(Value.Reps to "9"), type, swedish = false))
         assertEquals("+10 × 9", setText(log(Value.Weight to "10"), type, swedish = false))
         assertEquals("9", setText(log(Value.Weight to "⌫"), type, swedish = false))
-        // Typed or stepped down to 0 is no added weight either.
-        log(Value.Weight to "10")
+        // Stepped down or typed to 0 is no added weight either.
+        val ten = log(Value.Weight to "10")
+        val fields = typedInto(type, ten)
+        assertNull(ten.entered(type, listOf(fields[0].step(-10.0, '.')) + fields.drop(1)).weight)
         val none = log(Value.Weight to "0")
         assertNull(none.weight)
         assertEquals("9", setText(none, type, swedish = false))

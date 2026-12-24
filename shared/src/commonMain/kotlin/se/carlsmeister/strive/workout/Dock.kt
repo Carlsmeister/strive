@@ -110,7 +110,7 @@ import strive.shared.generated.resources.dock_rest_after
 import strive.shared.generated.resources.dock_set
 import strive.shared.generated.resources.dock_warmup
 
-/** The values a set of each type records, in the order Nästa walks them (Q16). Weight's label depends on the exercise (#58). */
+/** The values a set can record. Weight's label depends on the exercise (#58). */
 internal enum class Value(val label: StringResource?, val decimals: Boolean) {
     Weight(null, true), Reps(Res.string.field_reps, false),
     Seconds(Res.string.col_seconds, false), Metres(Res.string.field_metres, true),
@@ -118,6 +118,7 @@ internal enum class Value(val label: StringResource?, val decimals: Boolean) {
     Rest(Res.string.rest, false),
 }
 
+/** The values a set of each type records, in the order Nästa walks them (Q16). */
 internal fun values(type: ExerciseType): List<Value> = when (type) {
     ExerciseType.WeightReps, ExerciseType.BodyweightReps -> listOf(Value.Weight, Value.Reps)
     ExerciseType.Reps -> listOf(Value.Reps)

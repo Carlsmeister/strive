@@ -578,12 +578,12 @@ internal fun ColumnLabels(type: ExerciseType, unit: WeightUnit, perSide: Boolean
  */
 @Composable
 internal fun SetRow(
-    tag: String, badge: String, set: WorkoutSet, type: ExerciseType, current: Boolean, prev: WorkoutSet?, number: Int,
+    tag: String, badge: String, set: WorkoutSet, type: ExerciseType, unit: WeightUnit, current: Boolean, prev: WorkoutSet?, number: Int,
     onKind: (SetKind) -> Unit, onOpen: (Int?) -> Unit, onCheck: () -> Unit, guard: (() -> Unit) -> Unit = { it() }, letter: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val sv = swedish
-    val values = cells(set, type, sv)
+    val texts = cells(set, type, sv)
     var menu by remember { mutableStateOf(false) }
     val reduceMotion = StriveTheme.reduceMotion
     val scope = rememberCoroutineScope()
@@ -668,18 +668,20 @@ internal fun SetRow(
             Text(prev?.let { setText(it, type, sv) } ?: "–", style = MaterialTheme.typography.bodyMedium.board(),
                 color = colors.onSurfaceVariant, maxLines = if (type == ExerciseType.Distance) 3 else 1, overflow = TextOverflow.Ellipsis)
         }
-        values.forEachIndexed { i, v ->
+        texts.forEachIndexed { i, v ->
+            // An optional value not given is left blank, not a dash waiting for a value; VoiceOver reads its column's name instead.
+            val blank = if (v == null && values(type)[i].optional(type)) stringResource(columns(type, unit = unit)[i]) else null
             Box(
-                Modifier.width(cellWidth(values.size, i)).height(34.dp).clip(RoundedCornerShape(10.dp))
+                Modifier.width(cellWidth(texts.size, i)).height(34.dp).clip(RoundedCornerShape(10.dp))
                     .background(when { set.done -> Color.Transparent; current -> colors.surfaceContainerHigh; else -> colors.surface })
-                    .clickable { onOpen(i) }.testTag("$tag cell $i"),
+                    .clickable { onOpen(i) }.then(if (blank != null) Modifier.semantics { contentDescription = blank } else Modifier)
+                    .testTag("$tag cell $i"),
                 contentAlignment = Alignment.Center,
             ) {
-                val reps = type.hasRir() && i == values.lastIndex
+                val reps = type.hasRir() && i == texts.lastIndex
                 Text(
                     buildAnnotatedString {
-                        // An optional value not given is left blank, not a dash waiting for a value.
-                        append(v ?: if (values(type)[i].optional(type)) "" else "–")
+                        append(v ?: if (blank != null) "" else "–")
                         if (reps) set.rir?.let {
                             // A 7 sp space is about 2 pt, `.cell small`'s margin; the text keeps its space so it still reads "8 @2".
                             withStyle(SpanStyle(fontSize = 7.sp)) { append(" ") }
