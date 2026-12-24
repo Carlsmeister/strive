@@ -48,9 +48,10 @@ Carl typed.
 - **Not built: nothing converts stored weights when the unit behind them changes.** Changing an
   exercise's unit in WO-12 rereads its logged weights: the number stays, and the sheet says so,
   "Weights already logged keep their numbers." (#87, closed into #92). A swap never rereads a
-  logged set: `Sessions.swap` refuses another type or unit once a set is logged, and before that
-  it clears the planned weight (#92). Changing the app default still rereads every exercise whose
-  unit is null. Nothing writes `weight_unit` yet; #63 must pin them first, as the next bullet says.
+  logged set: once a set is logged, `Sessions.swap` refuses another type or unit, and a time per
+  side for a time in total or the other way round; before that it clears the planned weight (#92).
+  Changing the app default still rereads every exercise whose unit is null. Nothing writes
+  `weight_unit` yet; #63 must pin them first, as the next bullet says.
 - **#63 must pin null units to the old default before it changes the default,** in the same
   transaction: `UPDATE exercise SET unit = :old WHERE unit IS NULL`. Without it, the first
   switch to lb turns every logged 100 kg into 100 lb.

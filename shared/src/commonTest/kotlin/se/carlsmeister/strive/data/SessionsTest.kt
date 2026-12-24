@@ -21,8 +21,8 @@ class SessionsTest {
     @AfterTest
     fun clean() = deleteFileDatabase(file)
 
-    private fun StriveDatabase.exercise(name: String, type: String = "weight_reps"): Long {
-        exerciseQueries.insertSeed(name, "", "chest", "", "Horisontell press", "Skivstång", type, false, 2.5, 20.0, "strength", "", "", "", "")
+    private fun StriveDatabase.exercise(name: String, type: String = "weight_reps", perSide: Boolean = false): Long {
+        exerciseQueries.insertSeed(name, "", "chest", "", "Horisontell press", "Skivstång", type, perSide, 2.5, 20.0, "strength", "", "", "", "")
         return exerciseQueries.all().executeAsList().first { it.name == name }.id
     }
 
@@ -410,6 +410,52 @@ class SessionsTest {
         assertFalse(sessions.swap(bench.id, kg))
         assertEquals(bench, sessions.only())
         assertTrue(sessions.swap(bench.id, lb))
+    }
+
+    private suspend fun SqlSessions.holdOf45(db: StriveDatabase, perSide: Boolean, done: Boolean): SessionExercise {
+        add(start("Pass", 0), listOf(db.exercise("Hold", "time", perSide)))
+        saveSet(only().sets.single().copy(seconds = 45, rest = 90, done = done))
+        return only()
+    }
+
+    @Test
+    fun aLoggedTimeInTotalRefusesASwapToOnePerSide() = runTest {
+        val (db, sessions) = sessions()
+        val plank = sessions.holdOf45(db, perSide = false, done = true)
+        assertFalse(sessions.swap(plank.id, db.exercise("Side Plank", "time", perSide = true)))
+        assertEquals(plank, sessions.only())
+    }
+
+    @Test
+    fun aLoggedTimePerSideRefusesASwapToOneInTotal() = runTest {
+        val (db, sessions) = sessions()
+        val sidePlank = sessions.holdOf45(db, perSide = true, done = true)
+        assertFalse(sessions.swap(sidePlank.id, db.exercise("Plank", "time")))
+        assertEquals(sidePlank, sessions.only())
+    }
+
+    @Test
+    fun aLoggedTimePerSideFollowsASwapToAnotherPerSide() = runTest {
+        val (db, sessions) = sessions()
+        val sidePlank = sessions.holdOf45(db, perSide = true, done = true)
+        assertTrue(sessions.swap(sidePlank.id, db.exercise("Copenhagen Plank", "time", perSide = true)))
+        assertEquals("Copenhagen Plank" to sidePlank.sets, sessions.only().let { it.name to it.sets })
+    }
+
+    @Test
+    fun aLoggedWeightFollowsASwapThatChangesPerSide() = runTest {
+        val (db, sessions) = sessions()
+        val bench = sessions.benchAt100(db, done = true)
+        assertTrue(sessions.swap(bench.id, db.exercise("Single-arm Row", perSide = true)))
+        assertEquals("Single-arm Row" to bench.sets, sessions.only().let { it.name to it.sets })
+    }
+
+    @Test
+    fun beforeALogATimeSwapThatChangesPerSideKeepsItsSeconds() = runTest {
+        val (db, sessions) = sessions()
+        val plank = sessions.holdOf45(db, perSide = false, done = false)
+        assertTrue(sessions.swap(plank.id, db.exercise("Side Plank", "time", perSide = true)))
+        assertEquals("Side Plank" to plank.sets, sessions.only().let { it.name to it.sets })
     }
 
     @Test

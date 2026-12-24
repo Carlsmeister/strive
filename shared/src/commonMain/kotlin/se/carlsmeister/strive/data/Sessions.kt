@@ -208,8 +208,8 @@ internal interface Sessions {
 
     /**
      * Swaps the exercise for another, keeping its sets (Q8). False, with nothing changed, when a set is logged and the other exercise is
-     * of another type or its weights read in another unit (#92). Before the first log such a swap keeps only what still holds: never the
-     * weight, and of the rest what the new type records.
+     * of another type, its weights read in another unit, or both record time and only one is per side (#92). Before the first log such a
+     * swap keeps only what still holds: never the weight, and of the rest what the new type records.
      */
     suspend fun swap(sessionExerciseId: Long, exerciseId: Long): Boolean
 
@@ -342,7 +342,9 @@ internal class SqlSessions(
             val from = workout.exercises.first { it.id == sessionExerciseId }
             val to = database.exerciseQueries.byId(exerciseId).executeAsOne()
             val type = ExerciseType.of(to.type)
-            if (from.type != type || from.unitIn(default) != (WeightUnit.of(to.unit) ?: default)) {
+            // Per side changes what is on screen for a time only, so no other type is held back by it.
+            val perSideDiffers = type == ExerciseType.Time && from.perSide != to.per_side
+            if (from.type != type || from.unitIn(default) != (WeightUnit.of(to.unit) ?: default) || perSideDiffers) {
                 if (from.sets.any { it.done }) return@transactionWithResult false
                 val countsReps = type in setOf(ExerciseType.WeightReps, ExerciseType.BodyweightReps, ExerciseType.Reps)
                 for (set in from.sets) {
