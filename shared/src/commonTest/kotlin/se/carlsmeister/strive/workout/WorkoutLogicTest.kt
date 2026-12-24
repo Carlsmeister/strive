@@ -120,6 +120,22 @@ class SummaryTest {
         assertNull(best(exercise(ExerciseType.WeightReps, set(done = false))))
     }
 
+    /** At one weight the longer distance wins, and at one distance the faster set; a set with no time loses to one with (#93). */
+    @Test
+    fun theBestDistanceSetIsTheHeaviestThenTheLongestThenTheFastest() {
+        fun carry(weight: Double?, metres: Double, seconds: Int?) = WorkoutSet(0, weight = weight, metres = metres, seconds = seconds, done = true)
+        fun bestOf(vararg sets: WorkoutSet) = best(exercise(ExerciseType.Distance, *sets))
+        assertEquals(carry(30.0, 20.0, 60), bestOf(carry(28.0, 40.0, 30), carry(30.0, 20.0, 60)))
+        assertEquals(carry(28.0, 50.0, 40), bestOf(carry(28.0, 40.0, 60), carry(28.0, 50.0, 40)))
+        assertEquals(carry(28.0, 40.0, 45), bestOf(carry(28.0, 40.0, 50), carry(28.0, 40.0, 45), carry(28.0, 40.0, null)))
+    }
+
+    @Test
+    fun theBestTimedSetIsStillTheLongest() {
+        fun hold(seconds: Int) = WorkoutSet(0, seconds = seconds, done = true)
+        assertEquals(hold(60), best(exercise(ExerciseType.Time, hold(45), hold(60), hold(30))))
+    }
+
     @Test
     fun volumeConvertsLbSetsIntoTheDefaultUnit() {
         val w = workout.copy(
@@ -195,6 +211,25 @@ class FormatTest {
             cardCells(WorkoutSet(0, weight = 10.0, reps = 9), ExerciseType.BodyweightReps, swedish = false))
         // A weight exercise keeps its empty weight, which Log waits for.
         assertEquals(listOf(IndexedValue(0, null), IndexedValue(1, "8")), cardCells(WorkoutSet(0, reps = 8), ExerciseType.WeightReps, swedish = false))
+    }
+
+    /** Metres are the only value a distance set must have; the weight comes before them and the time after (#93). */
+    @Test
+    fun aDistanceSetReadsEveryValueItHas() {
+        fun text(set: WorkoutSet, swedish: Boolean = false) = setText(set, ExerciseType.Distance, swedish)
+        assertEquals("28 × 40 m · 0:45", text(WorkoutSet(0, weight = 28.0, metres = 40.0, seconds = 45)))
+        assertEquals("250 m · 1:10", text(WorkoutSet(0, metres = 250.0, seconds = 70)))
+        assertEquals("102,5 × 25 m", text(WorkoutSet(0, weight = 102.5, metres = 25.0), swedish = true))
+        assertEquals("400 m", text(WorkoutSet(0, metres = 400.0)))
+        assertEquals("–", text(WorkoutSet(0)))
+    }
+
+    /** The dock's time fields hold minutes past 59: restSeconds reads one colon. */
+    @Test
+    fun aTimeInMinutesReadsBackPastAnHour() {
+        assertEquals("0:45", minutes(45))
+        assertEquals("62:03", minutes(3723))
+        for (s in listOf(0, 45, 3600, 3723, 6000)) assertEquals(s, restSeconds(minutes(s)))
     }
 
     @Test
@@ -361,6 +396,15 @@ class RestTest {
     fun aRestStepIsFifteenSecondsAndNeverBelowZero() {
         assertEquals("2:15", restStep(Field("2:00"), 15).text)
         assertEquals("0:00", restStep(Field("0:10"), -15).text)
+    }
+
+    @Test
+    fun aRestStepsPastAnHourInMinutes() = assertEquals("60:05", restStep(Field("59:50"), 15).text)
+
+    @Test
+    fun aTimeFieldTakesAFifthDigitAndTheRestDoesNot() {
+        assertEquals("100:00", "10000".fold(Field("")) { f, k -> restKey(f, k, digits = 5) }.text)
+        assertEquals("10:00", "10000".fold(Field("")) { f, k -> restKey(f, k) }.text)
     }
 
     @Test
