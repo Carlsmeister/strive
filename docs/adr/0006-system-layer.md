@@ -109,6 +109,7 @@ font noise.
   spacing.
 - **Limit: the cut follows the nominal size.** With a larger text size on the iPhone, the
   optical size chosen for the nominal size scales with the text, and so does the tracking. A
-  number that `TextAutoSize` shrinks to fit keeps the nominal size's cut and tracking too.
+  number that `TextAutoSize` shrinks to fit keeps the nominal size's cut too, and its tracking
+  scales with the number.
 - **Revisit when** a screen's issue adopts the components: delete its private part, and
   re-shoot that screen beside its board.
