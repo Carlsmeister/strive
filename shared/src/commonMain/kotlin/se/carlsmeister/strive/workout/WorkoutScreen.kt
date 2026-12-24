@@ -310,7 +310,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     fun finishAs(how: Finish) = scope.launch {
         toasts.settle()
         // The card's pick is only on screen until its set is logged, and the sheet can log it as it stands.
-        focus?.let { (e, i) -> e.sets[i] }?.takeIf { it.rir != focusRir }?.let { sessions.saveSet(withPick(it, current, focusRir)) }
+        if (how == Finish.LogAsTheyStand) focus?.let { (e, i) -> e.sets[i] }?.takeIf { it.rir != focusRir }?.let { sessions.saveSet(withPick(it, current, focusRir)) }
         sessions.finish(w.id, how, now())
         onFinished(w.id)
     }

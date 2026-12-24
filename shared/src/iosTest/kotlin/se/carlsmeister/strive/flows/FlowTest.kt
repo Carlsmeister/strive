@@ -583,6 +583,24 @@ class FlowTest {
         waitUntilTrue { open().logged == 0 }
     }
 
+    /** The pause after a ✓ holds the card's Log too, but not another row's ✓. */
+    @Test
+    fun rightAfterACheckTheCardsLogWaitsAndAnotherRowsCheckLogs() = flow {
+        benchReady(2)
+        val second = open().exercises.single().sets[1].id
+        test.mainClock.autoAdvance = false
+        test.onNode(rowsCheck(1)).performClick()
+        untilShown(cardsLog(2))
+        graph.rest.value = null
+        test.mainClock.advanceTimeBy(32) // the rest card leaves the screen, clear of the rows
+        test.onNode(cardsLog(2)).performClick()
+        assertNull(graph.rest.value) // a log starts its rest at once, before its write lands
+        test.onNode(rowsCheck(2)).performClick()
+        assertEquals(second, graph.rest.value?.setId)
+        test.mainClock.autoAdvance = true
+        waitUntilTrue { open().logged == 2 }
+    }
+
     /** Back closes the dock and drops what was typed, as a tap outside does; the next Back minimises the workout (#92). */
     @Test
     fun backClosesTheDockAndLeavesTheWorkout() = flow {

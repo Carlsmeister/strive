@@ -145,7 +145,7 @@ private fun WorkoutSet.write(v: Value, d: Double?) = when (v) {
 private fun Value.parse(f: Field) = if (this == Value.Rest) restSeconds(f.text)?.toDouble() else f.value
 
 /**
- * The logging dock (#17 S3, D3, K3): closed until a set is tapped, closed again by its grabber or a tap outside. The fields show
+ * The logging dock (#17 S3, D3, K3): closed until a set is tapped, closed again by its grabber, a tap outside or Back. The fields show
  * − and + until one is tapped; then the keypad takes over and Nästa walks the fields, becoming Logga › on the last (Q16). Opened
  * from a rest line it changes without logging: [logs] false, and its button says Spara. With a bar, the bar line loads the weight field
  * from the gym's [plates] and its menu changes the bar through [onBar] (#48, WO-04-new).
@@ -222,7 +222,7 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
             .onSizeChanged { height = it.height.toFloat() }
             .graphicsLayer { translationY = drag.value }
             .glass(haze, StriveTheme.glass, thick = true, shape = DockShape)
-            // Taps on the dock itself stay in it; only a tap outside closes it. Not clickable, which would merge the dock into one
+            // Taps on the dock itself stay in it; a tap outside closes it, as Back does. Not clickable, which would merge the dock into one
             // element for VoiceOver and hide the grabber's Stäng behind an empty action.
             .pointerInput(Unit) { detectTapGestures { } }
             .navigationBarsPadding()
