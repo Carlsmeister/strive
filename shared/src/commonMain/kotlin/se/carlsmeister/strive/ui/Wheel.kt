@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import se.carlsmeister.strive.theme.sized
 import kotlin.math.abs
 
 /**
@@ -69,8 +70,8 @@ internal fun Wheel(values: List<String>, selected: Int, onSelect: (Int) -> Unit,
                 ) {
                     Text(
                         value, Modifier.alpha(when (far) { 0 -> 1f; 1 -> 0.55f; else -> 0.3f }),
-                        color = if (far == 0) colors.onSurface else colors.onSurfaceVariant, fontSize = size, lineHeight = size,
-                        fontWeight = FontWeight.Normal, style = MaterialTheme.typography.bodyLarge.css(), // `400 22px/1`, proportional figures
+                        color = if (far == 0) colors.onSurface else colors.onSurfaceVariant,
+                        fontWeight = FontWeight.Normal, style = MaterialTheme.typography.bodyLarge.css().sized(size, size), // `400 22px/1`, proportional figures
                     )
                 }
             }

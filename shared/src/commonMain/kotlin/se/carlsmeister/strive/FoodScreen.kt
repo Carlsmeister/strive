@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.ui.ActionButton
@@ -53,7 +52,7 @@ internal fun FoodScreen(padding: PaddingValues) {
             LargeTitle(stringResource(Res.string.tab_food))
             // shortcut: read once per composition, so past midnight the date stays yesterday's until Food recomposes; take it from the shell's clock once that ticks without a workout open.
             Text(dayHeading(local(now())), color = colors.onSurfaceVariant,
-                style = type.bodyMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
+                style = type.bodyMedium.copy(fontFeatureSettings = null))
         }
         Column(
             Modifier.fillMaxWidth().background(colors.surface, MaterialTheme.shapes.large).padding(vertical = space.s32, horizontal = space.s16),
@@ -62,11 +61,11 @@ internal fun FoodScreen(padding: PaddingValues) {
         ) {
             Icon(StriveIcons.Food, contentDescription = null, Modifier.size(44.dp), tint = colors.onSurfaceVariant)
             Text(stringResource(Res.string.food_later_title), textAlign = TextAlign.Center,
-                style = type.titleMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
+                style = type.titleMedium.copy(fontFeatureSettings = null))
             // `.empty p`'s max-width: 30ch, which Chrome resolves to 283.4 px in body-medium's 15 px.
             // shortcut: fixed at 15 px's 30ch, so a larger text size wraps onto more lines than 30ch would; measure "0" in the style when that matters.
             Text(stringResource(Res.string.food_later_body), Modifier.widthIn(max = 283.dp), color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
-                style = type.bodyMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
+                style = type.bodyMedium.copy(fontFeatureSettings = null))
             // The food log (EL-17) is a later issue: the one deviation SH-05 allows.
             ActionButton(stringResource(Res.string.food_log_later), onClick = {}, Modifier.fillMaxWidth().padding(top = space.s8), kind = ActionKind.Tinted)
         }

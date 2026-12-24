@@ -157,6 +157,7 @@ import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.settle
+import se.carlsmeister.strive.theme.sized
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.add_exercises
 import strive.shared.generated.resources.add_set
@@ -641,7 +642,7 @@ private fun BoxScope.ToastOverlay(toast: WorkoutToast?, onUndo: () -> Unit) {
 private fun AddButton(text: String, height: androidx.compose.ui.unit.Dp, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier = Modifier,
                       letter: String? = null, onClick: () -> Unit) =
     Btn(onClick, modifier.fillMaxWidth().heightIn(min = height), container = MaterialTheme.colorScheme.surface, shape = shape) {
-        Text("+", Modifier.padding(end = 6.dp), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Normal),
+        Text("+", Modifier.padding(end = 6.dp), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal).sized(18.sp, 22.sp),
             color = MaterialTheme.colorScheme.primary)
         letter?.let { Tag(it, Modifier.padding(end = 6.dp)) }
         Text(text, style = MaterialTheme.typography.titleSmall)
@@ -813,7 +814,7 @@ private fun ExerciseNote(label: String, text: String) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val style = MaterialTheme.typography.bodySmall.board()
-        Text(label, Modifier.alignByBaseline(), style = style.copy(fontSize = 12.sp, lineHeight = 16.sp), fontWeight = FontWeight.SemiBold, color = grey)
+        Text(label, Modifier.alignByBaseline(), style = style.sized(12.sp, 16.sp), fontWeight = FontWeight.SemiBold, color = grey)
         Text(text, Modifier.alignByBaseline(), style = style, color = grey)
     }
 }

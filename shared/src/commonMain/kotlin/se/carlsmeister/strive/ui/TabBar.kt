@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.FixedTextSize
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.ShapeFull
@@ -160,7 +159,7 @@ private fun RowScope.Tab(item: TabItem) {
         Icon(item.icon, null, Modifier.size(StriveTheme.sizes.icon), tint = color)
         val type = MaterialTheme.typography.labelSmall
         // `.tab` sets `font:`, which resets `.strive`'s tabular-nums.
-        val style = type.copy(fontWeight = if (item.selected) FontWeight(600) else type.fontWeight, fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+        val style = type.copy(fontWeight = if (item.selected) FontWeight(600) else type.fontWeight, fontFeatureSettings = null)
         Text(item.label, color = color, style = style, maxLines = 1, softWrap = false)
     }
 }

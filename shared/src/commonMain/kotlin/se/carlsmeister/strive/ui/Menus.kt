@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.StriveIcons
@@ -144,7 +143,7 @@ private const val LINE = "menu-line"
 internal const val MENU_ICON = "menu-icon"
 
 /** Text whose CSS rule sets `font:` (`.mrow`, `.alert h2`, `.asheet .row`), which resets `.strive`'s tabular-nums. */
-internal fun TextStyle.css() = copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+internal fun TextStyle.css() = copy(fontFeatureSettings = null)
 
 /**
  * `.mrow`: [text] left, a 20 dp [icon] or a [tail] right. [danger] is `.mrow.danger`, in error. A non-null [checked] adds `.lead`'s

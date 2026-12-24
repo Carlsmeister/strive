@@ -31,7 +31,6 @@ import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
@@ -39,10 +38,10 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveTheme
+import se.carlsmeister.strive.theme.sized
 import kotlin.math.roundToInt
 
 /** `.btn.filled` is a view's one primary action; `.btn` (Tinted) everything else; `.btn.danger` names what goes; `.btn.text` is bare. */
@@ -83,7 +82,7 @@ internal fun ActionButton(
     ) {
         val style = if (bare) type.bodyLarge else if (small) type.titleSmall else type.labelLarge
         // `.btn`, `.btn.small` and `.btn.text` set `font:`, which resets `.strive`'s tabular-nums.
-        Text(text, color = content, style = style.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox),
+        Text(text, color = content, style = style.copy(fontFeatureSettings = null),
             textAlign = TextAlign.Center, softWrap = !small)
     }
 }
@@ -200,7 +199,7 @@ internal fun MorePill(label: String, onClick: () -> Unit, modifier: Modifier = M
         contentAlignment = Alignment.Center,
     ) {
         // `700 17px/1`: the line box is the font size.
-        val style = TextStyle(fontWeight = FontWeight(700), fontSize = size, lineHeight = size, letterSpacing = 1.sp, lineHeightStyle = CssLineBox)
+        val style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight(700)).css().sized(size, size, 1.sp)
         Text("⋯", Modifier.clearAndSetSemantics { contentDescription = label }, color = colors.onPrimaryContainer, style = style)
     }
 }

@@ -31,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveIcons
@@ -69,7 +68,7 @@ internal fun NavBar(
             },
             middle = {
                 // `.nav h1`, `.back`, `.navtext`, `.lt h1`, `.wtb .mid .wn` and `small` set `font:`, which resets `.strive`'s tabular-nums.
-                Text(title, style = type.titleMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox), textAlign = TextAlign.Center,
+                Text(title, style = type.titleMedium.copy(fontFeatureSettings = null), textAlign = TextAlign.Center,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             end = {
@@ -93,7 +92,7 @@ internal fun BackLabel(parent: String, onBack: () -> Unit, modifier: Modifier = 
     ) {
         Icon(StriveIcons.Back, contentDescription = null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
         Text(parent, color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox),
+            style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = null),
             softWrap = false, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 
@@ -107,7 +106,7 @@ internal fun NavText(label: String, onClick: () -> Unit, modifier: Modifier = Mo
     ) {
         val style = if (bold) MaterialTheme.typography.labelLarge else MaterialTheme.typography.bodyLarge
         Text(label, color = if (dim) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
-            style = style.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox), softWrap = false)
+            style = style.copy(fontFeatureSettings = null), softWrap = false)
     }
 
 /** `.lt`, a root screen's large title (Home, Plan, You, the workout's name) with [actions] at the end. */
@@ -118,7 +117,7 @@ internal fun LargeTitle(title: String, modifier: Modifier = Modifier, actions: @
         horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8), verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, Modifier.weight(1f),
-            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
+            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = null))
         actions()
     }
 
@@ -160,12 +159,12 @@ internal fun WorkoutBar(
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(name.orEmpty(), Modifier.weight(1f, fill = false),
-                                style = type.titleMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox),
+                                style = type.titleMedium.copy(fontFeatureSettings = null),
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             MorePill(stringResource(Res.string.workout_options), onMenu, small = true)
                         }
                         if (sub != null) Text(sub, color = colors.onSurfaceVariant,
-                            style = type.bodyMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
+                            style = type.bodyMedium.copy(fontFeatureSettings = null))
                     }
                 }
             },
@@ -178,7 +177,7 @@ internal fun WorkoutBar(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(stringResource(Res.string.finish), color = if (allLogged) colors.onPrimary else colors.onSurface,
-                            style = type.titleSmall.copy(lineHeightStyle = CssLineBox), softWrap = false)
+                            style = type.titleSmall, softWrap = false)
                     }
                 }
             },

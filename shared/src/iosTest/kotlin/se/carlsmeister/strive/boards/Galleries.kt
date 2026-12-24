@@ -46,9 +46,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import se.carlsmeister.strive.data.LocalAppGraph
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
+import se.carlsmeister.strive.theme.sized
 import se.carlsmeister.strive.ui.Accent
 import se.carlsmeister.strive.ui.ActionButton
 import se.carlsmeister.strive.ui.ActionKind
@@ -99,7 +99,7 @@ import se.carlsmeister.strive.workout.progress
 internal fun IconsBoard() = Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     val colors = MaterialTheme.colorScheme
     // `.cap` at the card's 10 px: label-medium's 16 sp line box and weight, a smaller size.
-    val cap = MaterialTheme.typography.labelMedium.copy(fontSize = 10.sp, lineHeightStyle = CssLineBox)
+    val cap = MaterialTheme.typography.labelMedium.sized(10.sp, 16.sp)
     StriveIcons.all.chunked(6).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (name, icon) ->

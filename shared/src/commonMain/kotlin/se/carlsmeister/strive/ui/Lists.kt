@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
 
@@ -81,7 +80,7 @@ internal fun ListRow(
             RowTone.Danger -> colors.error
         }
         // `.row` sets `font:`, which resets `.strive`'s tabular-nums; `.val` inherits the reset.
-        val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+        val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = null)
         Text(text, Modifier.weight(1f), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
         if (value != null || chevron) {
             Row(horizontalArrangement = Arrangement.spacedBy(space.s4), verticalAlignment = Alignment.CenterVertically) {
@@ -134,13 +133,13 @@ internal fun ListGroup(title: String, modifier: Modifier = Modifier, footnote: S
         Text(
             title, Modifier.padding(horizontal = StriveTheme.spacing.s16).semantics { heading() },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox),
+            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = null),
         )
         content()
         if (footnote != null) Text(
             footnote, Modifier.padding(horizontal = StriveTheme.spacing.s16),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox),
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = null),
         )
     }
 }

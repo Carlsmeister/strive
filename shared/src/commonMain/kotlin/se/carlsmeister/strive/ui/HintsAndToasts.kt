@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveTheme
 
@@ -54,7 +53,7 @@ internal fun Toast(
 ) {
     val colors = MaterialTheme.colorScheme
     // `.toast` sets `font:`, which resets `.strive`'s tabular-nums.
-    val style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+    val style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = null)
     Row(
         modifier.inverseBox(ShapeFull).semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp, vertical = 10.dp),
         // Centred, for a toast drawn wider than its content (WO-02-s16's `justify-content: center`).
@@ -99,7 +98,7 @@ internal fun Hint(
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     // `.hint b`, `p` and `.got` each set `font:`, which resets `.strive`'s tabular-nums.
-    val titleStyle = type.titleSmall.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+    val titleStyle = type.titleSmall.copy(fontFeatureSettings = null)
     Column(
         modifier.widthIn(max = 270.dp).inverseBox(MaterialTheme.shapes.medium)
             // `::after`: a 14 dp square turned 45°, 6 dp past the edge (its middle 1 dp inside it), in the box's fill and with no shadow.
@@ -112,7 +111,7 @@ internal fun Hint(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(title, color = colors.inverseOnSurface, style = titleStyle)
-        Text(text, color = colors.inverseOnSurface, style = type.bodySmall.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
+        Text(text, color = colors.inverseOnSurface, style = type.bodySmall.copy(fontFeatureSettings = null))
         Box(
             Modifier.align(Alignment.End).touchTall().pressable(true, onDismiss).heightIn(min = 32.dp).padding(horizontal = 4.dp),
             contentAlignment = Alignment.Center,
