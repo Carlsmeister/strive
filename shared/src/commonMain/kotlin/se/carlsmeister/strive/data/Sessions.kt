@@ -342,7 +342,7 @@ internal class SqlSessions(
             val from = workout.exercises.first { it.id == sessionExerciseId }
             val to = database.exerciseQueries.byId(exerciseId).executeAsOne()
             val type = ExerciseType.of(to.type)
-            // Per side changes what is on screen for a time only, so no other type is held back by it.
+            // Per side changes how a logged set reads for a time only, so no other type is held back by it.
             val perSideDiffers = type == ExerciseType.Time && from.perSide != to.per_side
             if (from.type != type || from.unitIn(default) != (WeightUnit.of(to.unit) ?: default) || perSideDiffers) {
                 if (from.sets.any { it.done }) return@transactionWithResult false
