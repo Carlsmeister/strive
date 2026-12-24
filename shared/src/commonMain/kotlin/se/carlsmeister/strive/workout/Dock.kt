@@ -60,7 +60,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -401,11 +400,12 @@ private fun NumberField(
                 .padding(vertical = space.s4),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
-            // A large text size shrinks the number instead of cutting it; weighted, it leaves the caret its room.
+            // A number too wide for its field shrinks instead of losing a digit, to 12 dp at least: in sp the smallest size would grow
+            // with the text size, past what fits. Weighted, it leaves the caret its room.
             val style = MaterialTheme.typography.titleLarge.board()
             Text(
                 text.ifEmpty { "–" }, Modifier.weight(1f, fill = false).alignByBaseline(), style = style, maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize),
+                autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 12.dp.toSp() }, maxFontSize = style.fontSize),
                 color = if (text.isEmpty()) colors.onSurfaceVariant else colors.onSurface,
             )
             // `.caret`: 2 × 20 in primary, 1 after the number, its foot 4 under the baseline (`vertical-align: -4px`).
