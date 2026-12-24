@@ -106,6 +106,18 @@ class SessionsTest {
     }
 
     @Test
+    fun theActualRestIsStoredAndSurvivesACorrection() = runTest {
+        val driver = memoryDriver()
+        val (db, sessions) = sessions(driver)
+        sessions.add(sessions.start("Pass", 0), listOf(db.exercise("Bench Press BB")))
+        val set = sessions.open().first()!!.exercises.single().sets.single().copy(weight = 80.0, reps = 8, done = true)
+        sessions.saveSet(set)
+        sessions.setActualRest(set.id, 95)
+        sessions.saveSet(set.copy(reps = 9))
+        assertEquals(95L, driver.executeQuery(null, "SELECT actual_rest_seconds FROM workout_set", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value)
+    }
+
+    @Test
     fun aWorkoutKilledMidSessionReopensWithItsLoggedSets() = runTest {
         val first = fileDriver(file, StriveDatabase.Schema)
         val (db, sessions) = sessions(first)

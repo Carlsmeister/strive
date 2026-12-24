@@ -1,0 +1,2 @@
+-- Version 6 to 7: the seconds actually rested after a set (#43); null until the next set is logged.
+ALTER TABLE workout_set ADD COLUMN actual_rest_seconds INTEGER;

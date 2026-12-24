@@ -48,12 +48,13 @@ class MigrationTest {
 
     @Test
     fun migrationLeavesUnitNull() = runTest {
-        // A real version-5 file: today's schema without the unit column, so reopening it runs 5.sqm. Created with today's
-        // schema alone, no migration would run.
+        // A real version-5 file: today's schema without the unit and actual-rest columns, so 5.sqm and 6.sqm run on it. Created
+        // with today's schema alone, no migration would run.
         val old = fileDriver(name, StriveDatabase.Schema)
         StriveDatabase(old).exerciseQueries.insertSeed("Bench Press BB", "", "chest", "", "Horisontell press", "Skivstång", "weight_reps",
             false, 2.5, 20.0, "strength", "", "", "", "")
         old.execute(null, "ALTER TABLE exercise DROP COLUMN unit", 0)
+        old.execute(null, "ALTER TABLE workout_set DROP COLUMN actual_rest_seconds", 0)
         old.execute(null, "PRAGMA user_version = 5", 0)
         old.close()
 
@@ -62,6 +63,30 @@ class MigrationTest {
             val bench = SqlExercises(StriveDatabase(migrated)).all().first().single()
             assertNull(bench.unit)
             assertEquals(2.5 to 20.0, bench.step to bench.bar)
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun migrationLeavesTheActualRestNull() = runTest {
+        // A real version-6 file: today's schema without the actual-rest column, so 6.sqm runs on it.
+        val old = fileDriver(name, StriveDatabase.Schema)
+        val database = StriveDatabase(old)
+        database.exerciseQueries.insertSeed("Bench Press BB", "", "chest", "", "Horisontell press", "Skivstång", "weight_reps",
+            false, 2.5, 20.0, "strength", "", "", "", "")
+        val sessions = SqlSessions(database)
+        sessions.add(sessions.start("Pass", 0), listOf(SqlExercises(database).all().first().single().id))
+        val set = sessions.open().first()!!.exercises.single().sets.single().copy(weight = 80.0, reps = 8, rest = 90, done = true)
+        sessions.saveSet(set)
+        old.execute(null, "ALTER TABLE workout_set DROP COLUMN actual_rest_seconds", 0)
+        old.execute(null, "PRAGMA user_version = 6", 0)
+        old.close()
+
+        val migrated = fileDriver(name, StriveDatabase.Schema)
+        try {
+            assertEquals(set, SqlSessions(StriveDatabase(migrated)).open().first()!!.exercises.single().sets.single())
+            assertNull(migrated.executeQuery(null, "SELECT actual_rest_seconds FROM workout_set", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value)
         } finally {
             migrated.close()
         }
