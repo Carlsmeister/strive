@@ -1,0 +1,174 @@
+package se.carlsmeister.strive.workout
+
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import se.carlsmeister.strive.data.Rest
+import se.carlsmeister.strive.data.SessionExercise
+import se.carlsmeister.strive.data.Sessions
+import se.carlsmeister.strive.data.Settings
+import se.carlsmeister.strive.data.WorkoutSet
+import kotlin.concurrent.Volatile
+
+private const val RUNNING_KEY = "rest_running"
+private const val WAITING_KEY = "rest_waiting"
+
+/** An end noticed later than this passes in silence. */
+private const val RING_WITHIN_MS = 2_000L
+
+/**
+ * The one owner of the running rest (#43): it starts, changes and ends it, rings, tells the phone, and stores it so a killed app comes
+ * back to it. The UI thread calls it while its own work runs on [scope], so a rest is only ever ended by comparing it first: one started
+ * in between is left alone.
+ */
+internal class Resting(
+    private val scope: CoroutineScope,
+    private val sessions: Sessions,
+    private val settings: Settings,
+    private val hidden: StateFlow<Set<Long>>,
+    private val alerts: RestAlerts,
+    private val clock: () -> Long = ::now,
+) {
+    private val current = MutableStateFlow<Rest?>(null)
+    val running: StateFlow<Rest?> = current.asStateFlow()
+
+    /** The latest rest after a set, kept once it ends or is skipped: the next log stores how long it really was. */
+    private val waiting = MutableStateFlow<Rest?>(null)
+
+    /** The latest write of a set, after every one before it. Assigned before the rest it starts, so [sync] never misses it. */
+    private var write: Job? = null
+
+    @Volatile
+    private var visibleSince: Long? = null
+
+    /** Whether the app is on screen, set by [App]: then the owner rings, else the phone's notification does. */
+    var visible: Boolean
+        get() = visibleSince != null
+        set(value) { visibleSince = if (value) visibleSince ?: clock() else null }
+
+    /** How long an ended rest stays; board shots raise it. */
+    var holdMillis = 600L
+
+    /** Starts [rest] in place of the one running; one of 0 seconds or less starts none. */
+    fun start(rest: Rest) {
+        if (rest.seconds <= 0) return
+        if (rest.setId != null) waiting.value = rest
+        current.value = rest
+    }
+
+    /** Saves [set], one of [exercises] as they were before it. Logging it starts its rest (Q10, Q17); a new rest length moves the running one. */
+    fun save(set: WorkoutSet, exercises: List<SessionExercise>, defaultRest: Int) {
+        val at = clock()
+        val old = exercises.firstNotNullOfOrNull { e -> e.sets.firstOrNull { it.id == set.id } }
+        val logged = set.done && old?.done != true
+        val rested = waiting.value?.takeIf { logged && it.setId != set.id }
+        val before = write
+        write = scope.launch {
+            before?.join()
+            sessions.saveSet(set)
+            rested?.setId?.let { sessions.setActualRest(it, ((at - rested.startedAt) / 1_000).toInt()) }
+        }
+        if (logged) {
+            val after = exercises.map { e -> e.copy(sets = e.sets.map { if (it.id == set.id) set else it }) }
+            waiting.value = null
+            // In a superset the rest starts once every set in the round is logged, in either order (choice 6).
+            restAfterLogging(after, set.id)?.let { start(Rest(at, restOf(it, defaultRest), it.id)) }
+        } else if (old != null && restOf(old, defaultRest) != restOf(set, defaultRest) && current.value?.setId == set.id) {
+            change(restOf(set, defaultRest))
+        }
+    }
+
+    /** Gives the running rest a new length from its own start; one already past its new end ends quietly. */
+    fun change(seconds: Int) = current.update { rest -> rest?.copy(seconds = seconds, over = false)?.takeIf { it.endsAt > clock() } }
+
+    fun skip() { current.value = null }
+
+    /** Takes up the rest a killed app left and starts looking after it; once per owner. It outlives a caller cancelled halfway. */
+    suspend fun resume() = resuming.join()
+
+    private val resuming = scope.launch(start = CoroutineStart.LAZY) {
+        val stored = stored(RUNNING_KEY)
+        val storedWaiting = stored(WAITING_KEY)
+        // The phone still has the notice the killed app gave it.
+        handedEnd = stored?.endsAt ?: 0
+        if (stored != null && stored.endsAt > clock()) current.compareAndSet(null, stored)
+        waiting.compareAndSet(null, storedWaiting)
+        scope.launch { current.collect { store(RUNNING_KEY, it) } }
+        scope.launch { waiting.collect { store(WAITING_KEY, it) } }
+        scope.launch { current.collectLatest { rest -> if (rest != null) end(rest) } }
+        scope.launch { combine(current, sessions.open(), hidden) { _, _, _ -> }.collect { sync() } }
+    }
+
+    /** A rest as [store] wrote it; none when it cannot be read. */
+    private suspend fun stored(key: String): Rest? {
+        val parts = settings.get(key).first()?.split(',')?.takeIf { it.size == 3 } ?: return null
+        val setId = parts[2].toLongOrNull()
+        if (setId == null && parts[2].isNotEmpty()) return null
+        return Rest(parts[0].toLongOrNull() ?: return null, parts[1].toIntOrNull() ?: return null, setId)
+    }
+
+    private suspend fun store(key: String, rest: Rest?) =
+        settings.put(key, if (rest == null || rest.over) "" else "${rest.startedAt},${rest.seconds},${rest.setId ?: ""}")
+
+    /** Waits for [rest] to run out and ends it, and takes an ended one off the screen. */
+    private suspend fun end(rest: Rest) {
+        if (rest.over) {
+            delay(holdMillis)
+            current.compareAndSet(rest, null)
+            return
+        }
+        while (true) {
+            val left = rest.endsAt - clock()
+            if (left <= 0) break
+            // A delay stands still while the phone sleeps, so the clock is read again every second.
+            delay(minOf(left, 1_000))
+        }
+        val since = visibleSince
+        if (since != null && since <= rest.endsAt && clock() - rest.endsAt < RING_WITHIN_MS) {
+            if (current.compareAndSet(rest, rest.copy(over = true))) alerts.ring()
+        } else {
+            current.compareAndSet(rest, null)
+        }
+    }
+
+    // Only [sync] uses these once [resuming] is done, one run at a time.
+    private var shown: RestNotice? = null
+    private var handedEnd = 0L
+
+    /** Ends a rest whose set is no longer logged, and keeps the phone's notice in step with the rest and the next set. */
+    private suspend fun sync() {
+        // In this order: the rests first, then the write they came with, then a log that has it.
+        val rest = current.value
+        val waited = waiting.value
+        write?.join()
+        val workout = sessions.open().first()
+        fun holds(r: Rest) = workout != null &&
+            (r.setId == null || workout.exercises.any { e -> !e.skipped && e.sets.any { it.id == r.setId && it.done } })
+        if (waited != null && !holds(waited)) waiting.compareAndSet(waited, null)
+        val kept = rest?.takeIf(::holds)
+        if (kept == null) current.compareAndSet(rest, null)
+
+        if (workout != null && kept != null && !kept.over && kept.endsAt > clock()) {
+            val notice = RestNotice(kept.endsAt, kept.setId == null, nextSet(workout.without(hidden.value)))
+            if (notice != shown) {
+                alerts.show(notice)
+                shown = notice
+                handedEnd = notice.endsAt
+            }
+        } else if (handedEnd > clock()) {
+            // Only while its end is ahead: a rest that ran out is the alarm's to finish, and clearing could cancel it as it fires.
+            alerts.clear()
+            shown = null
+            handedEnd = 0
+        }
+    }
+}

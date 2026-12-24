@@ -270,7 +270,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     val active = w.exercises.filterNot { it.skipped }
     val tags = tags(active)
     // The next set to do is outlined (#17 S3): the first one not logged, in the order the list is lifted, a superset round by round (G2).
-    val focusRound = blocks(active).flatMap(::rounds).firstOrNull { r -> r.any { (e, i) -> !e.sets[i].done } }
+    val focusRound = nextRound(active)
     val focus = focusRound?.first { (e, i) -> !e.sets[i].done }
     // The rest after the focus's round: its own for a set alone, the round's for a superset.
     val focusRest = focusRound?.last()?.let { (e, i) -> restOf(e.sets[i], defaultRest) } ?: defaultRest

@@ -285,4 +285,7 @@
     <string name="dock_warmup">%1$s · Uppvärmning</string>
     <string name="dock_drop">%1$s · Dropset</string>
     <string name="dock_rest_after">%1$s · Vila efter set %2$d</string>
+    <string name="rest_is_over">Vilan är slut</string>
+    <string name="rest_next_set">%1$s · set %2$d av %3$d näst</string>
+    <string name="rest_next">%1$s näst</string>
 </resources>
