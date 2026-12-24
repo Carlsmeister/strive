@@ -119,7 +119,7 @@ private fun foreign(version: Long): ByteArray {
     return files.read("foreign.db")!!
 }
 
-/** [testFiles] that can delete nothing from the first write until they are [freed]. */
+/** [testFiles] whose [STAGED] cannot be deleted from the first write until they are [freed]. */
 private class StuckFiles(private val files: DatabaseFiles = testFiles()) : DatabaseFiles by files {
     var freed = false
     private var written = false
@@ -127,7 +127,7 @@ private class StuckFiles(private val files: DatabaseFiles = testFiles()) : Datab
         files.write(name, bytes)
         written = true
     }
-    override fun delete(name: String) = if (written && !freed) error("$name is stuck") else files.delete(name)
+    override fun delete(name: String) = if (name == STAGED && written && !freed) error("$name is stuck") else files.delete(name)
 }
 
 class RestoreTest {
@@ -285,6 +285,30 @@ class RestoreTest {
         stuck.freed = true
         host.restore(logOf("newer"))
         assertEquals("newer", host.log())
+        host.shut()
+    }
+
+    @Test
+    fun anOldCopyThatCannotBeDeletedDoesNotStopTheAppFromStarting() = runTest {
+        files.write(DATABASE, logOf("now"))
+        val stuck = StuckFiles()
+        stuck.write(STAGED, logOf("new"))
+        val host = AppHost(stuck)
+        assertEquals("now", host.log())
+        assertNotNull(files.read(STAGED))
+        host.shut()
+    }
+
+    @Test
+    fun aSwapThatFailsWithACopyThatCannotBeDeletedOpensTheOldLog() = runTest {
+        files.write(DATABASE, logOf("now"))
+        val stuck = StuckFiles()
+        val host = AppHost(object : DatabaseFiles by stuck {
+            override fun rename(from: String, to: String) = error("disk")
+        })
+        host.restore(logOf("new"))
+        assertEquals(Notice.RestoreFailed, host.notice)
+        assertEquals("now", host.log())
         host.shut()
     }
 }

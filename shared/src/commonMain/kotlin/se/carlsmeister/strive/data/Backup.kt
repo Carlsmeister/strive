@@ -117,7 +117,7 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
             files.wipe(STAGED)
             files.write(STAGED, bytes)
         } catch (_: Exception) {
-            dropCopy()
+            files.dropCopy()
             return Notice.RestoreFailed
         }
         try {
@@ -132,21 +132,16 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
                 driver.close()
             }
         } catch (_: Exception) {
-            dropCopy()
+            files.dropCopy()
             return Notice.CannotOpen
         }
         return null
     }
 
-    /** A copy that cannot be deleted does no harm: no question is up about it, and [stage] writes only after a wipe that worked. */
-    private fun dropCopy() {
-        try { files.wipe(STAGED) } catch (_: Exception) { }
-    }
-
     /** Answers no. */
     internal fun cancel() {
         if (asking == null) return
-        dropCopy() // before the question goes, so nothing new is staged under the wipe
+        files.dropCopy() // before the question goes, so nothing new is staged under the wipe
         asking = null
     }
 
@@ -214,11 +209,20 @@ internal object BackupSchema : SqlSchema<QueryResult.Value<Unit>> by StriveDatab
 
 /**
  * Ends a swap, also one that a kill or an error cut short: with a log in place the one set aside is kept, without one it goes back.
- * Must run before the database is opened, since opening a missing file creates an empty log.
+ * Must run before the database is opened, since opening a missing file creates an empty log. For the same reason a rename that fails
+ * throws, and the next start tries again; a staged copy that cannot be deleted stops nothing.
  */
 internal fun DatabaseFiles.settle() {
     if (exists(ASIDE)) rename(ASIDE, if (exists(DATABASE)) KEPT else DATABASE)
-    wipe(STAGED)
+    dropCopy()
+}
+
+/**
+ * Deletes the staged copy if it can. One left behind is never swapped in later: a swap needs a new answer about a new copy, and that is
+ * written only after a [wipe] that worked.
+ */
+private fun DatabaseFiles.dropCopy() {
+    try { wipe(STAGED) } catch (_: Exception) { }
 }
 
 /** What SQLite may keep beside a database file. */

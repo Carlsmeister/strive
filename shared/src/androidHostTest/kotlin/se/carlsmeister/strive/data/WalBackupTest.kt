@@ -16,12 +16,15 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 
-/** The backup beside a write-ahead log, which only the JVM tests can hold open from outside the app's driver. */
+/** The backup and the swap beside a write-ahead log, which only the JVM tests can hold open from outside the app's driver. */
 class WalBackupTest {
     private val copy = "copy.db"
 
     @BeforeTest
-    fun clean() = listOf(DATABASE, copy).forEach { testFiles().wipe(it) }
+    fun clean() {
+        wipeAll()
+        testFiles().wipe(copy)
+    }
 
     @AfterTest
     fun release() {
@@ -77,5 +80,21 @@ class WalBackupTest {
         assertTrue(shared)
         assertNull(host.notice)
         graph.close()
+    }
+
+    @Test
+    fun aCheckpointThatCannotFinishStopsTheSwap() = runTest {
+        val new = logOf("new")
+        val host = AppHost(testFiles())
+        held { connection ->
+            connection.autoCommit = false
+            connection.countSettings() // its transaction stays open, on a snapshot from before the write
+            host.graph!!.settings.put("log", "now")
+            host.restore(new)
+            assertEquals(Notice.RestoreFailed, host.notice)
+            assertEquals("now", host.log())
+        }
+        assertEquals("now", host.log())
+        host.shut()
     }
 }
