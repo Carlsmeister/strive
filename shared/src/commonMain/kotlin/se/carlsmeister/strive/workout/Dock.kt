@@ -187,7 +187,7 @@ internal fun missing(type: ExerciseType, texts: List<Field>): Int? =
  * − and + until one is tapped; then the keypad takes over and Nästa walks the fields, becoming Logga › on the last (Q16). A type without
  * RIR has Rest among its fields (#93). Opened from a rest line it changes without logging: [logs] false, and its button says Spara. With a
  * bar, the bar line loads the weight field from the gym's [plates] and its menu changes the bar through [onBar] (#48, WO-04-new). Its text grows to
- * twice its size at most: larger, four fields, the keypad and Log do not fit an iPhone's height (#93).
+ * twice its size at most, so that four fields, the keypad and Log fit a portrait iPhone from 812 pt tall; an iPhone SE is too short (#93).
  */
 @Composable
 internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, defaultRest: Int, haze: HazeState, onSave: (WorkoutSet) -> Unit, onClose: () -> Unit,
