@@ -30,7 +30,7 @@ class TypeSitesTest {
     @Test
     fun textsSetWithTheFontShorthandDrawProportionalFigures() {
         val texts = mapOf("the rest countdown" to "Text(clock(left", "15 s" to "Text(\"15 s\"", "the Log label" to "Text(log,",
-            "the plate keys" to "text, Modifier.weight(1f), style")
+            "the plate keys" to "text, Modifier.weight(1f), style", "the add button's label" to "Text(text, style = MaterialTheme.typography.titleSmall")
         val source = lines("src/commonMain/kotlin").map { it.second }
         assertEquals(emptySet(), texts.filterValues { start -> source.filter { it.startsWith(start) }.map { ".board()" in it } != listOf(true) }.keys)
     }

@@ -645,7 +645,7 @@ private fun AddButton(text: String, height: androidx.compose.ui.unit.Dp, shape: 
         Text("+", Modifier.padding(end = 6.dp), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal).sized(18.sp, 22.sp),
             color = MaterialTheme.colorScheme.primary)
         letter?.let { Tag(it, Modifier.padding(end = 6.dp)) }
-        Text(text, style = MaterialTheme.typography.titleSmall)
+        Text(text, style = MaterialTheme.typography.titleSmall.board())
     }
 
 /**
