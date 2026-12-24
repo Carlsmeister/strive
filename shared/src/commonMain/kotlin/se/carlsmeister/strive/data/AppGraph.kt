@@ -5,8 +5,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withContext
 import se.carlsmeister.strive.workout.WorkoutToasts
 import se.carlsmeister.strive.workout.holdFor
 import se.carlsmeister.strive.workout.screenReaderRunning
@@ -15,13 +17,15 @@ import strive.shared.generated.resources.Res
 /** The database file's name on both phones. */
 internal const val DATABASE = "strive.db"
 
-/** Everything the app hands around, built once when it starts and wired by hand (ADR 0005). */
-class AppGraph internal constructor(driver: SqlDriver) {
+/** Everything the app hands around, built when it starts and again after a restore (`AppHost`), and wired by hand (ADR 0005). */
+class AppGraph internal constructor(private val driver: SqlDriver) {
+    /** One query at a time, so whoever holds it ([alone]) knows no other is running (ADR 0010). */
+    private val io = Dispatchers.IO.limitedParallelism(1)
     private val database = StriveDatabase(driver)
-    internal val settings: Settings = SqlSettings(database)
-    private val sqlExercises = SqlExercises(database)
+    internal val settings: Settings = SqlSettings(database, io)
+    private val sqlExercises = SqlExercises(database, io)
     internal val exercises: Exercises = sqlExercises
-    internal val sessions: Sessions = SqlSessions(database)
+    internal val sessions: Sessions = SqlSessions(database, io)
 
     /** The rest counting down, in memory: it outlives the workout screen when the workout is minimised (Q19). */
     internal val rest = kotlinx.coroutines.flow.MutableStateFlow<Rest?>(null)
@@ -33,7 +37,10 @@ class AppGraph internal constructor(driver: SqlDriver) {
     internal var toastHoldMillis = 4_000L
     internal val toasts = WorkoutToasts(scope, sessions::removeExercise) { holdFor(it, toastHoldMillis, screenReaderRunning()) }
 
-    /** Cancels the graph's timers; tests call it when they are done with a graph. */
+    /** Runs [block] on the database's driver while no query of the graph's runs. */
+    internal suspend fun <T> alone(block: (SqlDriver) -> T): T = withContext(io) { block(driver) }
+
+    /** Cancels the graph's timers: before a restore closes the database, and in tests when they are done with a graph. */
     internal fun close() = scope.cancel()
 
     /** Brings the exercise library up to the seed shipped with this build; cheap when it already is. */
