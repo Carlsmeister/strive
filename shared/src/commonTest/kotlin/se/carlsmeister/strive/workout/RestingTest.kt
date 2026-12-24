@@ -317,6 +317,41 @@ class RestingTest {
     }
 
     @Test
+    fun loggingASetWithNoRestEndsTheOneBefore() = runTest {
+        for (free in listOf(false, true)) {
+            val s = setup(visible = true)
+            s.log(1)
+            if (free) s.resting.start(Rest(s.clock(), 180))
+            s.save(s.bench().sets[1].copy(rest = 0, done = true))
+            assertNull(s.resting.running.value)
+            assertEquals(1, s.alerts.cleared)
+            assertEquals(0, s.alerts.rings)
+        }
+    }
+
+    @Test
+    fun anUnfinishedRoundLeavesTheRunningRest() = runTest {
+        val s = setup()
+        s.sessions.superset(s.bench().id, s.pull().id)
+        s.sessions.addSet(s.pull().id)
+        s.log(1)
+        s.save(s.pull().sets[0].copy(reps = 8, done = true))
+        val rest = assertNotNull(s.resting.running.value)
+        s.at(20_000)
+        s.log(2)
+        assertEquals(rest, s.resting.running.value)
+    }
+
+    @Test
+    fun theSecondsRestedAreStoredAcrossAKilledApp() = runTest {
+        val s = killed()
+        s.resting.resume()
+        s.at(95_000)
+        s.log(2)
+        assertEquals(95, s.actualRest(s.bench().sets[0].id))
+    }
+
+    @Test
     fun theSecondsRestedAreStoredWhenTheNextSetIsLogged() = runTest {
         /** What set 1's column holds once set 2 is logged [millis] after it, with [between] done 40 s after it. */
         suspend fun rested(millis: Long, between: (Setup) -> Unit = {}): Long? {

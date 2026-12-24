@@ -27,8 +27,8 @@ private const val RING_WITHIN_MS = 2_000L
 
 /**
  * The one owner of the running rest (#43): it starts, changes and ends it, rings, tells the phone, and stores it so a killed app comes
- * back to it. The UI thread calls it while its own work runs on [scope], so a rest is only ever ended by comparing it first: one started
- * in between is left alone.
+ * back to it. Its own work on [scope] compares a rest before it ends it, so one started in between is left alone; calls from the UI
+ * thread replace the rest outright.
  */
 internal class Resting(
     private val scope: CoroutineScope,
@@ -75,13 +75,16 @@ internal class Resting(
         write = scope.launch {
             before?.join()
             sessions.saveSet(set)
-            rested?.setId?.let { sessions.setActualRest(it, ((at - rested.startedAt) / 1_000).toInt()) }
+            rested?.setId?.let { sessions.setActualRest(it, ((at - rested.startedAt) / 1_000).toInt().coerceAtLeast(0)) }
         }
         if (logged) {
             val after = exercises.map { e -> e.copy(sets = e.sets.map { if (it.id == set.id) set else it }) }
             waiting.value = null
-            // In a superset the rest starts once every set in the round is logged, in either order (choice 6).
-            restAfterLogging(after, set.id)?.let { start(Rest(at, restOf(it, defaultRest), it.id)) }
+            // In a superset the rest starts once every set in the round is logged, in either order (choice 6); until then one running goes on.
+            restAfterLogging(after, set.id)?.let {
+                val rest = Rest(at, restOf(it, defaultRest), it.id)
+                if (rest.seconds > 0) start(rest) else skip()
+            }
         } else if (old != null && restOf(old, defaultRest) != restOf(set, defaultRest) && current.value?.setId == set.id) {
             change(restOf(set, defaultRest))
         }
