@@ -1,11 +1,10 @@
 package se.carlsmeister.strive
 
-import se.carlsmeister.strive.db.StriveDatabase
 import androidx.compose.ui.window.ComposeUIViewController
-import app.cash.sqldelight.driver.native.NativeSqliteDriver
-import se.carlsmeister.strive.data.AppGraph
-import se.carlsmeister.strive.data.DATABASE
+import se.carlsmeister.strive.data.AppHost
+import se.carlsmeister.strive.data.IosDatabaseFiles
 
-private val graph by lazy { AppGraph(NativeSqliteDriver(StriveDatabase.Schema, DATABASE)) }
+/** One host per process: a second one could settle files in the middle of a swap. */
+private val host by lazy { AppHost(IosDatabaseFiles) }
 
-fun MainViewController() = ComposeUIViewController { App(graph) }
+fun MainViewController() = ComposeUIViewController { App(host) }
