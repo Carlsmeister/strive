@@ -126,7 +126,7 @@ class SummaryTest {
         fun carry(weight: Double?, metres: Double, seconds: Int?) = WorkoutSet(0, weight = weight, metres = metres, seconds = seconds, done = true)
         fun bestOf(vararg sets: WorkoutSet) = best(exercise(ExerciseType.Distance, *sets))
         assertEquals(carry(30.0, 20.0, 60), bestOf(carry(28.0, 40.0, 30), carry(30.0, 20.0, 60)))
-        assertEquals(carry(28.0, 50.0, 40), bestOf(carry(28.0, 40.0, 60), carry(28.0, 50.0, 40)))
+        assertEquals(carry(28.0, 50.0, 55), bestOf(carry(28.0, 40.0, 45), carry(28.0, 50.0, 55)))
         assertEquals(carry(28.0, 40.0, 45), bestOf(carry(28.0, 40.0, 50), carry(28.0, 40.0, 45), carry(28.0, 40.0, null)))
     }
 
