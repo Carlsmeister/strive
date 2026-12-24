@@ -697,8 +697,8 @@ internal fun SetRow(
                     },
                     // The font's own line box: Compose gives the 7 and 12 sp runs the 22 pt line too, which deepens the line and lifts
                     // the reps 2 pt. Centred in the 34 pt cell, the natural box puts the baseline where CSS's 22 pt one does.
-                    // A number too wide for its cell shrinks instead of losing a digit. The reps cell's RIR has a size of its own, which does not shrink.
-                    autoSize = if (reps) null else TextAutoSize.StepBased(with(LocalDensity.current) { 10.dp.toSp() }, style.fontSize),
+                    // A number too big for its cell shrinks instead of losing a digit. Not in a cell with an RIR, whose own size would not shrink with it.
+                    autoSize = if (reps && set.rir != null) null else TextAutoSize.StepBased(with(LocalDensity.current) { 10.dp.toSp() }, style.fontSize),
                     style = style, maxLines = 1,
                     color = if (set.done || current) colors.onSurface else colors.onSurfaceVariant,
                 )
