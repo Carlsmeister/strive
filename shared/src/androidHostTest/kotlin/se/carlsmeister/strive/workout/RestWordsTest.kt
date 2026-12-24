@@ -34,6 +34,14 @@ class RestWordsTest {
     @Test
     fun theEndedCardReadsAsTheBoard() = assertEquals("Rest over. Set 3 is yours.", String.format(string("rest_over_set"), 3))
 
+    /** WO-07-menu, WO-07-replace and WO-07-custom. */
+    @Test
+    fun theFreeRestMenuReadsAsTheBoards() {
+        assertEquals("Free rest", string("free_rest"))
+        assertEquals("Replaces the rest running now", string("rest_replaces"))
+        assertEquals("Start", string("rest_start"))
+    }
+
     @Test
     fun aNextSetWithoutANumberIsNamedAlone() {
         val (line, args) = nextLine(nextSet(bench(listOf(WorkoutSet(1, kind = SetKind.Warmup), WorkoutSet(2)))))!!

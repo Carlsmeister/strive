@@ -920,6 +920,19 @@ class FlowTest {
         see(s(Res.string.rest_replaces))
     }
 
+    /** An ended rest stays on screen a moment, and a choice then replaces nothing. */
+    @Test
+    fun theMenuDoesNotReplaceARestThatIsOver() = flow {
+        graph.resting.holdMillis = Long.MAX_VALUE // the ended rest stays for as long as the test looks
+        startWorkout()
+        graph.resting.start(Rest(now(), 1))
+        waitUntilTrue { graph.resting.running.value?.over == true }
+        tapDesc(s(Res.string.free_rest))
+        seeTag("glass-menu")
+        gone(hasText(s(Res.string.rest_replaces)))
+        assertEquals(true, graph.resting.running.value?.over)
+    }
+
     /** WO-07-custom keeps its own look through the shared prompt: the hint, Start, and no clear glyph once a time is typed. Start starts the rest. */
     @Test
     fun theCustomRestTimeHasNoClearGlyph() = flow {
