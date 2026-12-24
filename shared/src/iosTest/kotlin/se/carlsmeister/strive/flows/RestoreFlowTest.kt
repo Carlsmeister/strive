@@ -101,9 +101,13 @@ class RestoreFlowTest {
     private suspend fun ComposeUiTest.restore() {
         askToRestore()
         tap(Res.string.backup_replace)
-        // One condition: the toast goes after 4 seconds.
         val restored = hasText(getString(Res.string.backup_restored))
-        waitFor { shows(restored) && shows(PushA) }
+        // Remembered once seen: the toast's 4 seconds run on the test clock, a frame a check, and may pass before the log is read from disk.
+        var said = false
+        waitFor {
+            said = said || shows(restored)
+            said && shows(PushA)
+        }
     }
 
     @Test

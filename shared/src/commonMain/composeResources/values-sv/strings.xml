@@ -23,7 +23,7 @@
     <string name="backup_undo_body">Den byter plats med allt som finns i Strive nu, även ett öppet pass. Du kan byta tillbaka på samma sätt.</string>
     <string name="backup_undo_confirm">Ta tillbaka</string>
     <string name="backup_undone">Den ersatta loggen är tillbaka</string>
-    <string name="backup_undo_failed">Kunde inte ta tillbaka den. Inget ändrades.</string>
+    <string name="backup_undo_failed">Det gick inte. Inget ändrades.</string>
     <string name="bubble_continue">Fortsätt</string>
     <string name="name_time">%1$s · %2$s</string>
     <string name="bubble_empty">Tomt</string>
