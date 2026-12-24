@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import java.io.File
+import java.io.FileOutputStream
 
 /** [file] finds a database file by name and [driver] opens one: the phone's through a context, the JVM tests' in a temp folder. */
 internal class AndroidDatabaseFiles(
@@ -14,7 +15,10 @@ internal class AndroidDatabaseFiles(
 
     override fun read(name: String) = file(name).takeIf { it.exists() }?.readBytes()
 
-    override fun write(name: String, bytes: ByteArray) = file(name).writeBytes(bytes)
+    override fun write(name: String, bytes: ByteArray) = FileOutputStream(file(name)).use {
+        it.write(bytes)
+        it.fd.sync()
+    }
 
     override fun rename(from: String, to: String) = check(file(from).renameTo(file(to))) { "$from did not become $to" }
 

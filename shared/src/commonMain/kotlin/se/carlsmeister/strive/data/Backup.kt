@@ -32,6 +32,7 @@ internal interface DatabaseFiles {
     /** The file's bytes, or null when there is none. */
     fun read(name: String): ByteArray?
 
+    /** Returns only once [bytes] are on disk, so a power cut after a swap cannot empty the log; throws when it cannot put them there. */
     fun write(name: String, bytes: ByteArray)
 
     /** Puts [from] in [to]'s place in one step; throws when it cannot. */

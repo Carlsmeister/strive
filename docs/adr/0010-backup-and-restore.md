@@ -74,8 +74,8 @@ while the names on disk always say how far a killed swap came.
 - **Disk:** the database folder holds two logs after a restore, and a third while the next
   restore or an undo runs.
 - **A backup holds only the current log,** never the kept one.
-- **A kill loses neither log. A power cut might:** nothing forces the renames to disk, so the
-  moments after a swap are not guarded.
+- **A kill loses neither log. A power cut might:** the staged copy's bytes are forced to disk
+  before the swap, but nothing forces the renames, so the moments after a swap are not guarded.
 - **Nothing may open `strive.db` before `settle` has run.** Opening a missing file creates an
   empty log, and `settle` would then take that for the new one. `AppHost` runs it first, and
   each platform builds one `AppHost` per process.

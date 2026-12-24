@@ -15,6 +15,12 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
+import platform.posix.F_FULLFSYNC
+import platform.posix.O_RDONLY
+import platform.posix.close
+import platform.posix.fcntl
+import platform.posix.fsync
+import platform.posix.open
 import platform.posix.remove
 
 /** The files where the native driver keeps its databases. */
@@ -26,8 +32,17 @@ internal object IosDatabaseFiles : DatabaseFiles {
     override fun read(name: String) =
         if (exists(name)) checkNotNull(NSData.dataWithContentsOfFile(path(name))) { "$name cannot be read" }.toByteArray() else null
 
-    override fun write(name: String, bytes: ByteArray) =
+    override fun write(name: String, bytes: ByteArray) {
         check(bytes.data().writeToFile(path(name), atomically = true)) { "$name was not written" }
+        val fd = open(path(name), O_RDONLY)
+        check(fd != -1) { "$name cannot be opened" }
+        try {
+            // On iOS fsync alone may leave the bytes in the drive's own cache; some file systems refuse the full one.
+            check(fcntl(fd, F_FULLFSYNC) != -1 || fsync(fd) == 0) { "$name is not on disk" }
+        } finally {
+            close(fd)
+        }
+    }
 
     override fun rename(from: String, to: String) =
         check(platform.posix.rename(path(from), path(to)) == 0) { "$from did not become $to" }
