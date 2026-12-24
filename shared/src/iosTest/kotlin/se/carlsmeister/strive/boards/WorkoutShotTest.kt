@@ -305,7 +305,7 @@ class WorkoutShotTest {
     /** The same with Tricep Dips skipped: its name grey, its button Include, and the footnote under the list. */
     @Test
     fun wo11SkipInDarkAndDarkHc() =
-        workoutBoard("WO-11-skip", waitFor = "Skipped exercises stay in the log; their sets are dropped at Finish.") { graph ->
+        workoutBoard("WO-11-skip", waitFor = "Skipped exercises stay in the log; sets not logged are dropped at Finish.") { graph ->
             graph.sessions.skip(today(graph).exercises.first { it.name == "Tricep Dips" }.id, true)
             openOrderAndSkip()
         }

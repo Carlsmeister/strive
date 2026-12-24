@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.material3.ButtonDefaults
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -358,6 +359,7 @@ class FlowTest {
         test.onNode(hasText(s(Res.string.add_count, 1)) and hasClickAction()).performTouchInput { click(); click() }
         waitUntilTrue { open().exercises.isNotEmpty() }
         idle()
+        runBlocking { delay(200) } // real time, for a wrong write to land
         assertEquals(1, open().exercises.size)
         seeDesc(s(Res.string.minimise)) // still the workout, not the tabs under it
     }
@@ -804,6 +806,34 @@ class FlowTest {
         tap(getPluralString(Res.plurals.save_without, 1))
         see(s(Res.string.done))
         assertEquals(1, graph.sessions.history().first().single().sets)
+    }
+
+    /** #76: with the working set logged and a warm-up left, one tap on Finish saves, and the warm-up is dropped without a question. */
+    @Test
+    fun aWarmUpLeftOverIsDroppedByOneTapOnFinish() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        graph.sessions.addSet(open().exercises.single().id)
+        graph.sessions.setKind(open().exercises.single().sets[1].id, SetKind.Warmup)
+        seeDesc(s(Res.string.set_type, "W")) // the screen has the warm-up; the count reads 1 of 1 with and without it
+        see(s(Res.string.sets_progress, 1, 1))
+        tap(s(Res.string.finish))
+        see(s(Res.string.done))
+        assertEquals(listOf(SetKind.Normal), graph.sessions.history().first().single().exercises.single().sets.map { it.kind })
+    }
+
+    /** The only exercise, skipped after a set was logged: Finish saves the set instead of offering only Discard (#92). */
+    @Test
+    fun finishingWithOnlyASkippedExerciseSavesItsLoggedSets() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        graph.sessions.skip(open().exercises.single().id, true)
+        see("Bench Press BB · ${s(Res.string.skipped)}")
+        tap(s(Res.string.finish))
+        see(s(Res.string.done))
+        assertEquals(80.0, graph.sessions.history().first().single().exercises.single().sets.single().weight)
     }
 
     /** WO-15-one: one set left unlogged, the Finish sheet reads in the singular (#58). */
@@ -1837,6 +1867,7 @@ class FlowTest {
     /** A logged weight set does not follow a swap to a bodyweight exercise, and a toast says so (#92). */
     @Test
     fun aSwapThatWouldRereadLoggedSetsIsRefused() = flow {
+        graph.toastHoldMillis = Long.MAX_VALUE // so a slow machine cannot miss the toast
         startWorkout()
         addExercises("Bench Press BB")
         logFirstSet("100", "5")

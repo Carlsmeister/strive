@@ -428,9 +428,12 @@ class SessionsTest {
             val (db, sessions) = sessions()
             val bench = sessions.benchAt100(db, done = false)
             val set = bench.sets.single()
+            sessions.setKind(set.id, SetKind.Warmup) // before the values, as it takes the ladder's
             sessions.saveSet(set.copy(seconds = 30, metres = 400.0)) // every value filled, so each one kept or cleared shows
             assertTrue(sessions.swap(bench.id, db.exercise("To $type", type)), type)
-            val expected = WorkoutSet(set.id, reps = reps, rir = rir, rest = 90, seconds = 30.takeIf { type == "time" }, metres = 400.0.takeIf { type == "distance" })
+            val expected = WorkoutSet(
+                set.id, reps = reps, rir = rir, rest = 90, kind = SetKind.Warmup, seconds = 30.takeIf { type == "time" }, metres = 400.0.takeIf { type == "distance" },
+            )
             assertEquals(expected, sessions.only().sets.single(), type)
         }
     }
@@ -443,6 +446,28 @@ class SessionsTest {
         SqlExercises(db).setSettings(lb, 5.0, null, WeightUnit.Lb)
         assertTrue(sessions.swap(bench.id, lb))
         assertEquals(bench.sets.single().copy(weight = null), sessions.only().sets.single())
+    }
+
+    @Test
+    fun finishingKeepsASkippedExercisesLoggedSets() = runTest {
+        for (how in Finish.entries) {
+            val (db, sessions) = sessions()
+            val bench = sessions.benchAt100(db, done = true)
+            sessions.addSet(bench.id) // 100 × 5, not logged
+            sessions.skip(bench.id, true)
+            sessions.finish(sessions.open().first()!!.id, how, now = 1)
+            assertEquals(bench.sets, sessions.history().first().single().exercises.single().sets, "$how")
+        }
+    }
+
+    @Test
+    fun loggingAsTheyStandLeavesOutAWarmUpNotLogged() = runTest {
+        val (db, sessions) = sessions()
+        val bench = sessions.benchAt100(db, done = false)
+        sessions.addSet(bench.id)
+        sessions.setKind(bench.sets.single().id, SetKind.Warmup)
+        sessions.finish(sessions.open().first()!!.id, Finish.LogAsTheyStand, now = 1)
+        assertEquals(listOf(SetKind.Normal), sessions.history().first().single().exercises.single().sets.map { it.kind })
     }
 }
 class SessionChangesTest {

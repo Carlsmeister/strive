@@ -243,7 +243,7 @@
     <string name="skip_named">Skip %1$s</string>
     <string name="include_named">Include %1$s</string>
     <string name="superset_moves_as_one">Superset · moves as one</string>
-    <string name="skipped_note">Skipped exercises stay in the log; their sets are dropped at Finish.</string>
+    <string name="skipped_note">Skipped exercises stay in the log; sets not logged are dropped at Finish.</string>
     <string name="rest_shorter">15 seconds shorter</string>
     <string name="rest_longer">15 seconds longer</string>
     <string name="free_rest">Free rest</string>

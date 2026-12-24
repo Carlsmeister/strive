@@ -151,7 +151,10 @@ internal fun leave(slots: List<Slot>, id: Long): List<Slot> {
     return tidy(out)
 }
 
-/** Avsluta with sets not logged (Q20): log the ones that can be as they stand, or save without them. */
+/**
+ * Avsluta with sets not logged (Q20): log the ones that can be as they stand, or save without them. A warm-up not logged is dropped
+ * either way (#92).
+ */
 internal enum class Finish { LogAsTheyStand, WithoutThem }
 
 internal interface Sessions {
@@ -224,7 +227,10 @@ internal interface Sessions {
 
     suspend fun setRpe(id: Long, rpe: Int?)
 
-    /** Ends the workout. Sets not logged are dropped unless [how] logs them, and so are exercises left without a set (Q12). */
+    /**
+     * Ends the workout. Sets not logged are dropped unless [how] logs them, a warm-up either way (#92), and so are exercises left without
+     * a set, unless skipped (Q12).
+     */
     suspend fun finish(id: Long, how: Finish, now: Long)
 
     /** Deletes the workout and everything in it. */
@@ -377,7 +383,7 @@ internal class SqlSessions(
             val workout = workouts(queries.rowsOf(id, ::Row).executeAsList()).single()
             for (exercise in workout.exercises) {
                 for (set in exercise.sets.filterNot { it.done }) {
-                    if (how == Finish.LogAsTheyStand && !exercise.skipped && set.loggable(exercise.type)) {
+                    if (how == Finish.LogAsTheyStand && !exercise.skipped && set.kind != SetKind.Warmup && set.loggable(exercise.type)) {
                         queries.updateSet(set.weight, set.reps?.toLong(), set.seconds?.toLong(), set.metres, set.rir?.toLong(), true, set.rest?.toLong(), set.id)
                     } else {
                         queries.deleteSet(set.id)

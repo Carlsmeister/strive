@@ -302,10 +302,10 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     fun discard() = scope.launch { toasts.settle(); sessions.discard(w.id); onMinimise() }
 
     fun finish() {
-        when {
-            w.sets == 0 -> discarding = true
-            w.logged == w.sets -> finishAs(Finish.WithoutThem)
-            else -> finishing = true
+        when (w.finishTap) {
+            FinishTap.Discard -> discarding = true
+            FinishTap.Save -> finishAs(Finish.WithoutThem)
+            FinishTap.Ask -> finishing = true
         }
     }
 
@@ -564,7 +564,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
 
         // In the screen's glass source, so the sheet and the alert blur the list behind them.
         if (finishing) {
-            val left = w.sets - w.logged
+            val left = w.countedSets - w.countedLogged
             ActionSheet(
                 pluralStringResource(Res.plurals.unlogged, left, left),
                 listOf(
@@ -628,7 +628,7 @@ private fun AddButton(text: String, height: androidx.compose.ui.unit.Dp, shape: 
     }
 
 /**
- * F1 as D draws it: ⌄ and ⏱ on the left, Avsluta on the right, filled once every set is logged. Scrolled, the name with ⋯ and the
+ * F1 as D draws it: ⌄ and ⏱ on the left, Avsluta on the right, filled once every working set is logged. Scrolled, the name with ⋯ and the
  * progress join the middle and the bar turns to glass.
  */
 @Composable
@@ -667,7 +667,7 @@ private fun TitleBar(w: Workout, nowMs: Long, showTitle: Boolean, glassed: Boole
                 }
             },
             end = {
-                val all = w.sets > 0 && w.logged == w.sets
+                val all = w.complete
                 Box(Modifier.height(StriveTheme.sizes.touch), contentAlignment = Alignment.Center) {
                     Btn(onFinish, Modifier.height(40.dp), container = if (all) colors.primary else colors.surfaceContainerHigh,
                         content = if (all) colors.onPrimary else colors.onSurface, shape = ShapeFull) {
