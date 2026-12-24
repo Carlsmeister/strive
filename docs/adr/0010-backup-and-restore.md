@@ -27,7 +27,7 @@ A restore replaces everything, so an app killed in the middle of one must not lo
 
 - **At once.** The app must close its database and build everything on it again while it runs.
 - **At the next launch.** No swap in a running app. Sets logged between the choice and the
-  relaunch would be lost.
+  relaunch would be missing from the restored log.
 
 **What happens to the log it replaces**
 
@@ -38,8 +38,13 @@ A restore replaces everything, so an app killed in the middle of one must not lo
 
 ## Decision
 
-**A backup is the database file, chosen in #95. A restore is applied at once, by renames, and
-can be undone one step back** (Carl, 2026-12-24). The code is `AppHost` in `data/Backup.kt`.
+**A backup is the database file, chosen in #95. A restore is applied at once, by renames.** It
+can be undone, one step back (Carl, 2026-12-24). The code is `AppHost` in `data/Backup.kt`.
+
+The file over a JSON format, because it is the smallest thing that saves everything, and the
+migrations already handle an older one. At once over the next launch, because no set can then be
+logged between the choice and the swap. Renames over a copy, because a copy can be half written,
+while the names on disk always say how far a killed swap came.
 
 - **Backup:** the write-ahead log is emptied into the file, then the file is read. If that
   cannot finish, no backup is made and the app says so.
@@ -53,9 +58,9 @@ can be undone one step back** (Carl, 2026-12-24). The code is `AppHost` in `data
 - **The swap is three renames:** `strive.db` to `aside.db`, `restore.db` to `strive.db`,
   `aside.db` to `kept.db`. `settle` does the last one, and runs again at every start. If a kill
   came after the new log was in place, it ends the swap. If it came before, it takes the swap
-  back. A rename that fails there stops the start, and the next start tries again. A staged copy
-  that cannot be deleted does not: the app starts with the log it has, and the leftover copy is
-  never swapped in.
+  back. A rename that fails in `settle` is not caught: it stops the swap or the start, and the
+  next start tries again. A staged copy that cannot be deleted stops neither: the app goes on
+  with the log in place, and the leftover copy is never swapped in.
 - **One query at a time per graph.** The repositories share one serial dispatcher, so whoever
   holds it knows that no other query runs. The backup's copy and the swap's close rely on it.
 
@@ -92,6 +97,8 @@ can be undone one step back** (Carl, 2026-12-24). The code is `AppHost` in `data
 
 - **Tested on the JVM with real files:** the copy, the check, the swap, the undo, and a kill
   before each file operation of a restore and of an undo.
+- **Not run on Android's own driver yet:** the JVM tests open the files with `JdbcSqliteDriver`,
+  the phone with `AndroidSqliteDriver`.
 - **Not run on iOS yet:** the same shared tests, and the UI flow `RestoreFlowTest`. They run in
   the full suite, which has not run on #95's branch.
 - **Not proven until Carl has run them on a phone:** the share sheet, the file picker, the undo,
