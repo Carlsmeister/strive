@@ -142,6 +142,10 @@ TYPE = {
     "body-large": (400, 17, 22), "body-medium": (400, 15, 20), "body-small": (400, 13, 18),
     "label-large": (600, 17, 22), "label-medium": (400, 12, 16), "label-small": (400, 11, 13),
 }
+# San Francisco's tracking per point size, in 1/2048 em, read from SFNS.ttf's trak table with hb-shape (#81): every size the app
+# sets text in. Only Tokens.kt gets it: Chrome applies the table itself, so in tokens.css it would count twice.
+TRACKING = {10: 24, 11: 12, 12: 0, 13: -12, 14: -22, 15: -32, 16: -40, 17: -52, 18: -50, 20: -46, 22: -24, 26: 17, 28: 28, 34: 24, 38: 20,
+            44: 17, 56: 11}
 SPACE = [4, 8, 12, 16, 20, 24, 32, 40, 48]
 BLUR = "24px"
 SHAPE = {"extra-small": "6px", "small": "10px", "medium": "12px", "large": "16px", "large-increased": "20px", "extra-large": "28px", "full": "9999px"}
@@ -312,8 +316,8 @@ def kotlin():
             "androidx.compose.material3.ColorScheme", "androidx.compose.material3.Shapes", "androidx.compose.material3.Typography",
             "androidx.compose.material3.darkColorScheme", "androidx.compose.material3.lightColorScheme",
             "androidx.compose.runtime.Immutable", "androidx.compose.ui.graphics.Color", "androidx.compose.ui.text.TextStyle",
-            "androidx.compose.ui.text.font.FontWeight", "androidx.compose.ui.unit.Dp", "androidx.compose.ui.unit.dp",
-            "androidx.compose.ui.unit.sp"]],
+            "androidx.compose.ui.text.font.FontWeight", "androidx.compose.ui.text.style.LineHeightStyle",
+            "androidx.compose.ui.unit.Dp", "androidx.compose.ui.unit.dp", "androidx.compose.ui.unit.sp"]],
         "",
     ]
     for scheme, roles in SCHEMES.items():
@@ -347,10 +351,15 @@ def kotlin():
         out.append(f"internal val {camel(scheme)}Roles = StriveRoles(" + ", ".join(f"{camel(k)} = Color({argb(v)})" for k, v in r.items()) + ")")
     out += ["", f"internal val MaterialBlur: Dp = {dp(BLUR)}",
             f"internal val MaterialShadowOffsetY: Dp = {dp(shadow_y)}", f"internal val MaterialShadowRadius: Dp = {dp(shadow_radius)}", ""]
-    out.append("// Numbers use tabular figures (strive#15, Q5); tnum changes digits only.")
-    out.append("internal val StriveTypography = Typography(")
-    out += [f'    {camel(r)} = TextStyle(fontWeight = FontWeight({w}), fontSize = {s}.sp, lineHeight = {h}.sp, fontFeatureSettings = "tnum"),'
-            for r, (w, s, h) in TYPE.items()]
+    # Before the roles: a top-level value is initialised in file order, and on iOS the roles read the table.
+    out += ["/** San Francisco's tracking per point size, in 1/2048 em. */",
+            "internal val AppleTracking = mapOf(" + ", ".join(f"{size}f to {units}" for size, units in TRACKING.items()) + ")", "",
+            "// Numbers use tabular figures (strive#15, Q5); tnum changes digits only. The line box is CSS's: half the leading above the first",
+            "// line and half below the last.",
+            'private fun role(weight: Int, size: Int, line: Int) = TextStyle(fontWeight = FontWeight(weight), fontFeatureSettings = "tnum",',
+            "    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)).sized(size.sp, line.sp)", "",
+            "internal val StriveTypography = Typography("]
+    out += [f"    {camel(r)} = role({w}, {s}, {h})," for r, (w, s, h) in TYPE.items()]
     out.append(")\n")
     # large-increased stays out of Shapes(...), so this file fills no Material slot newer than these five.
     shapes = {k: v for k, v in SHAPE.items() if k not in ("full", "large-increased")}
@@ -378,6 +387,7 @@ if __name__ == "__main__":
     assert all(m.keys() == MOMENTS["light"].keys() for m in MOMENTS.values()), "every scheme needs the same moments"
     assert ROLES.keys() == SCHEMES.keys() and all(r.keys() == ROLES["light"].keys() for r in ROLES.values()), "every scheme needs the same roles"
     assert ROLES["dark"]["state-next-row"] == "rgb(64 200 189 / .12)", "design 1's tokens.css writes the dark next row so"
+    assert all(size in TRACKING for _, size, _ in TYPE.values()), "every type size needs its tracking"
     assert argb("rgb(255 255 255 / .62)") == "0x9EFFFFFF" and argb("#08736c") == "0xFF08736C"
     assert easing("cubic-bezier(.3, 1.4, .5, 1)") == "CubicBezierEasing(.3f, 1.4f, .5f, 1f)"
     problems = failures()

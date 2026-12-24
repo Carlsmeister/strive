@@ -18,6 +18,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -292,23 +293,30 @@ internal val MaterialBlur: Dp = 24.dp
 internal val MaterialShadowOffsetY: Dp = 8.dp
 internal val MaterialShadowRadius: Dp = 24.dp
 
-// Numbers use tabular figures (strive#15, Q5); tnum changes digits only.
+/** San Francisco's tracking per point size, in 1/2048 em. */
+internal val AppleTracking = mapOf(10f to 24, 11f to 12, 12f to 0, 13f to -12, 14f to -22, 15f to -32, 16f to -40, 17f to -52, 18f to -50, 20f to -46, 22f to -24, 26f to 17, 28f to 28, 34f to 24, 38f to 20, 44f to 17, 56f to 11)
+
+// Numbers use tabular figures (strive#15, Q5); tnum changes digits only. The line box is CSS's: half the leading above the first
+// line and half below the last.
+private fun role(weight: Int, size: Int, line: Int) = TextStyle(fontWeight = FontWeight(weight), fontFeatureSettings = "tnum",
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)).sized(size.sp, line.sp)
+
 internal val StriveTypography = Typography(
-    displayLarge = TextStyle(fontWeight = FontWeight(600), fontSize = 56.sp, lineHeight = 60.sp, fontFeatureSettings = "tnum"),
-    displayMedium = TextStyle(fontWeight = FontWeight(600), fontSize = 44.sp, lineHeight = 48.sp, fontFeatureSettings = "tnum"),
-    displaySmall = TextStyle(fontWeight = FontWeight(600), fontSize = 34.sp, lineHeight = 41.sp, fontFeatureSettings = "tnum"),
-    headlineLarge = TextStyle(fontWeight = FontWeight(700), fontSize = 34.sp, lineHeight = 41.sp, fontFeatureSettings = "tnum"),
-    headlineMedium = TextStyle(fontWeight = FontWeight(400), fontSize = 28.sp, lineHeight = 34.sp, fontFeatureSettings = "tnum"),
-    headlineSmall = TextStyle(fontWeight = FontWeight(400), fontSize = 22.sp, lineHeight = 28.sp, fontFeatureSettings = "tnum"),
-    titleLarge = TextStyle(fontWeight = FontWeight(400), fontSize = 20.sp, lineHeight = 25.sp, fontFeatureSettings = "tnum"),
-    titleMedium = TextStyle(fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
-    titleSmall = TextStyle(fontWeight = FontWeight(600), fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
-    bodyLarge = TextStyle(fontWeight = FontWeight(400), fontSize = 17.sp, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
-    bodyMedium = TextStyle(fontWeight = FontWeight(400), fontSize = 15.sp, lineHeight = 20.sp, fontFeatureSettings = "tnum"),
-    bodySmall = TextStyle(fontWeight = FontWeight(400), fontSize = 13.sp, lineHeight = 18.sp, fontFeatureSettings = "tnum"),
-    labelLarge = TextStyle(fontWeight = FontWeight(600), fontSize = 17.sp, lineHeight = 22.sp, fontFeatureSettings = "tnum"),
-    labelMedium = TextStyle(fontWeight = FontWeight(400), fontSize = 12.sp, lineHeight = 16.sp, fontFeatureSettings = "tnum"),
-    labelSmall = TextStyle(fontWeight = FontWeight(400), fontSize = 11.sp, lineHeight = 13.sp, fontFeatureSettings = "tnum"),
+    displayLarge = role(600, 56, 60),
+    displayMedium = role(600, 44, 48),
+    displaySmall = role(600, 34, 41),
+    headlineLarge = role(700, 34, 41),
+    headlineMedium = role(400, 28, 34),
+    headlineSmall = role(400, 22, 28),
+    titleLarge = role(400, 20, 25),
+    titleMedium = role(600, 17, 22),
+    titleSmall = role(600, 15, 20),
+    bodyLarge = role(400, 17, 22),
+    bodyMedium = role(400, 15, 20),
+    bodySmall = role(400, 13, 18),
+    labelLarge = role(600, 17, 22),
+    labelMedium = role(400, 12, 16),
+    labelSmall = role(400, 11, 13),
 )
 
 internal val StriveShapes = Shapes(
