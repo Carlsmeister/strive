@@ -40,6 +40,7 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
     /** Hands [share] the whole database as one file's bytes, in the caller's context. */
     internal suspend fun backup(share: (ByteArray) -> Unit) {
         val graph = graph ?: return
+        notice = null
         try {
             val bytes = graph.alone { driver ->
                 driver.checkpoint()
@@ -59,8 +60,8 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
 internal val SIDECARS = listOf("-wal", "-shm", "-journal")
 
 /**
- * Empties the write-ahead log into the database file; throws when another connection stops it. Without a write-ahead log it does nothing
- * and answers 0.
+ * Empties the write-ahead log into the database file; throws when another connection stops it. Without a write-ahead log the pragma does
+ * nothing and answers 0, so this passes.
  */
 internal fun SqlDriver.checkpoint() {
     // executeQuery, not execute: the pragma returns a row, which execute refuses on Android.

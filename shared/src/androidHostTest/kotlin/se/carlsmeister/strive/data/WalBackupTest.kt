@@ -72,6 +72,10 @@ class WalBackupTest {
         }
         assertFalse(shared)
         assertEquals(Notice.BackupFailed, host.notice)
+
+        host.backup { shared = true }
+        assertTrue(shared)
+        assertNull(host.notice)
         graph.close()
     }
 }

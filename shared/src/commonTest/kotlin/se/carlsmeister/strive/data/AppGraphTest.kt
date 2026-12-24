@@ -22,6 +22,7 @@ class AppGraphTest {
                 apart.launch { graph.settings.put("a", "b") },
                 apart.launch { graph.sessions.start("Push", 0) },
                 apart.launch { graph.exercises.setNote(1, "x") },
+                apart.launch { graph.sessions.history().first() },
             )
             val until = TimeSource.Monotonic.markNow() + 300.milliseconds
             while (until.hasNotPassedNow()) { /* holds the database */ }
