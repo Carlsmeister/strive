@@ -72,7 +72,7 @@ needs another app for gym sessions.
 | ☐ | **Spike: read a Suunto run from Apple Health** | #66 | Depends on nothing, and decides whether #65 is in version 1. 5 of 7 logged runs carry watch or heart-rate data |
 | ◐ | 6 Rest timer and notification | #43 | **Give the rest one owner first**, outside the composables, that starts, changes, ends and stores it. Fixes four defects: correcting a logged set restarts the rest; the buzz is missed unless the card shows; the rest outlives its set and its workout; a killed app loses it |
 | ☐ | The rest's Live Activity | #97 | Split from #43. A spike first; nothing waits for it |
-| ◐ | 7 Summary, session detail, History | #59 | Give the previous column its own query: every set written rereads all finished workouts, twice (`workout/WorkoutScreen.kt:252`, `:991`) |
+| ◐ | 7 Summary, session detail, History | #59 | Give the previous column its own query: every set written rereads all finished workouts, twice (`workout/WorkoutScreen.kt:257`, `:1014`) |
 | ☐ | Strength export for the training log | #70, part 1 | Moved up from step 23. The reader on the other side is not built |
 | ◐ | 8 Library and own exercises | #60 | Merging two exercises waits: 0 duplicates among 553 names |
 | ☐ | 9 Templates | #44 | Metres and time as targets: 3 of 6 sessions need them |
