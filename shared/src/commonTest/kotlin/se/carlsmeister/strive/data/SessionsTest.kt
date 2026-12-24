@@ -490,7 +490,7 @@ class SessionsTest {
             val (db, sessions) = sessions()
             val bench = sessions.benchAt100(db, done = false)
             val set = bench.sets.single()
-            sessions.setKind(set.id, SetKind.Warmup) // before the values, as it takes the ladder's
+            sessions.setKind(set.id, SetKind.Warmup)
             sessions.saveSet(set.copy(seconds = 30, metres = 400.0)) // every value filled, so each one kept or cleared shows
             assertTrue(sessions.swap(bench.id, db.exercise("To $type", type)), type)
             val expected = WorkoutSet(
