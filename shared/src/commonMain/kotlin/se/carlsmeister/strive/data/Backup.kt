@@ -4,10 +4,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlCursor
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import se.carlsmeister.strive.db.StriveDatabase
+
+/** A picked or kept log being checked, and then on its way in. */
+internal const val STAGED = "restore.db"
+/** The log the latest restore or undo replaced; undo brings it back. */
+internal const val KEPT = "kept.db"
+/** The current log during a swap, and only then. */
+internal const val ASIDE = "aside.db"
 
 /** The files in the app's database folder, by name, and the driver that opens one. */
 internal interface DatabaseFiles {
@@ -31,11 +45,30 @@ internal interface DatabaseFiles {
 /** What the app tells the user about a backup, a restore or an undo. */
 internal enum class Notice { BackupFailed, CannotOpen, Newer, Restored, RestoreFailed, Undone, UndoFailed }
 
-/** Holds the open [AppGraph] and makes the backup from its database file. */
+/** What the app asks before it replaces the log. */
+internal enum class Question { Restore, Undo }
+
+/** Holds the open [AppGraph], makes the backup from its database file, and swaps in another log: a picked one, or the one kept for undo. */
 class AppHost internal constructor(private val files: DatabaseFiles) {
+    init {
+        files.settle()
+    }
+
     internal var graph by mutableStateOf<AppGraph?>(AppGraph(files.open(DATABASE, StriveDatabase.Schema)))
         private set
     internal var notice by mutableStateOf<Notice?>(null)
+
+    /** Set while a checked copy waits for the answer. */
+    internal var asking by mutableStateOf<Question?>(null)
+        private set
+
+    /** Whether there is a replaced log to bring back. */
+    internal var kept by mutableStateOf(files.exists(KEPT))
+        private set
+
+    /** The graph [confirm] took away and the question it answered, until [swap] is done with them. */
+    private var leaving: Pair<AppGraph, Question>? = null
+    private val turn = Mutex()
 
     /** Hands [share] the whole database as one file's bytes, in the caller's context. */
     internal suspend fun backup(share: (ByteArray) -> Unit) {
@@ -54,19 +87,154 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
             notice = Notice.BackupFailed
         }
     }
+
+    /** Checks a picked file's [bytes], null when it could not be read, and asks before anything is replaced. */
+    internal suspend fun pick(bytes: ByteArray?) = ask(Question.Restore) { stage(bytes) }
+
+    /** Checks the kept log and asks, as [pick] does about a file. */
+    internal suspend fun undo() = ask(Question.Undo) {
+        // The kept file is only read, never opened: opening migrates it, and Android deletes one it finds corrupt.
+        val bytes = try { files.read(KEPT) } catch (_: Exception) { null }
+        if (stage(bytes) == null) null else Notice.UndoFailed
+    }
+
+    /** Not cancellable: a rotated activity must not leave the copy half made. */
+    private suspend fun ask(question: Question, stage: () -> Notice?): Unit = withContext(NonCancellable + Dispatchers.IO) {
+        turn.withLock {
+            // A second tap, or a file that comes while the question is up, must not change what it asks about.
+            if (asking != null || graph == null) return@withLock
+            notice = null
+            val refused = stage()
+            if (refused == null) asking = question else notice = refused
+        }
+    }
+
+    /** Writes [bytes] to [STAGED], migrates and checks them there; null when the copy is ready to go in. */
+    private fun stage(bytes: ByteArray?): Notice? {
+        if (bytes == null) return Notice.RestoreFailed
+        refusal(bytes)?.let { return it }
+        try {
+            files.wipe(STAGED)
+            files.write(STAGED, bytes)
+        } catch (_: Exception) {
+            dropCopy()
+            return Notice.RestoreFailed
+        }
+        try {
+            val driver = files.open(STAGED, BackupSchema)
+            try {
+                check(driver.first("PRAGMA quick_check") { getString(0) } == "ok") { "the file is damaged" }
+                for (table in listOf("setting", "exercise", "session", "session_exercise", "workout_set")) {
+                    driver.first("SELECT count(*) FROM $table") { getLong(0) }
+                }
+                driver.checkpoint()
+            } finally {
+                driver.close()
+            }
+        } catch (_: Exception) {
+            dropCopy()
+            return Notice.CannotOpen
+        }
+        return null
+    }
+
+    /** A copy that cannot be deleted does no harm: no question is up about it, and [stage] writes only after a wipe that worked. */
+    private fun dropCopy() {
+        try { files.wipe(STAGED) } catch (_: Exception) { }
+    }
+
+    /** Answers no. */
+    internal fun cancel() {
+        if (asking == null) return
+        dropCopy() // before the question goes, so nothing new is staged under the wipe
+        asking = null
+    }
+
+    /** Answers yes: takes the graph away, so the screens go, and then [swap] runs. */
+    internal fun confirm() {
+        val question = asking ?: return
+        leaving = graph!! to question
+        graph = null // before the question goes, so there is no moment when a new file can be staged
+        asking = null
+    }
+
+    /** Runs once the old screens are gone. A kill leaves every log whole under some name, and the next start settles which is which. */
+    internal suspend fun swap() = withContext(NonCancellable + Dispatchers.IO) {
+        turn.withLock { // a recreated activity asks again while the first swap runs
+            val (old, question) = leaving ?: return@withLock
+            val done = try {
+                old.close()
+                old.alone { try { it.checkpoint() } finally { it.close() } }
+                // A write still in a write-ahead log would be left behind by the rename.
+                for (name in listOf(DATABASE, STAGED)) check(files.read("$name-wal")?.isEmpty() ?: true)
+                for (name in listOf(DATABASE, STAGED)) SIDECARS.forEach { files.delete(name + it) }
+                files.rename(DATABASE, ASIDE)
+                files.rename(STAGED, DATABASE)
+                true
+            } catch (_: Exception) {
+                false
+            }
+            files.settle()
+            graph = AppGraph(files.open(DATABASE, StriveDatabase.Schema))
+            kept = files.exists(KEPT)
+            leaving = null
+            notice = when (question) {
+                Question.Restore -> if (done) Notice.Restored else Notice.RestoreFailed
+                Question.Undo -> if (done) Notice.Undone else Notice.UndoFailed
+            }
+        }
+    }
+}
+
+/** The size of the header SQLite starts every database file with. */
+private const val HEADER = 100
+
+/** Why a file that starts with [header] cannot be restored, or null when it may be a log this version opens. */
+internal fun refusal(header: ByteArray): Notice? {
+    if (header.size < HEADER || !header.copyOf(16).contentEquals("SQLite format 3\u0000".encodeToByteArray())) return Notice.CannotOpen
+    val version = (60..63).fold(0L) { v, i -> (v shl 8) or (header[i].toLong() and 0xff) }
+    return when {
+        version < 1 -> Notice.CannotOpen
+        version > StriveDatabase.Schema.version -> Notice.Newer
+        else -> null
+    }
+}
+
+/** A picked file's bytes: the [rest] only when the header passes, so a film picked by mistake is not read into memory. */
+internal fun readPicked(read: (Int) -> ByteArray, rest: () -> ByteArray): ByteArray {
+    val head = read(HEADER)
+    return if (refusal(head) == null) head + rest() else head
+}
+
+/** The app's schema for a file that must already be there. */
+internal object BackupSchema : SqlSchema<QueryResult.Value<Unit>> by StriveDatabase.Schema {
+    // Android deletes a corrupt file and creates an empty one in its place; that must fail, not pass as the backup.
+    override fun create(driver: SqlDriver): QueryResult.Value<Unit> = error("a backup is never created")
+}
+
+/**
+ * Ends a swap, also one that a kill or an error cut short: with a log in place the one set aside is kept, without one it goes back.
+ * Must run before the database is opened, since opening a missing file creates an empty log.
+ */
+internal fun DatabaseFiles.settle() {
+    if (exists(ASIDE)) rename(ASIDE, if (exists(DATABASE)) KEPT else DATABASE)
+    wipe(STAGED)
 }
 
 /** What SQLite may keep beside a database file. */
 internal val SIDECARS = listOf("-wal", "-shm", "-journal")
+
+/** The first row's value of [sql], read by [value]. */
+private fun <T> SqlDriver.first(sql: String, value: SqlCursor.() -> T): T =
+    // executeQuery, not execute: a pragma that returns a row is refused by execute on Android.
+    executeQuery(null, sql, { it.next(); QueryResult.Value(it.value()) }, 0).value
 
 /**
  * Empties the write-ahead log into the database file; throws when another connection stops it. Without a write-ahead log the pragma does
  * nothing and answers 0, so this passes.
  */
 internal fun SqlDriver.checkpoint() {
-    // executeQuery, not execute: the pragma returns a row, which execute refuses on Android.
-    val busy = executeQuery(null, "PRAGMA wal_checkpoint(TRUNCATE)", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value
-    check(busy == 0L) { "the write-ahead log is in use" }
+    check(first("PRAGMA wal_checkpoint(TRUNCATE)") { getLong(0) } == 0L) { "the write-ahead log is in use" }
 }
 
 /** Deletes [name] and what SQLite keeps beside it. */
