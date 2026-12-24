@@ -61,9 +61,10 @@ sub-issues are written when it is next, not before.
   ```
 
   The free Apple ID signs for 7 days; reinstall at least weekly. This is the development
-  copy. The copy in daily use is installed through SideStore and refreshed on the phone
-  (ADR 0009). It is a different app with its own data. A backup from You, restored in the other
-  copy, moves the log between them (#95), not yet tried on a phone.
+  copy, and as of 2026-12-24 the only Strive on the phone. SideStore is the route chosen for the
+  copy in daily use, refreshed on the phone (ADR 0009), but no such copy is installed yet. It will
+  be a different app with its own data. A backup from You, restored in the other copy, moves the
+  log between them (#95), not yet tried on a phone.
 - **Tests:** `./gradlew :shared:testAndroidHostTest` (JVM), `./gradlew :shared:iosSimulatorArm64Test`
   (iOS simulator).
 - **Lint:** `./gradlew lint`, both modules. **Coverage:** `./gradlew :shared:koverHtmlReport`, report
