@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -170,6 +171,7 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
             val (old, question) = leaving ?: return@withLock
             val done = try {
                 old.close()
+                old.scope.coroutineContext.job.join() // a removal caught between its start and its write must not find the database closed
                 old.alone { try { it.checkpoint() } finally { it.close() } }
                 // A write still in a write-ahead log would be left behind by the rename.
                 for (name in listOf(DATABASE, STAGED)) check(files.read("$name-wal")?.isEmpty() ?: true)

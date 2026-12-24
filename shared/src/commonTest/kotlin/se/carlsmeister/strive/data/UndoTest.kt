@@ -5,11 +5,16 @@ import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.db.SqlSchema
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.workout.wallClock
 import kotlin.test.AfterTest
@@ -260,6 +265,28 @@ class UndoTest {
         joinAll(first, apart.launch { host.swap() })
         assertEquals("new", host.log())
         assertEquals(Notice.Restored, host.notice)
+        host.undone()
+        assertEquals("now", host.log())
+        host.shut()
+    }
+
+    @Test
+    fun aWriteTheGraphHasStartedIsMadeBeforeTheSwap() = runTest {
+        val new = logOf("new")
+        val host = AppHost(testFiles())
+        val graph = host.graph!!
+        // As a removal caught between its start and its write.
+        graph.scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try { awaitCancellation() } finally {
+                withContext(NonCancellable) {
+                    delay(300)
+                    graph.settings.put("log", "now")
+                }
+            }
+        }
+        host.restore(new)
+        assertEquals(Notice.Restored, host.notice)
+        assertEquals("new", host.log())
         host.undone()
         assertEquals("now", host.log())
         host.shut()
