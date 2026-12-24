@@ -9,6 +9,7 @@ then dark. A board counts lines, not elements: one for each line below that name
 whose board is "None" are not counted. A difference under 1 pt is not listed. One line holds for every board, and each board counts
 it: the glass's teal glow, which shows in dark alone. Every other
 line holds in both modes, bar the one that says dark only. Positions are in pt on the 390 × 844 board, measured on the renders and shots side by side, so within about 1 pt. 97 in all at #58. #48 closed 10 of them, marked "Closed by #48" and no longer counted, so 87 remained; #92 added 4, so 91 remained; #81 closed 23, the text widths on all 22 and the wrap they caused on WO-16-empty, marked "Closed by #81", so 68 remain. What #92 and #81 changed here is read from the code, not yet from a shot.
+The focus card's values ink 1.0 pt higher at their top, which deviations-42 keeps open in its WO-02-s2 row; every board here but WO-16-empty draws such values (a sheet, menu or alert covers them on some), so the rise holds here too, but no line below names or counts it, and it was not measured on these boards.
 
 | Boards | Remaining differences |
 |---|---|
@@ -21,7 +22,7 @@ line holds in both modes, bar the one that says dark only. Positions are in pt o
 
 | Board | Element | Difference | Reason | Owner |
 |---|---|---|---|---|
-| All 22 | Text widths | **Closed by #81:** the text takes San Francisco's optical size and tracking for its size, as Chrome does. Was: Names, digits, captions and labels run 1–8 pt wider at the same weights and sizes, so right-hand neighbours shift: "Push A" and its ⋯ pill, the menus' and sheets' labels, the wheel's digits (WO-08-time: "17" 151.3–171.7 against 152.3–172.3, the caption 45.0–345.7 against 46.7–344.0), Rest for all sets' back row about 5 % | As deviations-42's WO-02-s2: Compose drew SF at its text optical size, the board at the display size | Closed by #81 |
+| All 22 | Text widths | **Closed by #81:** the text takes San Francisco's optical size and tracking for its size, as Chrome does. Was: Names, digits, captions and labels run 1–8 pt wider at the same weights and sizes, so right-hand neighbours shift: "Push A" and its ⋯ pill, the menus' and sheets' labels, the wheel's digits (WO-08-time: "17" 151.3–171.7 against 152.3–172.3, the caption 45.0–345.7 against 46.7–344.0), Rest for all sets' back row about 5 % | As deviations-42's WO-02-s2: Compose drew SF without its tracking, and above 17 pt at the wrong optical size | Closed by #81 |
 | All 22 | The glass's teal glow, dark only | Shows through the glass of the dock, the menus, the sheets and the alerts | As deviations-42 (WO-04-new, WO-13-menu): the shared `Modifier.glass` | Carl to settle |
 | WO-04-lb | The dock's Rest | "1:30" where the board's dock reads 2:00; its own focus card reads "rest 1:30 after" | **Planner ruling 6:** the board contradicts itself. The app shows the exercise's real rest, the same 90 s the focus card states | #58 |
 | WO-04-lb | Curl DB's column labels, under the dock | "lb" where the board draws "kg" | The board reuses Bench Press BB's kg rows under an lb exercise; "lb" is right for it | #58 |
