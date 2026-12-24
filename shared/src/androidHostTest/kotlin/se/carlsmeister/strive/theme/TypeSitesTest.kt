@@ -26,6 +26,15 @@ class TypeSitesTest {
             .filter { (file, line) -> byHand.containsMatchIn(line) && file !in listOf("Type.kt", "Celebrate.kt") && "fontSize = 7.sp" !in line })
     }
 
+    /** The boards set these with CSS's `font:` shorthand, which resets `.strive`'s tabular figures; tabular ones draw them wider. */
+    @Test
+    fun textsSetWithTheFontShorthandDrawProportionalFigures() {
+        val texts = mapOf("the rest countdown" to "Text(clock(left", "15 s" to "Text(\"15 s\"", "the Log label" to "Text(log,",
+            "the plate keys" to "text, Modifier.weight(1f), style")
+        val source = lines("src/commonMain/kotlin").map { it.second }
+        assertEquals(emptySet(), texts.filterValues { start -> source.filter { it.startsWith(start) }.map { ".board()" in it } != listOf(true) }.keys)
+    }
+
     /** A size outside the table is drawn without San Francisco's tracking: add it to TRACKING in tokens.py. */
     @Test
     fun everySizeTheAppSetsHasItsTracking() {

@@ -467,7 +467,7 @@ internal fun FocusCard(e: SessionExercise, unit: WeightUnit, set: WorkoutSet, ba
                     SetKind.Drop -> stringResource(Res.string.log_drop)
                     else -> stringResource(Res.string.log_set, badge)
                 }
-                Text(log, Modifier.padding(start = 8.dp), style = type.titleMedium, fontWeight = if (ready) FontWeight.Bold else null)
+                Text(log, Modifier.padding(start = 8.dp), style = type.titleMedium.board(), fontWeight = if (ready) FontWeight.Bold else null)
             }
         }
     }
