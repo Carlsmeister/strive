@@ -559,6 +559,24 @@ class BarStateTest {
     fun aRestAtZeroReadsOpen() = assertEquals(BarState.Open, barState(leftOpen = false, restLeft = 0))
 }
 
+/** The RIR picked on the focus card goes with its set however it is logged (#92). */
+class FocusRirTest {
+    private val set = WorkoutSet(2, weight = 80.0, reps = 8, rir = 3)
+
+    @Test
+    fun theFocusSetIsLoggedWithTheCardsPick() {
+        assertEquals(set.copy(rir = 2), withPick(set, focusId = 2, rir = 2))
+        // The card starts from the set's own RIR, so none there means it was taken away.
+        assertEquals(set.copy(rir = null), withPick(set, focusId = 2, rir = null))
+    }
+
+    @Test
+    fun anotherSetKeepsItsOwnRir() {
+        assertEquals(set, withPick(set, focusId = 1, rir = 2))
+        assertEquals(set, withPick(set, focusId = null, rir = null))
+    }
+}
+
 class WorkoutLogicTest {
     private fun s(id: Long, kind: SetKind = SetKind.Normal) = WorkoutSet(id, kind = kind)
     private val three = SessionExercise(1, 1, "Bench Press BB", ExerciseType.WeightReps, 2.5, "", listOf(s(1), s(2), s(3)))

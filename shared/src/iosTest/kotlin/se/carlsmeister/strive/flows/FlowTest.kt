@@ -150,6 +150,7 @@ import androidx.compose.ui.test.performScrollToKey
 import se.carlsmeister.strive.data.Mark
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.UNIT_KEY
+import se.carlsmeister.strive.workout.LOG_PAUSE_MS
 import se.carlsmeister.strive.workout.grouped
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -459,7 +460,8 @@ class FlowTest {
         waitUntilTrue { open().logged == 2 }
         val second = open().exercises.single().sets[1]
         assertEquals(80.0 to 8, second.weight to second.reps)
-        // A tap on a logged set's check takes the log back.
+        // A tap on a logged set's check takes the log back, once the pause after its log is over.
+        test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
         tapDesc(s(Res.string.logged, 2))
         waitUntilTrue { open().logged == 1 }
     }
@@ -474,6 +476,127 @@ class FlowTest {
         tapDesc("${s(Res.string.field_reps)} +")
         tap(s(Res.string.save_change))
         waitUntilTrue { open().exercises.single().sets.single().reps == 9 }
+    }
+
+    /** Bench Press BB with [n] sets of 80 × 8, none logged, so each logs in one tap. */
+    private suspend fun Flow.benchReady(n: Int) {
+        startWorkout()
+        addExercises("Bench Press BB")
+        graph.sessions.saveSet(open().exercises.single().sets.single().copy(weight = 80.0, reps = 8))
+        repeat(n - 1) { graph.sessions.addSet(open().exercises.single().id) }
+        see(s(Res.string.sets_progress, 0, n))
+    }
+
+    private suspend fun Flow.cardsLog(n: Int) = hasText(s(Res.string.log_set, "$n")) and hasClickAction() and hasAnyAncestor(hasTestTag("focus"))
+
+    private suspend fun Flow.rowsCheck(n: Int) = hasContentDescription(s(Res.string.log_set, "$n")) and hasAnyAncestor(hasTestTag("set Bench Press BB $n"))
+
+    /** Lets the write land and the screen follow it, without the test's clock reaching the end of the pause after a log. */
+    private suspend fun Flow.untilShown(matcher: SemanticsMatcher) {
+        var passed = 0L
+        while (test.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()) {
+            check(passed < LOG_PAUSE_MS - 100) { "not shown within the pause: ${matcher.description}" }
+            runBlocking { delay(50) } // real time: the write lands on another thread
+            test.mainClock.advanceTimeBy(16)
+            passed += 16
+        }
+    }
+
+    @Test
+    fun aRirPickedOnTheCardIsStoredHoweverTheSetIsLogged() = flow {
+        benchReady(3)
+        tapSegment("2")
+        test.onNode(cardsLog(1)).performClick()
+        waitUntilTrue { open().logged == 1 }
+        graph.rest.value = null // its card floats over the list's foot, where a tap on a row would hit it
+        test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
+        see(s(Res.string.now_set, "Bench Press BB", 2, 3).uppercase())
+        tapSegment("2")
+        test.onNode(rowsCheck(2)).performClick()
+        waitUntilTrue { open().logged == 2 }
+        graph.rest.value = null
+        see(s(Res.string.now_set, "Bench Press BB", 3, 3).uppercase())
+        tapSegment("2")
+        openSet(2)
+        tap(s(Res.string.log))
+        waitUntilTrue { open().logged == 3 }
+        assertEquals(listOf<Int?>(2, 2, 2), open().exercises.single().sets.map { it.rir })
+    }
+
+    @Test
+    fun anUntickedSetKeepsItsRirWhenLoggedFromTheCard() = flow {
+        benchReady(2)
+        val first = open().exercises.single().sets.first()
+        graph.sessions.saveSet(first.copy(rir = 2, done = true))
+        see(s(Res.string.now_set, "Bench Press BB", 2, 2).uppercase())
+        graph.sessions.saveSet(first.copy(rir = 2, done = false))
+        see(s(Res.string.now_set, "Bench Press BB", 1, 2).uppercase())
+        test.onNode(cardsLog(1)).performClick()
+        waitUntilTrue { open().logged == 1 }
+        assertEquals(2, open().exercises.single().sets.first().rir)
+    }
+
+    @Test
+    fun aRirPickedOnTheCardIsKeptByLogAsItStands() = flow {
+        benchReady(1)
+        tapSegment("2")
+        tap(s(Res.string.finish))
+        tap(getPluralString(Res.plurals.log_and_save, 1))
+        see(s(Res.string.done))
+        assertEquals(2, graph.sessions.history().first().single().exercises.single().sets.single().rir)
+    }
+
+    /** The focus moves on under the finger: a second tap at once would log the next set. After the pause, Log logs again. */
+    @Test
+    fun aSecondTapOnLogRightAfterALogIsIgnored() = flow {
+        benchReady(3)
+        test.mainClock.autoAdvance = false
+        test.onNode(cardsLog(1)).performClick()
+        untilShown(cardsLog(2))
+        graph.rest.value = null
+        test.onNode(cardsLog(2)).performClick()
+        assertNull(graph.rest.value) // a log starts its rest at once, before its write lands
+        test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
+        test.mainClock.autoAdvance = true
+        idle()
+        assertEquals(1, open().logged)
+        test.onNode(cardsLog(2)).performClick()
+        waitUntilTrue { open().logged == 2 }
+    }
+
+    /** A second tap on the ✓ of the set just logged does not take the log back; after the pause it does. */
+    @Test
+    fun aSecondTapOnTheCheckRightAfterALogKeepsTheSetLogged() = flow {
+        benchReady(2)
+        val ticked = hasContentDescription(s(Res.string.logged)) and hasAnyAncestor(hasTestTag("set Bench Press BB 1"))
+        test.mainClock.autoAdvance = false
+        test.onNode(rowsCheck(1)).performClick()
+        untilShown(ticked)
+        test.onNode(ticked).performClick()
+        graph.rest.value = null
+        test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
+        test.mainClock.autoAdvance = true
+        idle()
+        runBlocking { delay(200) } // real time, for a wrong write to land
+        assertEquals(1, open().logged)
+        test.onNode(ticked).performClick()
+        waitUntilTrue { open().logged == 0 }
+    }
+
+    /** Back closes the dock and drops what was typed, as a tap outside does; the next Back minimises the workout (#92). */
+    @Test
+    fun backClosesTheDockAndLeavesTheWorkout() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        openSet(0)
+        tapDesc(weightLabel("kg"))
+        keys("80")
+        back()
+        gone(hasContentDescription(weightLabel("kg")))
+        seeDesc(s(Res.string.minimise))
+        assertNull(open().exercises.single().sets.single().weight)
+        back()
+        bar()
     }
 
     @Test

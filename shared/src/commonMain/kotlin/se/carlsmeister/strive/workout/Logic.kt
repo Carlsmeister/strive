@@ -122,6 +122,9 @@ internal fun focusMeta(e: SessionExercise, setId: Long, inSuperset: Boolean, res
     else -> FocusMeta.RestAfter(restSeconds)
 }
 
+/** [set] as it is logged: the focus set takes the RIR on the focus card, any other set keeps its own (#92). */
+internal fun withPick(set: WorkoutSet, focusId: Long?, rir: Int?): WorkoutSet = if (set.id == focusId) set.copy(rir = rir) else set
+
 /** P11: every working set logged, the moment the count and the overview turn lime (WO-02-s13). */
 internal val Workout.complete get() = countedSets > 0 && countedLogged == countedSets
 
