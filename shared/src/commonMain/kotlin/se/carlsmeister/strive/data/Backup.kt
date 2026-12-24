@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -99,7 +100,7 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
     }
 
     /** Not cancellable: a rotated activity must not leave the copy half made. */
-    private suspend fun ask(question: Question, stage: () -> Notice?): Unit = withContext(NonCancellable + Dispatchers.IO) {
+    private suspend fun ask(question: Question, stage: suspend () -> Notice?): Unit = withContext(NonCancellable + Dispatchers.IO) {
         turn.withLock {
             // A second tap, or a file that comes while the question is up, must not change what it asks about.
             if (asking != null || graph == null) return@withLock
@@ -109,8 +110,11 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
         }
     }
 
-    /** Writes [bytes] to [STAGED], migrates and checks them there; null when the copy is ready to go in. */
-    private fun stage(bytes: ByteArray?): Notice? {
+    /**
+     * Writes [bytes] to [STAGED], migrates them there and reads them as the app does, since a log it cannot read would stop it at every
+     * start; null when the copy is ready to go in.
+     */
+    private suspend fun stage(bytes: ByteArray?): Notice? {
         if (bytes == null) return Notice.RestoreFailed
         refusal(bytes)?.let { return it }
         try {
@@ -124,8 +128,14 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
             val driver = files.open(STAGED, BackupSchema)
             try {
                 check(driver.first("PRAGMA quick_check") { getString(0) } == "ok") { "the file is damaged" }
-                for (table in listOf("setting", "exercise", "session", "session_exercise", "workout_set")) {
-                    driver.first("SELECT count(*) FROM $table") { getLong(0) }
+                val graph = AppGraph(driver)
+                try {
+                    graph.settings.get(SEED_VERSION).first()
+                    graph.exercises.all().first()
+                    graph.sessions.open().first()
+                    graph.sessions.history().first()
+                } finally {
+                    graph.close()
                 }
                 driver.checkpoint()
             } finally {

@@ -12,6 +12,7 @@ import se.carlsmeister.strive.workout.wallClock
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertNotNull
@@ -65,11 +66,13 @@ internal suspend fun logOf(name: String): ByteArray = fileOf { SqlSettings(Striv
 
 internal suspend fun AppHost.log() = graph!!.settings.get("log").first()
 
+private fun StriveDatabase.benchPress(muscle: String = "chest", type: String = "weight_reps") =
+    exerciseQueries.insertSeed("Bench Press BB", "", muscle, "", "Horisontell press", "Skivstång", type, false, 2.5, 20.0, "strength", "", "", "", "")
+
 /** A version-5 file with one finished workout, "Old", on Bench Press BB: today's schema without the unit column, so 5.sqm runs on it. */
 internal suspend fun olderLog(): ByteArray = fileOf { driver ->
     val database = StriveDatabase(driver)
-    database.exerciseQueries.insertSeed("Bench Press BB", "", "chest", "", "Horisontell press", "Skivstång", "weight_reps",
-        false, 2.5, 20.0, "strength", "", "", "", "")
+    database.benchPress()
     val sessions = SqlSessions(database)
     val id = sessions.start("Old", 0)
     sessions.add(id, listOf(SqlExercises(database).all().first().single().id))
@@ -203,6 +206,34 @@ class RestoreTest {
         host.refuses(host.bytes().version(StriveDatabase.Schema.version.toInt() + 1), Notice.Newer)
         host.refuses(foreign(StriveDatabase.Schema.version + 1), Notice.Newer)
         host.shut()
+    }
+
+    /** [bytes] is a Strive file of this version that the app cannot read: it is refused, and the current and the kept log stay as they are. */
+    private suspend fun refusesUnreadable(bytes: ByteArray) {
+        val host = AppHost(files)
+        host.fill()
+        host.restore(logOf("now"))
+        val kept = files.read(KEPT)
+        host.refuses(bytes, Notice.CannotOpen)
+        assertEquals("now", host.log())
+        assertTrue(host.kept)
+        assertContentEquals(kept, files.read(KEPT))
+        host.shut()
+    }
+
+    @Test
+    fun aFileWithoutAColumnTheAppReadsIsRefused() = runTest {
+        refusesUnreadable(fileOf { it.execute(null, "ALTER TABLE session DROP COLUMN rpe", 0) })
+    }
+
+    @Test
+    fun aFileWithAnUnknownMuscleIsRefused() = runTest {
+        refusesUnreadable(fileOf { StriveDatabase(it).benchPress(muscle = "neck") })
+    }
+
+    @Test
+    fun aFileWithAnUnknownExerciseTypeIsRefused() = runTest {
+        refusesUnreadable(fileOf { StriveDatabase(it).benchPress(type = "laps") })
     }
 
     @Test

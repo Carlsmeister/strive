@@ -17,7 +17,10 @@ import strive.shared.generated.resources.Res
 /** The database file's name on both phones. */
 internal const val DATABASE = "strive.db"
 
-/** Everything the app hands around, built when it starts and again after a restore (`AppHost`), and wired by hand (ADR 0005). */
+/**
+ * Everything the app hands around, built when it starts, to check a log being restored, and again after a restore (`AppHost`), and wired
+ * by hand (ADR 0005).
+ */
 class AppGraph internal constructor(private val driver: SqlDriver) {
     /** One query at a time, so whoever holds it ([alone]) knows no other is running (ADR 0010). */
     private val io = Dispatchers.IO.limitedParallelism(1)

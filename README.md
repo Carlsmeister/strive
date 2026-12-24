@@ -75,8 +75,8 @@ sub-issues are written when it is next, not before.
   migration from version n. `./gradlew :shared:verifySqlDelightMigration`, which CI runs, fails
   when they disagree with the released `databases/<n>.db`. When the new version ships, keep its
   schema with `./gradlew :shared:generateCommonMainStriveDatabaseSchema` (ADR 0004). A new table
-  also joins the list in `AppHost`'s `stage` (`data/Backup.kt`), which checks a backup before it
-  is restored (ADR 0010).
+  or repository also needs a read in `AppHost`'s `stage` (`data/Backup.kt`), which checks a backup
+  before it is restored, unless the reads there already cover it (ADR 0010).
 
 ## How work is written down
 

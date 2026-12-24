@@ -50,8 +50,10 @@ while the names on disk always say how far a killed swap came.
   cannot finish, no backup is made and the app says so.
 - **A picked file is checked on a staged copy, `restore.db`.** Its header is read first: it must
   be SQLite's, with a schema version this app knows. Then the copy is written, opened, migrated
-  and run through `quick_check`, and the five tables are read. A file that fails is refused, and
-  the current log is untouched.
+  and run through `quick_check`, and an `AppGraph` on it reads what the app reads: the seed
+  version, the exercises, the open workout and the history. So a missing column, or a muscle or
+  type this app does not know, is found before the swap and not by a crash at every start. A file
+  that fails is refused, and the current log is untouched.
 - **The log a restore replaces is kept as `kept.db`.** An undo is a restore of that file,
   through the same staged copy and checks, so the two logs trade places. `kept.db` is only read,
   never opened: opening migrates it, and Android deletes a file it finds corrupt.
@@ -79,8 +81,9 @@ while the names on disk always say how far a killed swap came.
   can query during a backup or a swap.
 - **The header check needs no change when the schema version rises:** it reads the version from
   the generated schema.
-- **A new table joins the list in `AppHost`'s private `stage`,** which `pick` and `undo` both
-  use. Nothing fails if it is forgotten; the check just does not read that table.
+- **A new table or repository needs a read in `AppHost`'s private `stage`,** which `pick` and
+  `undo` both use, unless the reads there already cover it, as they do a table joined into the
+  workouts. Nothing fails if it is forgotten; the check just does not read that data.
 - **Revisit when** a log is too big to hold in memory, since a backup and a restore both read
   the whole file, or when one step back is not enough.
 
@@ -89,7 +92,8 @@ while the names on disk always say how far a killed swap came.
 - **ADR 0001 and 0004:** the phone and its own backup are no longer the only place the log can
   be. A backup file can be saved elsewhere.
 - **ADR 0005:** the graph is no longer built only when the app starts. `AppHost` holds it, and
-  builds it again after a restore or an undo.
+  builds it again after a restore or an undo. It also builds one for a moment to check a staged
+  copy.
 - **ADR 0009:** a backup is the way to move the log between the Xcode and SideStore copies,
   before export (#6).
 
