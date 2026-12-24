@@ -86,7 +86,7 @@ internal data class Workout(
     val countedLogged get() = exercises.filterNot { it.skipped }.sumOf { e -> e.sets.count { it.done && it.kind != SetKind.Warmup } }
 }
 
-/** A set can be logged once the values its exercise's type records are there. */
+/** A set can be logged once the values its exercise's type requires are there. */
 internal fun WorkoutSet.loggable(type: ExerciseType) = when (type) {
     ExerciseType.WeightReps -> weight != null && reps != null
     ExerciseType.BodyweightReps, ExerciseType.Reps -> reps != null

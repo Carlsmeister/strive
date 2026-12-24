@@ -98,8 +98,8 @@ import strive.shared.generated.resources.empty_workout
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.workout_options
 import strive.shared.generated.resources.mark_none
+import strive.shared.generated.resources.col_seconds
 import strive.shared.generated.resources.field_reps
-import strive.shared.generated.resources.field_seconds
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.hide
 import strive.shared.generated.resources.keep_going
@@ -1821,15 +1821,50 @@ class FlowTest {
         }
     }
 
+    /** Added weight is optional: a dip logs with reps alone, and its row's +kg cell opens the dock on the added weight (#93). */
     @Test
-    fun aBodyweightExerciseLogsRepsOnly() = flow {
+    fun aBodyweightExerciseLogsWithAndWithoutAddedWeight() = flow {
         startWorkout()
         addExercises("Chest Dips")
         openSet(0)
-        gone(descContains(weightLabel("kg")))
-        repeat(10) { tapDesc("${s(Res.string.field_reps)} +") }
+        repeat(9) { tapDesc("${s(Res.string.field_reps)} +") }
         tap(s(Res.string.log))
-        waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 10 } }
+        waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 9 && it.weight == null } }
+        // Its only set logged, the exercise has folded into the overview.
+        tapDesc(s(Res.string.expand, "Chest Dips"))
+        test.onNodeWithTag("set Chest Dips 1 cell 0").performClick()
+        idle()
+        keys("10")
+        tap(s(Res.string.next))
+        tap(s(Res.string.next))
+        tap(s(Res.string.log_next))
+        waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 9 && it.weight == 10.0 } }
+        tap(s(Res.string.finish))
+        see("+10 × 9")
+    }
+
+    /** A carry's three values, walked with Next and read on the summary and in History (#93). */
+    @Test
+    fun aDistanceExerciseLogsWeightDistanceAndTime() = flow {
+        startWorkout()
+        addExercises("Farmer's Carry DB")
+        test.onNodeWithTag("set Farmer's Carry DB 1 cell 0").performClick()
+        idle()
+        keys("28")
+        tap(s(Res.string.next))
+        keys("40")
+        tap(s(Res.string.next))
+        keys("45")
+        tap(s(Res.string.next))
+        tap(s(Res.string.log_next))
+        waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.weight == 28.0 && it.metres == 40.0 && it.seconds == 45 } }
+        tap(s(Res.string.finish))
+        see("28 × 40 m · 0:45")
+        tap(s(Res.string.done))
+        tap(s(Res.string.tab_you))
+        tap(s(Res.string.all_activities))
+        tap(s(Res.string.workout))
+        see("28 × 40 m · 0:45")
     }
 
     @Test
@@ -1838,7 +1873,7 @@ class FlowTest {
         addExercises("Handstand")
         openSet(0)
         gone(hasText(s(Res.string.rir)))
-        tapDesc(s(Res.string.field_seconds))
+        tapDesc(s(Res.string.col_seconds))
         keys("45")
         tap(s(Res.string.next))
         tap(s(Res.string.log_next))

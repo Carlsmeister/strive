@@ -18,7 +18,9 @@ import se.carlsmeister.strive.data.unitIn
 import se.carlsmeister.strive.data.warmupOrder
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.col_added_lb
+import strive.shared.generated.resources.col_metres
 import strive.shared.generated.resources.col_reps
+import strive.shared.generated.resources.col_seconds
 import strive.shared.generated.resources.unit_lb
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -170,6 +172,10 @@ class WeightUnitTest {
     @Test
     fun anLbBodyweightExercisesAddedWeightColumnReadsPlusLb() =
         assertEquals(listOf(Res.string.col_added_lb, Res.string.col_reps), columns(ExerciseType.BodyweightReps, unit = WeightUnit.Lb))
+
+    @Test
+    fun anLbDistanceExercisesColumnsReadLbThenMetresThenTime() =
+        assertEquals(listOf(Res.string.unit_lb, Res.string.col_metres, Res.string.col_seconds), columns(ExerciseType.Distance, unit = WeightUnit.Lb))
 }
 
 class WeeksTest {
