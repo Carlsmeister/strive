@@ -1,7 +1,9 @@
 package se.carlsmeister.strive.workout
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,64 +27,92 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import dev.chrisbanes.haze.HazeState
 import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.Rest
+import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveTheme
+import se.carlsmeister.strive.theme.calm
 import se.carlsmeister.strive.theme.glass
+import se.carlsmeister.strive.theme.win
+import se.carlsmeister.strive.ui.Accent
+import se.carlsmeister.strive.ui.edge
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.custom_time
 import strive.shared.generated.resources.free_rest
 import strive.shared.generated.resources.rest
 import strive.shared.generated.resources.rest_longer
+import strive.shared.generated.resources.rest_over
+import strive.shared.generated.resources.rest_over_set
 import strive.shared.generated.resources.rest_shorter
 import strive.shared.generated.resources.skip
 
 /**
- * The T5 rest card in glass (Q7, Q17; 16-components "Rest timer", K2): a ring that drains in amber, the time left, − and + by 15 s and
- * Hoppa över. It only draws [rest]: [Resting] starts it, ends it and rings. The Live Activity is #97's.
+ * The T5 rest card in glass (WO-06, MO-rest; Q7, Q17, K2): a ring that drains in amber, the time left, − and + by 15 s and Skip; teal and
+ * pulsing for the last three seconds, lime once the rest is over. It only draws [rest]: [Resting] starts it, ends it and rings. [leaving],
+ * it takes no taps and lets them through to the rows under it. The Live Activity is #97's.
  */
 @Composable
-internal fun RestCard(rest: Rest, now: Long, haze: HazeState, onChange: (Int) -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RestCard(
+    rest: Rest, look: RestLook, now: Long, haze: HazeState, onChange: (Int) -> Unit, onSkip: () -> Unit, modifier: Modifier, leaving: Boolean,
+) {
     val left = rest.left(now)
     val colors = MaterialTheme.colorScheme
+    val moments = StriveTheme.moments
+    val shape = MaterialTheme.shapes.large
+    val over = look.tone == RestTone.Over
+    val ink = restInk(look.tone, counting = colors.onSurface)
+    val pulse by kicked(left.takeIf { look.pulses }, RestPulseVelocity, Motion.calm())
+    val pop by kicked(0.takeIf { look.pops }, RestPopVelocity, Motion.win())
+    // The length moves on the spring, not the share: a second that ticks by meanwhile still steps the ring at once.
+    val seconds by animateFloatAsState(rest.seconds.toFloat(), if (look.travels) Motion.calm() else snap())
+    val counted = ((seconds - (rest.seconds - left)) / seconds).coerceIn(0f, 1f)
+    val share = if (look.travels) lerp(counted, 1f, ink.lime) else if (over) 1f else counted
     Column(
-        modifier.fillMaxWidth().padding(horizontal = StriveTheme.spacing.s16).clip(MaterialTheme.shapes.large)
-            .glass(haze, StriveTheme.glass, thick = true).padding(StriveTheme.spacing.s16).testTag("rest-card"),
+        modifier.fillMaxWidth().padding(horizontal = StriveTheme.spacing.s16).graphicsLayer { scaleX = pulse; scaleY = pulse }
+            // Border-box, as the bars: the hairline takes its room inside the card, and the lime edge is inset within it.
+            .glass(haze, StriveTheme.glass, thick = true, shape = shape).padding(StriveTheme.borders.hairline)
+            .then(if (ink.lime > 0f) Modifier.border(moments.edge, moments.edge(Accent.Lime).copy(alpha = ink.lime), shape) else Modifier)
+            .padding(StriveTheme.spacing.s16).testTag("rest-card"),
         verticalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s12),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s16)) {
-            val track = colors.surfaceContainerHighest
-            val fill = colors.tertiary
-            val share = if (rest.seconds == 0) 0f else left / rest.seconds.toFloat()
-            Canvas(Modifier.size(StriveTheme.sizes.ringSmall)) {
-                val w = size.width * 12 / 120
-                val inset = w / 2 + size.width * 10 / 120
-                val box = Size(size.width - 2 * inset, size.height - 2 * inset)
-                drawArc(track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(w))
-                drawArc(fill, -90f, 360f * share, false, Offset(inset, inset), box, style = Stroke(w, cap = StrokeCap.Round))
-            }
+        val label = "${look.title.text()} ${clock(left.toLong())}"
+        Row(
+            Modifier.semantics(mergeDescendants = true) { contentDescription = label },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s16),
+        ) {
+            RestDial(share, ink.ring, 6.4.dp, Modifier.size(StriveTheme.sizes.ringSmall).graphicsLayer { scaleX = pop; scaleY = pop })
             Column {
-                Text(stringResource(Res.string.rest), style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
-                Text(clock(left.toLong()), style = MaterialTheme.typography.displaySmall.board())
+                Box {
+                    val style = MaterialTheme.typography.titleSmall
+                    val title = if (rest.setId == null) RestTitle.Free else RestTitle.AfterSet
+                    if (ink.lime < 1f) Text(title.text(), Modifier.alpha(1f - ink.lime), style = style, color = colors.onSurfaceVariant)
+                    if (over) Text(look.title.text(), Modifier.graphicsLayer {
+                        alpha = ink.lime
+                        scaleX = pop
+                        scaleY = pop
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }, style = style, color = colors.onSurfaceVariant)
+                }
+                Text(clock(left.toLong()), style = MaterialTheme.typography.displaySmall.board(), color = ink.digits)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
-            RoundKey("−", stringResource(Res.string.rest_shorter)) { onChange(rest.seconds - 15) }
+            RoundKey("−", stringResource(Res.string.rest_shorter), { onChange(rest.seconds - 15) }.takeUnless { leaving })
             Text("15 s", style = MaterialTheme.typography.labelMedium.board(), color = colors.onSurfaceVariant)
-            RoundKey("+", stringResource(Res.string.rest_longer)) { onChange(rest.seconds + 15) }
+            RoundKey("+", stringResource(Res.string.rest_longer), { onChange(rest.seconds + 15) }.takeUnless { leaving })
             Spacer(Modifier.weight(1f))
-            Btn(onSkip, Modifier.height(StriveTheme.sizes.touch), container = colors.surfaceContainerHighest, content = colors.primary, shape = ShapeFull) {
+            Btn(onSkip.takeUnless { leaving }, Modifier.height(StriveTheme.sizes.touch), container = colors.surfaceContainerHighest, content = colors.primary, shape = ShapeFull) {
                 Text(stringResource(Res.string.skip), Modifier.padding(horizontal = StriveTheme.spacing.s16), style = MaterialTheme.typography.titleSmall)
             }
         }
@@ -90,9 +120,16 @@ internal fun RestCard(rest: Rest, now: Long, haze: HazeState, onChange: (Int) ->
 }
 
 @Composable
-private fun RoundKey(glyph: String, label: String, onClick: () -> Unit) = Box(
+private fun RestTitle.text(): String = when (this) {
+    RestTitle.AfterSet -> stringResource(Res.string.rest)
+    RestTitle.Free -> stringResource(Res.string.free_rest)
+    is RestTitle.Over -> if (set == null) stringResource(Res.string.rest_over) else stringResource(Res.string.rest_over_set, set)
+}
+
+@Composable
+private fun RoundKey(glyph: String, label: String, onClick: (() -> Unit)?) = Box(
     Modifier.size(StriveTheme.sizes.touch).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest)
-        .clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
+        .then(if (onClick == null) Modifier else Modifier.clickable(onClickLabel = label, onClick = onClick)).semantics { contentDescription = label },
     contentAlignment = Alignment.Center,
 ) { Text(glyph, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) }
 

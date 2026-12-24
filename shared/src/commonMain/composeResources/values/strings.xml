@@ -288,4 +288,6 @@
     <string name="rest_is_over">Rest is over</string>
     <string name="rest_next_set">%1$s · set %2$d of %3$d next</string>
     <string name="rest_next">%1$s next</string>
+    <string name="rest_over_set">Rest over. Set %1$d is yours.</string>
+    <string name="rest_over">Rest over.</string>
 </resources>

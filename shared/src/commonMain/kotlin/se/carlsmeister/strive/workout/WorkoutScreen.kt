@@ -68,9 +68,11 @@ import strive.shared.generated.resources.note_today
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -92,6 +94,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -537,19 +540,9 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
         val open = editing?.let { id -> w.exercises.firstNotNullOfOrNull { e -> e.sets.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { e to it } } }
         // Back closes the dock before it reaches the workout; added after the navigation's own handlers, so it is asked first.
         NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = open != null, onBackCompleted = { edit(null) })
-        val restNow = rest
-        if (open == null && restNow != null) {
-            // MO-log: the card rises 16 pt and fades in on the calm spring from 150 ms after the log; under Reduce Motion it fades in
-            // where it sits. One delay that ends, on the frame clock, so the UI tests still go idle. Only a rest just started rises: back
-            // after the dock or with the workout reopened from the bar, the card stands where it was.
-            val rise = remember(restNow.startedAt) { Animatable(if (now() - restNow.startedAt < RISE_WINDOW_MS) 0f else 1f) }
-            LaunchedEffect(rise) { if (rise.value < 1f) { delay(150); rise.animateTo(1f, if (reduceMotion) Motion.fade() else Motion.calm()) } }
-            RestCard(restNow, nowMs, haze, onChange = graph.resting::change, onSkip = graph.resting::skip,
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = StriveTheme.spacing.s16).graphicsLayer {
-                    alpha = rise.value.coerceIn(0f, 1f)
-                    if (!reduceMotion) translationY = (1f - rise.value) * 16.dp.toPx()
-                })
-        }
+        var restHeight by remember { mutableStateOf(0.dp) }
+        // With the dock open the card is gone at once.
+        if (open == null) RestOverlay(rest, nextSet(w), nowMs, haze) { restHeight = it }
         if (open != null) {
             // A tap anywhere outside the dock closes it (#17 D3).
             Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { edit(null) })
@@ -572,7 +565,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
                 field = editField, logs = !editRest)
         }
         val toast by toasts.shown.collectAsState()
-        ToastOverlay(toast, toasts::undo)
+        ToastOverlay(toast, bottom = if (restHeight > 0.dp) restHeight + StriveTheme.spacing.s8 else 40.dp, toasts::undo)
 
         // In the screen's glass source, so the sheet and the alert blur the list behind them.
         if (finishing) {
@@ -599,11 +592,49 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
 }
 
 /**
- * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo, Swapped and SwapRefused (#92) 40 above the
- * bottom (WO-02-removed, WO-02-swap). Its hold runs on the graph, so this only draws it.
+ * The rest card over the screen's foot, and its way in and out. [onHeight] gets how far it reaches above the bottom, 0 once it is gone.
  */
 @Composable
-private fun BoxScope.ToastOverlay(toast: WorkoutToast?, onUndo: () -> Unit) {
+private fun BoxScope.RestOverlay(rest: Rest?, next: NextSet?, nowMs: Long, haze: HazeState, onHeight: (Dp) -> Unit) {
+    val resting = LocalAppGraph.current.resting
+    val reduceMotion = StriveTheme.reduceMotion
+    val density = LocalDensity.current
+    // Keeps showing the rest it had while the card leaves.
+    var shown by remember { mutableStateOf(rest) }
+    if (rest != null) shown = rest
+    val r = shown ?: return
+    DisposableEffect(Unit) { onDispose { onHeight(0.dp) } }
+    Column(Modifier.align(Alignment.BottomCenter).onSizeChanged { onHeight(with(density) { it.height.toDp() }) }.navigationBarsPadding()) {
+        key(r.startedAt) {
+            val look = restLook(r, nowMs, next, reduceMotion)
+            // MO-log: the card rises 16 pt and fades in on the calm spring from 150 ms after the log; under Reduce Motion it fades in
+            // where it sits. One delay that ends, on the frame clock, so the UI tests still go idle. Only a rest just started rises: back
+            // after the dock or with the workout reopened from the bar, the card stands where it was.
+            val rise = remember { Animatable(if (now() - r.startedAt < RISE_WINDOW_MS) 0f else 1f) }
+            LaunchedEffect(rise) { if (rise.value < 1f) { delay(150); rise.animateTo(1f, if (reduceMotion) Motion.fade() else Motion.calm()) } }
+            // MO-rest: once over it fades and drops 8 pt on the calm spring; skipped, or its set un-ticked, it only fades.
+            val drops = r.over && look.travels
+            val gone = remember { Animatable(0f) }
+            LaunchedEffect(rest == null) {
+                if (rest != null) gone.snapTo(0f)
+                else { gone.animateTo(1f, if (drops) Motion.calm() else Motion.fade()); shown = null }
+            }
+            RestCard(r, look, nowMs, haze, onChange = resting::change, onSkip = resting::skip,
+                Modifier.graphicsLayer {
+                    alpha = rise.value.coerceIn(0f, 1f) * (1f - gone.value).coerceIn(0f, 1f)
+                    if (!reduceMotion) translationY = (1f - rise.value) * 16.dp.toPx()
+                    if (drops) translationY += gone.value * 8.dp.toPx()
+                }.padding(bottom = StriveTheme.spacing.s16), leaving = rest == null)
+        }
+    }
+}
+
+/**
+ * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo, Swapped and SwapRefused (#92) [bottom] above
+ * the screen's foot: 40 (WO-02-removed, WO-02-swap), or clear of the rest card. Its hold runs on the graph, so this only draws it.
+ */
+@Composable
+private fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -> Unit) {
     // Keeps showing the toast it had while it fades away.
     val shown = remember { mutableStateOf(toast) }
     if (toast != null) shown.value = toast
@@ -614,7 +645,7 @@ private fun BoxScope.ToastOverlay(toast: WorkoutToast?, onUndo: () -> Unit) {
         // Under the 52 pt bar, as the board's 106 is past its 54 pt status bar.
         if (t is WorkoutToast.Restored) Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .padding(start = StriveTheme.spacing.s16, top = 52.dp, end = StriveTheme.spacing.s16).fillMaxWidth()
-        else Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp),
+        else Modifier.align(Alignment.BottomCenter).padding(bottom = bottom),
         fadeIn(Motion.fade()), fadeOut(Motion.fade()),
     ) {
         when (t) {

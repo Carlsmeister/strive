@@ -607,7 +607,7 @@ class FlowTest {
         test.onNode(rowsCheck(1)).performClick()
         untilShown(cardsLog(2))
         graph.resting.skip()
-        test.mainClock.advanceTimeBy(32) // the rest card leaves the screen, clear of the rows
+        test.mainClock.advanceTimeBy(32) // the rest card is leaving: it takes no taps, so they reach the rows under it
         test.onNode(cardsLog(2)).performClick()
         assertNull(graph.resting.running.value) // a log starts its rest at once, before its write lands
         test.onNode(rowsCheck(2)).performClick()

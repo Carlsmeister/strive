@@ -32,6 +32,9 @@ class RestWordsTest {
     }
 
     @Test
+    fun theEndedCardReadsAsTheBoard() = assertEquals("Rest over. Set 3 is yours.", String.format(string("rest_over_set"), 3))
+
+    @Test
     fun aNextSetWithoutANumberIsNamedAlone() {
         val (line, args) = nextLine(nextSet(bench(listOf(WorkoutSet(1, kind = SetKind.Warmup), WorkoutSet(2)))))!!
         assertEquals("rest_next", line.key)

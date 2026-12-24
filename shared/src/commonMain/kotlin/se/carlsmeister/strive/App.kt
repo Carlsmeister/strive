@@ -42,6 +42,7 @@ import se.carlsmeister.strive.workout.without
 import se.carlsmeister.strive.workout.clock
 import se.carlsmeister.strive.workout.now
 import se.carlsmeister.strive.workout.rememberNow
+import se.carlsmeister.strive.workout.restLook
 import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.continue_workout
 import strive.shared.generated.resources.workout
@@ -371,7 +372,8 @@ private fun TabsScreen(
                 when (barState(leftOpen, r != null)) {
                     BarState.LeftOpen -> WorkoutMiniBar(stringResource(Res.string.bar_left_open, w.name, clock((now - w.startedAt) / 1_000)),
                         stringResource(Res.string.tap_to_continue), back, onRestore)
-                    BarState.Resting -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore, rest = RestRing(r!!.left(now), r.seconds))
+                    BarState.Resting -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore,
+                        rest = RestRing(r!!.left(now), r.seconds, tone = restLook(r, now, null, StriveTheme.reduceMotion).tone))
                     BarState.Open -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore)
                 }
             }

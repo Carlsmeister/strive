@@ -288,4 +288,6 @@
     <string name="rest_is_over">Vilan är slut</string>
     <string name="rest_next_set">%1$s · set %2$d av %3$d näst</string>
     <string name="rest_next">%1$s näst</string>
+    <string name="rest_over_set">Vilan är slut. Set %1$d är ditt.</string>
+    <string name="rest_over">Vilan är slut.</string>
 </resources>

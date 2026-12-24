@@ -206,10 +206,13 @@ internal fun Modifier.bleed(by: Dp) = layout { measurable, constraints ->
     layout(placeable.width - 2 * px, placeable.height) { placeable.place(-px, 0) }
 }
 
-/** A drawn button: a filled shape with its content centred, in the colours D gives it instead of Material's tonal roles. */
+/**
+ * A drawn button: a filled shape with its content centred, in the colours D gives it instead of Material's tonal roles. Without an
+ * [onClick] it lets taps through to what lies under it, which a disabled one does not.
+ */
 @Composable
 internal fun Btn(
-    onClick: () -> Unit,
+    onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     container: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
     content: Color = MaterialTheme.colorScheme.onSurface,
@@ -219,7 +222,7 @@ internal fun Btn(
     body: @Composable RowScope.() -> Unit,
 ) = Row(
     modifier.alpha(if (enabled) 1f else 0.38f).clip(shape).background(container)
-        .clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick),
+        .then(if (onClick == null) Modifier else Modifier.clickable(enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)),
     horizontalArrangement = Arrangement.Center,
     verticalAlignment = Alignment.CenterVertically,
 ) { CompositionLocalProvider(LocalContentColor provides content) { body() } }
