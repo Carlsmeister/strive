@@ -118,6 +118,28 @@ class RestingTest {
     }
 
     @Test
+    fun aFinishRightAfterALogKeepsTheSet() = runTest {
+        val s = setup()
+        val exercises = s.exercises()
+        val set = exercises[0].sets[0].copy(done = true)
+        s.resting.save(set, exercises, 120)
+        s.sessions.finish(s.workout, Finish.WithoutThem, s.clock())
+        assertEquals(listOf(set), s.sessions.workout(s.workout).first()!!.exercises.flatMap { it.sets })
+    }
+
+    @Test
+    fun anUnTickRightAfterACorrectionStands() = runTest {
+        val s = setup()
+        s.log(1)
+        val exercises = s.exercises()
+        val corrected = exercises[0].sets[0].copy(weight = 82.5)
+        s.resting.save(corrected, exercises, 120)
+        s.sessions.saveSet(corrected.copy(done = false))
+        runCurrent()
+        assertEquals(corrected.copy(done = false), s.bench().sets[0])
+    }
+
+    @Test
     fun unTickingTheSetEndsTheRestAndItsNotification() = runTest {
         val s = setup()
         s.log(1)

@@ -3,7 +3,6 @@ package se.carlsmeister.strive.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -43,12 +42,6 @@ class RestRestoreTest {
         wallClock = Clock.System
         val set = sessions.workout(workout).first()!!.exercises.first().sets.first { it.done }
         return Rest(now(), 120, set.id).also { settings.put("rest_running", "${it.startedAt},${it.seconds},${it.setId}") }
-    }
-
-    /** Stops the graph's timers before its database closes under them. */
-    private suspend fun AppGraph.stop() {
-        close()
-        scope.coroutineContext.job.join()
     }
 
     @Test
@@ -91,6 +84,7 @@ class RestRestoreTest {
 
         host.pick(host.bytes())
         assertEquals(Question.Restore, host.asking)
+        delay(500)
         assertTrue(alerts.shown.isEmpty())
 
         host.confirm()
@@ -100,5 +94,22 @@ class RestRestoreTest {
         assertEquals(rest.endsAt, alerts.shown.single().endsAt)
         host.graph!!.stop()
         host.shut()
+    }
+
+    @Test
+    fun setsLoggedAsTheGraphClosesAreWritten() = inRealTime {
+        val driver = memoryDriver()
+        val graph = AppGraph(driver)
+        val workout = SampleData.load(graph)
+        val exercises = graph.sessions.workout(workout).first()!!.exercises
+        val sets = exercises.first().sets.filterNot { it.done }.map { it.copy(done = true) }
+        assertEquals(2, sets.size)
+        graph.alone { // holds the database, so both writes still wait when the graph closes
+            sets.forEach { graph.resting.save(it, exercises, 120) }
+            graph.close()
+        }
+        graph.stop()
+        assertEquals(sets, graph.sessions.workout(workout).first()!!.exercises.first().sets.takeLast(2))
+        driver.close()
     }
 }

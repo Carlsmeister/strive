@@ -44,7 +44,7 @@ internal class Resting(
     /** The latest rest after a set, kept once it ends or is skipped: the next log stores how long it really was. */
     private val waiting = MutableStateFlow<Rest?>(null)
 
-    /** The latest write of a set, after every one before it. Assigned before the rest it starts, so [sync] never misses it. */
+    /** The latest write of a set; done once every one before it is too. Assigned before the rest it starts, so [sync] never misses it. */
     private var write: Job? = null
 
     @Volatile
@@ -72,10 +72,11 @@ internal class Resting(
         val logged = set.done && old?.done != true
         val rested = waiting.value?.takeIf { logged && it.setId != set.id }
         val before = write
-        write = scope.launch {
-            before?.join()
+        // Undispatched: the set is in the database's queue before this returns, ahead of a Finish or an un-tick that comes after it.
+        write = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             sessions.saveSet(set)
             rested?.setId?.let { sessions.setActualRest(it, ((at - rested.startedAt) / 1_000).toInt().coerceAtLeast(0)) }
+            before?.join()
         }
         if (logged) {
             val after = exercises.map { e -> e.copy(sets = e.sets.map { if (it.id == set.id) set else it }) }

@@ -211,6 +211,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import se.carlsmeister.strive.data.Rest
+import se.carlsmeister.strive.data.stop
 import se.carlsmeister.strive.fixture.SampleData
 import strive.shared.generated.resources.bar_left_open
 import strive.shared.generated.resources.tap_to_continue
@@ -254,7 +255,7 @@ class FlowTest {
                 Flow(this, graph, back).block()
             }
         } finally {
-            graph.close() // the toasts' timers run on the graph's scope (P5)
+            runBlocking { graph.stop() } // the toasts' timers and the rest's writes run on the graph's scope (P5, #43)
         }
     }
 
@@ -2695,12 +2696,14 @@ class FlowTest {
             startWorkout()
             addExercises("Bench Press BB")
             logFirstSet("80", "8")
+            waitUntilTrue { !graph.settings.get("rest_running").first().isNullOrEmpty() }
         }
         first.close() // the app is killed
         val again = fileDriver(file, StriveDatabase.Schema)
         try {
             flow(AppGraph(again)) {
                 bar()
+                waitUntilTrue { graph.resting.running.value != null } // the set's rest came back with it (#43)
                 see(s(Res.string.tap_to_continue))
                 see(s(Res.string.bar_left_open, s(Res.string.workout), ""), substring = true) // the title up to its time
                 test.onNode(clickLabel(s(Res.string.back_to_workout))).performClick()
