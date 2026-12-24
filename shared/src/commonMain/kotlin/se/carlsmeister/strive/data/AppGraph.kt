@@ -6,6 +6,7 @@ import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
@@ -22,8 +23,11 @@ internal const val DATABASE = "strive.db"
  * by hand (ADR 0005).
  */
 class AppGraph internal constructor(private val driver: SqlDriver) {
-    /** One query at a time, so whoever holds it ([alone]) knows no other is running (ADR 0010). */
-    private val io = Dispatchers.IO.limitedParallelism(1)
+    /**
+     * One query at a time, so whoever holds it ([alone]) knows no other is running (ADR 0010). Not cancellable, or a write waiting its
+     * turn would be dropped when the dialog that made it closes.
+     */
+    private val io = Dispatchers.IO.limitedParallelism(1) + NonCancellable
     private val database = StriveDatabase(driver)
     internal val settings: Settings = SqlSettings(database, io)
     private val sqlExercises = SqlExercises(database, io)

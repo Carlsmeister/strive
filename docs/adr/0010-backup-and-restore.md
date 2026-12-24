@@ -65,6 +65,8 @@ while the names on disk always say how far a killed swap came.
   with the log in place, and the leftover copy is never swapped in.
 - **One query at a time per graph.** The repositories share one serial dispatcher, so whoever
   holds it knows that no other query runs. The backup's copy and the swap's close rely on it.
+  A query waiting its turn cannot be cancelled: a dialog closes in the tap that saves, and its
+  write must still be made.
 
 ## Consequences
 
@@ -77,8 +79,9 @@ while the names on disk always say how far a killed swap came.
 - **Nothing may open `strive.db` before `settle` has run.** Opening a missing file creates an
   empty log, and `settle` would then take that for the new one. `AppHost` runs it first, and
   each platform builds one `AppHost` per process.
-- **Every new repository in `AppGraph` takes `io`,** the serial dispatcher. One that does not
-  can query during a backup or a swap.
+- **Every new repository in `AppGraph` takes `io`,** the serial dispatcher made not cancellable.
+  One that does not can query during a backup or a swap, and can lose a write when its screen
+  closes.
 - **The header check needs no change when the schema version rises:** it reads the version from
   the generated schema.
 - **A new table or repository needs a read in `AppHost`'s private `stage`,** which `pick` and

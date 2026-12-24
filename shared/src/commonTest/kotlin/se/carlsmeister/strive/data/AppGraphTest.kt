@@ -1,7 +1,9 @@
 package se.carlsmeister.strive.data
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -30,6 +32,18 @@ class AppGraphTest {
             started
         }
         jobs.joinAll()
+        assertEquals("b", graph.settings.get("a").first())
+        graph.close()
+    }
+
+    @Test
+    fun aWriteWaitingForTheDatabaseIsMadeAfterItsCallerIsCancelled() = runTest {
+        val graph = AppGraph(memoryDriver())
+        val dialog = CoroutineScope(Dispatchers.Default)
+        graph.alone {
+            dialog.launch(start = CoroutineStart.UNDISPATCHED) { graph.settings.put("a", "b") } // returns once the write waits
+            dialog.cancel()
+        }
         assertEquals("b", graph.settings.get("a").first())
         graph.close()
     }
