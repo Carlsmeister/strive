@@ -57,6 +57,16 @@ internal fun restLook(rest: Rest, now: Long, next: NextSet?, reduceMotion: Boole
     return RestLook(tone, title, pulses = tone == RestTone.Last && !reduceMotion, pops = tone == RestTone.Over && !reduceMotion, travels = !reduceMotion)
 }
 
+/** How the card leaves: [Drop] fades and drops 8 pt on the calm spring (MO-rest). */
+internal enum class RestExit { AtOnce, Fade, Drop }
+
+/** How the card of [rest], gone at [now] or hidden by an open dock, leaves. One that ended while the app was away is not shown ending. */
+internal fun restExit(rest: Rest, now: Long, dockOpen: Boolean, reduceMotion: Boolean): RestExit = when {
+    dockOpen || !rest.over && rest.endsAt <= now -> RestExit.AtOnce
+    rest.over && !reduceMotion -> RestExit.Drop
+    else -> RestExit.Fade
+}
+
 /** Per second: from rest, the calm spring then peaks at 1.04, as MO-rest draws the last seconds. */
 internal const val RestPulseVelocity = 1.6f
 

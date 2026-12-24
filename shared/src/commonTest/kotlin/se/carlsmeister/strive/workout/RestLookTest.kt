@@ -53,6 +53,32 @@ class RestLookTest {
         assertEquals(listOf(RestTone.Counting, RestTone.Last, RestTone.Over), looks.map { it.tone })
     }
 
+    /** How the card leaves when [rest] goes at [at], by default with 30 of its 60 s left. */
+    private fun exit(rest: Rest = this.rest, at: Long = 30_000, dockOpen: Boolean = false, reduceMotion: Boolean = false) =
+        restExit(rest, at, dockOpen, reduceMotion)
+
+    @Test
+    fun theCardOfARestThatEndedWhileAwayGoesAtOnce() {
+        assertEquals(RestExit.AtOnce, exit(at = 60_000))
+        assertEquals(RestExit.AtOnce, exit(at = 600_000))
+    }
+
+    @Test
+    fun aSkippedRestsCardFades() = assertEquals(RestExit.Fade, exit(at = 59_999))
+
+    @Test
+    fun anEndedRestsCardDropsAsItFades() = assertEquals(RestExit.Drop, exit(rest.copy(over = true), at = 60_600))
+
+    @Test
+    fun theCardGoesAtOnceUnderAnOpenDock() {
+        assertEquals(RestExit.AtOnce, exit(dockOpen = true))
+        assertEquals(RestExit.AtOnce, exit(rest.copy(over = true), at = 60_600, dockOpen = true))
+    }
+
+    @Test
+    fun underReduceMotionAnEndedRestsCardOnlyFades() =
+        assertEquals(RestExit.Fade, exit(rest.copy(over = true), at = 60_600, reduceMotion = true))
+
     /** MO-rest draws the pulse to 1.04 and the pop to 1.14. */
     @Test
     fun thePulseAndThePopPeakWhereTheBoardDrawsThem() {

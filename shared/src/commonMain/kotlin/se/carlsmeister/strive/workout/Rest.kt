@@ -95,8 +95,10 @@ internal fun RestCard(
             Column {
                 Box {
                     val style = MaterialTheme.typography.titleSmall
-                    val title = if (rest.setId == null) RestTitle.Free else RestTitle.AfterSet
-                    if (ink.lime < 1f) Text(title.text(), Modifier.alpha(1f - ink.lime), style = style, color = colors.onSurfaceVariant)
+                    // The title from before the end, which fades out as the ended one comes in.
+                    var before by remember { mutableStateOf(look.title) }
+                    if (!over) before = look.title
+                    if (ink.lime < 1f) Text(before.text(), Modifier.alpha(1f - ink.lime), style = style, color = colors.onSurfaceVariant)
                     if (over) Text(look.title.text(), Modifier.graphicsLayer {
                         alpha = ink.lime
                         scaleX = pop
