@@ -99,6 +99,7 @@
     <string name="remove_exercise">Remove exercise</string>
     <string name="exercise_removed">%1$s removed</string>
     <string name="swapped_for">Swapped for %1$s</string>
+    <string name="swap_refused">Logged sets don't fit that exercise</string>
     <string name="restored">Restored. Every logged set is here.</string>
     <string name="undo">Undo</string>
     <string name="add_set">Add set</string>

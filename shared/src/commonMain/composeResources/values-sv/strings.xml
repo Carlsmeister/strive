@@ -99,6 +99,7 @@
     <string name="remove_exercise">Ta bort övningen</string>
     <string name="exercise_removed">%1$s borttagen</string>
     <string name="swapped_for">Bytt mot %1$s</string>
+    <string name="swap_refused">Loggade set passar inte den övningen</string>
     <string name="restored">Återställt. Alla loggade set finns kvar.</string>
     <string name="undo">Ångra</string>
     <string name="add_set">Lägg till set</string>

@@ -17,6 +17,8 @@ internal sealed interface WorkoutToast {
     data object Restored : WorkoutToast
     data class Removed(val name: String, val sessionExerciseId: Long) : WorkoutToast
     data class Swapped(val name: String) : WorkoutToast
+    /** The swap would have reread logged sets (#92). */
+    data object SwapRefused : WorkoutToast
 }
 
 /**

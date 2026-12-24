@@ -123,6 +123,7 @@ import se.carlsmeister.strive.ui.MenuTiles
 import se.carlsmeister.strive.ui.Toast
 import strive.shared.generated.resources.exercise_removed
 import strive.shared.generated.resources.restored
+import strive.shared.generated.resources.swap_refused
 import strive.shared.generated.resources.swapped_for
 import strive.shared.generated.resources.undo
 import kotlinx.coroutines.delay
@@ -586,8 +587,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
 }
 
 /**
- * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo and Swapped 40 above the bottom (WO-02-removed,
- * WO-02-swap). Its hold runs on the graph, so this only draws it.
+ * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo, Swapped and SwapRefused (#92) 40 above the
+ * bottom (WO-02-removed, WO-02-swap). Its hold runs on the graph, so this only draws it.
  */
 @Composable
 private fun BoxScope.ToastOverlay(toast: WorkoutToast?, onUndo: () -> Unit) {
@@ -610,6 +611,7 @@ private fun BoxScope.ToastOverlay(toast: WorkoutToast?, onUndo: () -> Unit) {
             is WorkoutToast.Removed -> Toast(stringResource(Res.string.exercise_removed, t.name), icon = StriveIcons.Trash,
                 action = stringResource(Res.string.undo), onAction = onUndo)
             is WorkoutToast.Swapped -> Toast(stringResource(Res.string.swapped_for, t.name), icon = StriveIcons.Swap)
+            WorkoutToast.SwapRefused -> Toast(stringResource(Res.string.swap_refused), icon = StriveIcons.Swap)
         }
     }
 }

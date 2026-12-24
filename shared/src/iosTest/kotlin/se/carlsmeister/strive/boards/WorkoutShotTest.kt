@@ -406,7 +406,6 @@ class WorkoutShotTest {
     @Test
     fun wo04LbInDarkAndDarkHc() = workoutBoard("WO-04-lb", waitFor = "Curl DB · Set 2") { graph ->
         val curl = exerciseId(graph, "Curl DB")
-        graph.exercises.setSettings(curl, step = 5.0, bar = null, unit = WeightUnit.Lb)
         graph.exercises.setNote(curl, "Arch, feet planted.")
         val day = 86_400_000L
         val arms = graph.sessions.start("Arms", now() - 2 * day)
@@ -420,6 +419,8 @@ class WorkoutShotTest {
         graph.sessions.finish(arms, Finish.WithoutThem, now() - 2 * day + 45 * 60_000L)
         val e = today(graph).exercises.first { it.name == "Bench Press BB" }
         graph.sessions.swap(e.id, curl)
+        // In lb only after the swap: a swap across units is refused once a set is logged (#92).
+        graph.exercises.setSettings(curl, step = 5.0, bar = null, unit = WeightUnit.Lb)
         // The set first: saving the copy read before would write its old rest back over the new one.
         graph.sessions.saveSet(e.sets[2].copy(weight = 25.0, reps = 12))
         graph.sessions.setRestAll(e.id, 90)

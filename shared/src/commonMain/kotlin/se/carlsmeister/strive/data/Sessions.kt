@@ -203,8 +203,12 @@ internal interface Sessions {
     /** Puts the workout's exercises in this order; a superset moved apart is dissolved. */
     suspend fun reorder(sessionExerciseIds: List<Long>)
 
-    /** Swaps the exercise for another, keeping its sets (Q8). */
-    suspend fun swap(sessionExerciseId: Long, exerciseId: Long)
+    /**
+     * Swaps the exercise for another, keeping its sets (Q8). False, with nothing changed, when a set is logged and the other exercise is
+     * of another type or its weights read in another unit (#92). Before the first log such a swap keeps only what still holds: never the
+     * weight, and of the rest what the new type records.
+     */
+    suspend fun swap(sessionExerciseId: Long, exerciseId: Long): Boolean
 
     suspend fun skip(sessionExerciseId: Long, skipped: Boolean)
 
@@ -325,7 +329,27 @@ internal class SqlSessions(
         }
     }
 
-    override suspend fun swap(sessionExerciseId: Long, exerciseId: Long) = write { queries.swapExercise(exerciseId, sessionExerciseId) }
+    override suspend fun swap(sessionExerciseId: Long, exerciseId: Long) = withContext(io) {
+        val default = settings.defaultUnit().first()
+        queries.transactionWithResult {
+            val workout = workouts(queries.rowsOf(sessionOf(sessionExerciseId), ::Row).executeAsList()).single()
+            val from = workout.exercises.first { it.id == sessionExerciseId }
+            val to = database.exerciseQueries.byId(exerciseId).executeAsOne()
+            val type = ExerciseType.of(to.type)
+            if (from.type != type || from.unitIn(default) != (WeightUnit.of(to.unit) ?: default)) {
+                if (from.sets.any { it.done }) return@transactionWithResult false
+                val countsReps = type in setOf(ExerciseType.WeightReps, ExerciseType.BodyweightReps, ExerciseType.Reps)
+                for (set in from.sets) {
+                    queries.updateSet(
+                        null, set.reps?.toLong().takeIf { countsReps }, set.seconds?.toLong().takeIf { type == ExerciseType.Time },
+                        set.metres.takeIf { type == ExerciseType.Distance }, set.rir?.toLong().takeIf { countsReps }, set.done, set.rest?.toLong(), set.id,
+                    )
+                }
+            }
+            queries.swapExercise(exerciseId, sessionExerciseId)
+            true
+        }
+    }
 
     override suspend fun skip(sessionExerciseId: Long, skipped: Boolean) = write { queries.setSkipped(skipped, sessionExerciseId) }
 

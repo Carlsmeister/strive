@@ -186,6 +186,7 @@ import strive.shared.generated.resources.sticky_note
 import strive.shared.generated.resources.clear_text
 import strive.shared.generated.resources.custom_time
 import strive.shared.generated.resources.swap
+import strive.shared.generated.resources.swap_refused
 import strive.shared.generated.resources.up_by
 import strive.shared.generated.resources.rest_after
 import strive.shared.generated.resources.last_set
@@ -345,6 +346,20 @@ class FlowTest {
         tap(s(Res.string.cancel))
         see(s(Res.string.what_today))
         assertEquals(0, open().exercises.size)
+    }
+
+    /** Two taps on Add before the picker has closed add the exercises once and leave the workout open (#92). */
+    @Test
+    fun aDoubleTapOnAddAddsTheExercisesOnce() = flow {
+        startWorkout()
+        tap(s(Res.string.add_exercises))
+        search("Bench Press BB")
+        tap("Bench Press BB")
+        test.onNode(hasText(s(Res.string.add_count, 1)) and hasClickAction()).performTouchInput { click(); click() }
+        waitUntilTrue { open().exercises.isNotEmpty() }
+        idle()
+        assertEquals(1, open().exercises.size)
+        seeDesc(s(Res.string.minimise)) // still the workout, not the tabs under it
     }
 
     @Test
@@ -1817,6 +1832,21 @@ class FlowTest {
         search("Incline Press DB")
         tap("Incline Press DB")
         waitUntilTrue { open().exercises.first().name == "Incline Press DB" }
+    }
+
+    /** A logged weight set does not follow a swap to a bodyweight exercise, and a toast says so (#92). */
+    @Test
+    fun aSwapThatWouldRereadLoggedSetsIsRefused() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("100", "5")
+        tapDesc(s(Res.string.expand, "Bench Press BB"))
+        tapDesc(s(Res.string.exercise_options))
+        tap(s(Res.string.swap))
+        search("Chest Dips")
+        tap("Chest Dips")
+        see(s(Res.string.swap_refused))
+        assertEquals("Bench Press BB" to 100.0, open().exercises.single().let { it.name to it.sets.single().weight })
     }
 
     /** Skipping the exercise whose ⋯ opened Order and skip folds its header away; the sheet stays open, as WO-11-skip draws. */
