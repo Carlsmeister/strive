@@ -1,6 +1,7 @@
 package se.carlsmeister.strive.data
 
 import se.carlsmeister.strive.db.StriveDatabase
+import se.carlsmeister.strive.fixture.exerciseSeed
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -64,5 +65,24 @@ class ExercisesTest {
         exercises.setSettings(bench, 2.5, 20.0, WeightUnit.Lb)
         seedExercises(seed(steps = "1. Press harder."), version = 2, exercises, settings)
         assertEquals(WeightUnit.Lb, exercises.byId(bench).first()!!.unit)
+    }
+
+    /** ADR 0008: the gym's EZ bar weighs 7.5 kg, so Curl EZ at 27.5 kg takes 10 a side (#92). */
+    @Test
+    fun theEzBarExercisesAreSeededWithTheGymsEzBar() = runTest {
+        seedExercises(exerciseSeed(), EXERCISE_SEED, exercises, settings)
+        val ez = exercises.all().first().filter { it.equipment == "EZ-stång" }
+        assertEquals(List(8) { 7.5 }, ez.map { it.bar })
+        val load = load(27.5, ez.first { it.name == "Curl EZ" }.bar!!, WeightUnit.Kg.defaultPlates)
+        assertEquals("10", plateText((load as Load.Plates).perSide, swedish = false))
+    }
+
+    /** Seed 2 shipped the EZ bar as 10 kg; an app that took it gets the corrected one, as long as its settings are untouched. */
+    @Test
+    fun anInstalledAppTakesTheCorrectedEzBar() = runTest {
+        seedExercises(seed(name = "Curl EZ").replace("\"bar\": 20", "\"bar\": 10"), version = 2, exercises, settings)
+        assertEquals(10.0, exercises.all().first().single().bar)
+        seedExercises(exerciseSeed(), EXERCISE_SEED, exercises, settings)
+        assertEquals(7.5, exercises.all().first().first { it.name == "Curl EZ" }.bar)
     }
 }
