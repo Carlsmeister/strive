@@ -25,7 +25,7 @@ logged in another app. One real session in Strive is recorded (2026-10-30), befo
 | | Work | Why | How often | Issue |
 |---|---|---|---|---|
 | ◐ | **Logged sets stay as logged** (list below). Built in #92; the phone checks are left | Loses or changes logged data | 0 of 1 Strive sessions; 2 of 6 logged sessions carry an RIR | #92 |
-| ☐ | **The dock takes every value a set has:** weight and time on a distance set, added weight on a bodyweight set. The library gets the missing stations (wall balls, sandbag lunges) | A sled push, a farmer's carry or a weighted dip cannot be logged. Blocks #46 | 3 of 6 sessions; added weight in 11 of 98 | #93 |
+| ◐ | **The dock takes every value a set has:** weight and time on a distance set, added weight on a bodyweight set. The library gets the missing stations (wall balls, sandbag lunges, burpee broad jumps, sled pull, rowing machine). Built in #93; the phone checks are left | A sled push, a farmer's carry or a weighted dip cannot be logged. Blocks #46 | 3 of 6 sessions; added weight in 11 of 98 | #93 |
 | ☐ | **Back up and restore the database file** through the share sheet. Export formats stay in #70 | Lost data: the app has no copy of its own outside the phone, and it is how the log moves between the Xcode and SideStore copies | 0 of 1 | #95 |
 | ☐ | **Run the iOS tests on `dev`, nightly** | They run only on pull requests to `main`. Confirm the macOS cost for a public repository, and raise the 30-minute limit | Ran on 0 of the 16 pull requests merged since 2026-10-27 | A commit, no issue |
 
@@ -74,10 +74,10 @@ needs another app for gym sessions.
 | ☐ | The rest's Live Activity | #97 | Split from #43. A spike first; nothing waits for it |
 | ◐ | 7 Summary, session detail, History | #59 | Give the previous column its own query: every set written rereads all finished workouts, twice (`workout/WorkoutScreen.kt:257`, `:1014`) |
 | ☐ | Strength export for the training log | #70, part 1 | Moved up from step 23. The reader on the other side is not built |
-| ◐ | 8 Library and own exercises | #60 | Merging two exercises waits: 0 duplicates among 553 names |
+| ◐ | 8 Library and own exercises | #60 | Merging two exercises waits: 0 duplicates among 558 names |
 | ☐ | 9 Templates | #44 | Metres and time as targets: 3 of 6 sessions need them |
 | ☐ | 10 Template editor | #61 | The keypad is private to `workout/Dock.kt` and has to be extracted |
-| ◐ | Exercise data | #40 | Fields and prompts exist for all 553. None of 553 is marked verified; Carl checks step, bar and type on the 91 marked as his, and the rest when he meets a fault. No illustrations. Before corrections ship, keep Carl's step, bar and unit apart from the seeded fields: changing one sets `edited`, and that exercise then takes no more corrections |
+| ◐ | Exercise data | #40 | Fields exist for all 558, and image prompts for 553. None of 558 is marked verified; Carl checks step, bar and type on the 91 marked as his, and the rest when he meets a fault. No illustrations. Before corrections ship, keep Carl's step, bar and unit apart from the seeded fields: changing one sets `edited`, and that exercise then takes no more corrections |
 
 ## Phase 2 · Programme and progress
 

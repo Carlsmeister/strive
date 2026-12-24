@@ -1,0 +1,15 @@
+# Deviations on #93's values
+
+These are differences by design: where #93 shows or takes a value that no board draws, or draws otherwise. **No shot has been
+compared with its board for #93**, so this is read from the code, and Carl's phone check is open. The pull request quotes this
+list.
+
+| Board | Element | Difference | Reason | Owner |
+|---|---|---|---|---|
+| WO-02-s10td | Walking Lunge's row | Three value columns (kg, m, Time), the optional two blank until given, where the board draws "m" alone | A distance set records weight and time too, and only the metres are required | Carl to settle |
+| None (no board draws it) | Previous on a distance row | "28 × 40 m · 0:45", on up to three lines | Three values do not fit one line beside three cells, and the time is not to be lost | Carl to settle |
+| None (no board draws it) | The focus card for a distance set | "28 kg × 40 m · 0:45", on a second line when it does not fit | The card shows every value given, and wraps by whole values | Carl to settle |
+| None (no board draws it) | The dock for a distance set | Weight, Distance, Time and Rest two by two; Weight and Time are optional | Four fields do not fit one row | Carl to settle |
+| None (no board draws it) | The dock for a time exercise | Time and Rest side by side, and Time typed as minutes and seconds | A time exercise has no RIR, so Rest stands among the fields, and Time reads as Rest does | Carl to settle |
+| None (no board draws it) | The dock for a bodyweight set | "Added weight, kg · step 2.5" before Reps (the step is the exercise's own), also on Assisted Pull-Up Machine (step 5), where the number means help and not load | The label says the weight is added, so nobody types their body weight there | Carl to settle |
+| None (no board draws it) | A warm-up on a bodyweight or distance set | Keeps its values; Q22's ladder applies to weight × reps | The ladder is built on the bar and the working weight of a weight × reps exercise. This departs from O-03 in `rulings.md` and `inventory.md`, which name no type. Both stay as they are: they record what was approved | Carl to settle |
