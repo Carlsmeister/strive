@@ -366,6 +366,19 @@ class FlowTest {
         seeDesc(s(Res.string.minimise)) // still the workout, not the tabs under it
     }
 
+    /** Two taps on Add exercises open one picker, so adding from it leads back to the workout (#92). */
+    @Test
+    fun aDoubleTapOnAddExercisesOpensOnePicker() = flow {
+        startWorkout()
+        test.onNode(hasText(s(Res.string.add_exercises)) and hasClickAction()).performTouchInput { click(); click() }
+        search("Bench Press BB")
+        tap("Bench Press BB")
+        tap(s(Res.string.add_count, 1))
+        waitUntilTrue { open().exercises.isNotEmpty() }
+        assertEquals(1, open().exercises.size)
+        seeDesc(s(Res.string.minimise)) // the workout, not a second picker
+    }
+
     @Test
     fun theKeypadTypesWeightAndRepsAndLogsOnTheLastField() = flow {
         startWorkout()

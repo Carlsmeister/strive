@@ -217,8 +217,9 @@ fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph
                         Page(Color.Transparent) {
                             WorkoutScreen(
                                 onMinimise = { root.pop() },
-                                onAddExercises = { root += PickExercises },
-                                onSwap = { e -> root += SwapExercise(e.id, e.exerciseId) },
+                                // Pushed once, however fast the taps come: a second picker would stay open under the first (#92).
+                                onAddExercises = { if (root.last() == ActiveWorkout) root += PickExercises },
+                                onSwap = { e -> if (root.last() == ActiveWorkout) root += SwapExercise(e.id, e.exerciseId) },
                                 onFinished = { id -> root[root.lastIndex] = Finished(id) },
                             )
                         }
