@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -74,7 +75,8 @@ internal fun App(host: AppHost, files: FileExchange) = Box(Modifier.fillMaxSize(
             restore = files::pick,
             undo = if (host.kept) ({ scope.launch { host.undo() } }) else null,
         )
-        CompositionLocalProvider(LocalBackup provides actions) { App(graph) }
+        // Keyed: a stopped activity can miss the moment without a graph, and must not show the new log with the old one's screens.
+        CompositionLocalProvider(LocalBackup provides actions) { key(graph) { App(graph) } }
     }
     StriveTheme {
         when (host.asking) {
