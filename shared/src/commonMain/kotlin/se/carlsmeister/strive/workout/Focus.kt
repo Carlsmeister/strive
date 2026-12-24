@@ -82,6 +82,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -679,6 +681,7 @@ internal fun SetRow(
                 contentAlignment = Alignment.Center,
             ) {
                 val reps = type.hasRir() && i == texts.lastIndex
+                val style = MaterialTheme.typography.bodyLarge.board().copy(lineHeight = TextUnit.Unspecified)
                 Text(
                     buildAnnotatedString {
                         append(v ?: if (blank != null) "" else "–")
@@ -694,7 +697,9 @@ internal fun SetRow(
                     },
                     // The font's own line box: Compose gives the 7 and 12 sp runs the 22 pt line too, which deepens the line and lifts
                     // the reps 2 pt. Centred in the 34 pt cell, the natural box puts the baseline where CSS's 22 pt one does.
-                    style = MaterialTheme.typography.bodyLarge.board().copy(lineHeight = TextUnit.Unspecified), maxLines = 1,
+                    // A number too wide for its cell shrinks instead of losing a digit. The reps cell's RIR has a size of its own, which does not shrink.
+                    autoSize = if (reps) null else TextAutoSize.StepBased(with(LocalDensity.current) { 10.dp.toSp() }, style.fontSize),
+                    style = style, maxLines = 1,
                     color = if (set.done || current) colors.onSurface else colors.onSurfaceVariant,
                 )
             }
