@@ -106,7 +106,8 @@ while the names on disk always say how far a killed swap came.
   before each file operation of a restore and of an undo.
 - **Not run on Android's own driver yet:** the JVM tests open the files with `JdbcSqliteDriver`,
   the phone with `AndroidSqliteDriver`.
-- **Not run on iOS yet:** the same shared tests, and the UI flow `RestoreFlowTest`. They run in
-  the full suite, which has not run on #95's branch.
+- **On the iOS simulator:** the full suite runs the same shared tests and the UI flow
+  `RestoreFlowTest` there. Its result for this branch is in #95's pull request.
 - **Not proven until Carl has run them on a phone:** the share sheet, the file picker, the undo,
-  and the move between the Xcode and SideStore copies.
+  and the move between the Xcode and SideStore copies. No SideStore copy of Strive is installed
+  yet, so the move waits for one.

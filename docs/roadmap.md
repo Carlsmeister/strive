@@ -27,7 +27,7 @@ logged in another app. One real session in Strive is recorded (2026-10-30), befo
 |---|---|---|---|---|
 | ☐ | **Logged sets stay as logged** (list below) | Loses or changes logged data | 0 of 1 Strive sessions; 2 of 6 logged sessions carry an RIR | #92 |
 | ☐ | **The dock takes every value a set has:** weight and time on a distance set, added weight on a bodyweight set. The library gets the missing stations (wall balls, sandbag lunges) | A sled push, a farmer's carry or a weighted dip cannot be logged. Blocks #46 | 3 of 6 sessions; added weight in 11 of 98 | #93 |
-| ◐ | **Back up and restore the database file** through the share sheet, and undo a restore. Built in #95; the iOS tests and the phone checks are left. Export formats stay in #70 | Lost data: without it the app has no copy of its own outside the phone, and it is how the log moves between the Xcode and SideStore copies | 0 of 1 | #95 |
+| ◐ | **Back up and restore the database file** through the share sheet, and undo a restore. Built in #95, whose pull request holds the full suite's result, the iOS simulator tests included; the phone checks are left. Export formats stay in #70 | Lost data: without it the app has no copy of its own outside the phone, and it is how the log moves between the Xcode and SideStore copies | 0 of 1 | #95 |
 | ☐ | **Run the iOS tests on `dev`, nightly** | They run only on pull requests to `main`. Confirm the macOS cost for a public repository, and raise the 30-minute limit | Ran on 0 of the 16 pull requests merged since 2026-10-27 | A commit, no issue |
 
 ### What #92 covers
