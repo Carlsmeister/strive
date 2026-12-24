@@ -108,12 +108,14 @@ internal fun warmupOrder(sets: List<WorkoutSet>, id: Long): List<Long> {
 
 /**
  * Q22's next rung for set [id] made a warm-up (ruling 5): on the ladder to the exercise's first other working set, the first rung above
- * its other warm-ups. Null without a working weight or a rung left, so the set keeps the values it has.
+ * its other warm-ups. Null on an exercise that is not weight × reps, without a working weight or without a rung left, so the set keeps
+ * the values it has.
  */
 private fun nextWarmup(sets: List<SetsOf>, id: Long, plates: List<Double>): Rung? {
+    val exercise = sets.first()
+    if (exercise.type != ExerciseType.WeightReps.key) return null
     val others = sets.filter { it.id != id }
     val firstWorking = others.firstOrNull { it.kind != SetKind.Warmup.key }?.weight ?: return null
-    val exercise = sets.first()
     return nextRung(
         ladder(firstWorking, exercise.bar, exercise.step ?: 2.5, plates),
         others.filter { it.kind == SetKind.Warmup.key }.mapNotNull { it.weight },
@@ -196,8 +198,8 @@ internal interface Sessions {
 
     /**
      * Changes a set's type; an unlogged set made a warm-up moves up to be the next set to do (#17 choice 4) and takes Q22's next rung
-     * (O-03) when there is one; otherwise, with no working weight or no rung left, it keeps its values. A logged set, or one already a
-     * warm-up, keeps its values.
+     * (O-03) when there is one; otherwise, on an exercise that is not weight × reps, with no working weight or with no rung left, it keeps
+     * its values. A logged set, or one already a warm-up, keeps its values.
      */
     suspend fun setKind(id: Long, kind: SetKind)
 
@@ -208,8 +210,8 @@ internal interface Sessions {
 
     /**
      * Swaps the exercise for another, keeping its sets (Q8). False, with nothing changed, when a set is logged and the other exercise is
-     * of another type, its weights read in another unit, or both record time and only one is per side (#92). Before the first log such a
-     * swap keeps only what still holds: never the weight, and of the rest what the new type records.
+     * of another type, its weights read in another unit, or both are time exercises and only one is per side (#92). Before the first log
+     * such a swap keeps only what still holds: never the weight, and of the rest what the new type records.
      */
     suspend fun swap(sessionExerciseId: Long, exerciseId: Long): Boolean
 
@@ -342,14 +344,15 @@ internal class SqlSessions(
             val from = workout.exercises.first { it.id == sessionExerciseId }
             val to = database.exerciseQueries.byId(exerciseId).executeAsOne()
             val type = ExerciseType.of(to.type)
-            // Per side changes how a logged set reads for a time only, so no other type is held back by it.
+            // Per side changes how a logged set reads for a time exercise only, so no other type is held back by it.
             val perSideDiffers = type == ExerciseType.Time && from.perSide != to.per_side
             if (from.type != type || from.unitIn(default) != (WeightUnit.of(to.unit) ?: default) || perSideDiffers) {
                 if (from.sets.any { it.done }) return@transactionWithResult false
                 val countsReps = type in setOf(ExerciseType.WeightReps, ExerciseType.BodyweightReps, ExerciseType.Reps)
                 for (set in from.sets) {
                     queries.updateSet(
-                        null, set.reps?.toLong().takeIf { countsReps }, set.seconds?.toLong().takeIf { type == ExerciseType.Time },
+                        null, set.reps?.toLong().takeIf { countsReps },
+                        set.seconds?.toLong().takeIf { type == ExerciseType.Time || type == ExerciseType.Distance },
                         set.metres.takeIf { type == ExerciseType.Distance }, set.rir?.toLong().takeIf { countsReps }, set.done, set.rest?.toLong(), set.id,
                     )
                 }

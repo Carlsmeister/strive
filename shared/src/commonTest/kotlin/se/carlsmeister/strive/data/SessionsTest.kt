@@ -332,6 +332,22 @@ class SessionsTest {
         assertEquals(Triple(55.0, 3, SetKind.Warmup), sets[2].let { Triple(it.weight, it.reps, it.kind) })
     }
 
+    /** The ladder is for weight × reps: on a carry it would change the weight and add reps, and on a dip take a share of the added weight (#93). */
+    @Test
+    fun aWarmupThatIsNotWeightTimesRepsKeepsItsValues() = runTest {
+        val sets = mapOf("bodyweight_reps" to WorkoutSet(0, weight = 40.0, reps = 9), "distance" to WorkoutSet(0, weight = 40.0, metres = 40.0, seconds = 45))
+        for ((type, values) in sets) {
+            val (db, sessions) = sessions()
+            sessions.add(sessions.start("Pass", 0), listOf(db.exercise("To $type", type)))
+            val e = sessions.open().first()!!.exercises.single()
+            sessions.saveSet(values.copy(id = e.sets.single().id, done = true))
+            sessions.addSet(e.id)
+            val added = sessions.open().first()!!.exercises.single().sets.last()
+            sessions.setKind(added.id, SetKind.Warmup)
+            assertEquals(added.copy(kind = SetKind.Warmup), sessions.open().first()!!.exercises.single().sets.first { it.id == added.id }, type)
+        }
+    }
+
     @Test
     fun aLoggedSetMadeAWarmupKeepsItsWeight() = runTest {
         val (db, sessions) = sessions()
@@ -478,7 +494,8 @@ class SessionsTest {
             sessions.saveSet(set.copy(seconds = 30, metres = 400.0)) // every value filled, so each one kept or cleared shows
             assertTrue(sessions.swap(bench.id, db.exercise("To $type", type)), type)
             val expected = WorkoutSet(
-                set.id, reps = reps, rir = rir, rest = 90, kind = SetKind.Warmup, seconds = 30.takeIf { type == "time" }, metres = 400.0.takeIf { type == "distance" },
+                set.id, reps = reps, rir = rir, rest = 90, kind = SetKind.Warmup,
+                seconds = 30.takeIf { type == "time" || type == "distance" }, metres = 400.0.takeIf { type == "distance" },
             )
             assertEquals(expected, sessions.only().sets.single(), type)
         }
