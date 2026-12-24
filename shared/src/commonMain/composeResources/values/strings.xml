@@ -214,6 +214,7 @@
     <string name="bar">Bar</string>
     <string name="unit">Unit</string>
     <string name="saved_for">Saved for %1$s in every workout and template.</string>
+    <string name="unit_keeps">Weights already logged keep their numbers.</string>
     <string name="bar_olympic">Olympic %1$s</string>
     <string name="bar_short">Short %1$s</string>
     <string name="bar_ez">EZ %1$s</string>

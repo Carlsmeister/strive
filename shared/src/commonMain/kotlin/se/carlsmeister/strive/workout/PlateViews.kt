@@ -164,7 +164,7 @@ internal fun BarLine(perSide: Load, keys: List<Double>, bar: Double, unit: Weigh
                 }
             }
             GlassMenu(open, { open = false }) {
-                // A bar the gym's list lacks (10 kg on some seeded barbells) leads, so it shows checked, as WO-12's pull-down does.
+                // A bar the gym's list lacks (the 10 kg an older seed gave the EZ exercises) leads, so it shows checked, as WO-12's pull-down does.
                 for (b in (listOfNotNull(bar.takeIf { it !in bars }) + bars + null).distinct()) {
                     MenuRow(barText(b, unit), { open = false; onBar(b) }, checked = b == bar)
                 }

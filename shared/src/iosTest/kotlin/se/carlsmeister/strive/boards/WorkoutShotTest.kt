@@ -324,7 +324,7 @@ class WorkoutShotTest {
         exerciseSettings("Bench Press BB")
     }
 
-    /** Armar at 6:40 with only Curl DB, in lb with a 5 lb step and no bar: the sheet has no Bar row, Unit on lb. */
+    /** Armar at 6:40 with only Curl DB, in lb with a 5 lb step and no bar: the Bar row reads None 0 lb (#92), Unit on lb. */
     @Test
     fun wo12DbInDarkAndDarkHc() = emptyWorkoutBoard("WO-12-db", "Saved for Curl DB in every workout and template.", at = 6 * 60 + 40) { graph ->
         val curl = exerciseId(graph, "Curl DB")

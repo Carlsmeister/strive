@@ -178,6 +178,7 @@ import strive.shared.generated.resources.minimise
 import strive.shared.generated.resources.move_down
 import strive.shared.generated.resources.move_up
 import strive.shared.generated.resources.unit
+import strive.shared.generated.resources.unit_keeps
 import strive.shared.generated.resources.saved_for
 import strive.shared.generated.resources.note
 import strive.shared.generated.resources.order_skip
@@ -899,9 +900,10 @@ private fun supersetPartners(w: Workout, e: SessionExercise) = w.exercises.filte
 private val Steps = listOf(1.0, 1.25, 2.0, 2.5, 4.0, 5.0)
 
 /**
- * Exercise settings (WO-12): the exercise's name in the head; Step and Bar as pull-downs, Unit as kg | lb, and what saving means. Done saves
- * the three, the bar in the unit shown; the unit stays as it was (unset follows the app default) unless the one shown changed. A tap on
- * the scrim closes without saving.
+ * Exercise settings (WO-12): the exercise's name in the head; Step and Bar as pull-downs, Unit as kg | lb, that logged weights keep their
+ * numbers (ADR 0007), and what saving means. The Bar row is there without a bar too, so None can be set back (#92). Done saves the three,
+ * the bar in the unit shown; the unit stays as it was (unset follows the app default) unless the one shown changed. A tap on the scrim
+ * closes without saving.
  */
 @Composable
 private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -> Unit) {
@@ -911,12 +913,11 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
     var step by remember { mutableStateOf(e.step ?: 2.5) }
     var bar by remember { mutableStateOf(e.bar) }
     var unit by remember { mutableStateOf(e.unit) }
-    // Ruling 3: the Bar row is there for an exercise that had a bar at open, so choosing None keeps it until the sheet closes.
-    val hasBar = remember { e.bar != null }
     val shown = unit ?: default
     val gymBars by remember(shown) { graph.settings.bars(shown) }.collectAsState(shown.defaultBars)
-    // A saved bar the gym's list lacks (10 kg on some seeded barbells) leads the pull-down, so it shows checked and can be kept. It is the
-    // bar saved at open, judged against the list of its own unit as that list arrives, so neither a late list nor a pick can drop it.
+    // A saved bar the list lacks, such as the 10 kg an older seed gave the EZ exercises, leads the pull-down, so it shows checked and can be
+    // kept. It is the bar saved at open, judged against the list of its own unit as that list arrives, so neither a late list nor a pick can
+    // drop it.
     val savedUnit = e.unitIn(default)
     val savedUnitBars by remember(savedUnit) { graph.settings.bars(savedUnit) }.collectAsState(savedUnit.defaultBars)
     val odd = e.bar?.takeIf { it !in savedUnitBars }
@@ -927,13 +928,9 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
         scope.launch { graph.exercises.setSettings(e.exerciseId, step, bar, saved) }
         onDone()
     }) {
-        val rows = listOfNotNull<@Composable () -> Unit>(
+        val rows = listOf<@Composable () -> Unit>(
             { PullDownRow(stringResource(Res.string.step), Steps, step, { amount(it) }) { step = it } },
-            if (hasBar) {
-                {
-                    PullDownRow(stringResource(Res.string.bar), (listOfNotNull(odd) + gymBars + null).distinct(), bar, { b -> barText(b, shown) }) { bar = it }
-                }
-            } else null,
+            { PullDownRow(stringResource(Res.string.bar), (listOfNotNull(odd) + gymBars + null).distinct(), bar, { b -> barText(b, shown) }) { bar = it } },
             {
                 Row(Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -952,6 +949,8 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
             },
         )
         ListBlock(rows, Modifier.fillMaxWidth())
+        Text(stringResource(Res.string.unit_keeps), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium.board())
         Text(stringResource(Res.string.saved_for, e.name), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium.board())
     }

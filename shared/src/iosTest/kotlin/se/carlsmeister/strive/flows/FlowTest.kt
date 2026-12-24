@@ -68,6 +68,7 @@ import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.exercise_settings
 import strive.shared.generated.resources.unit_lb
 import strive.shared.generated.resources.unit_kg
+import strive.shared.generated.resources.unit_keeps
 import strive.shared.generated.resources.digits_key
 import strive.shared.generated.resources.plates_bar_only
 import strive.shared.generated.resources.plates_cannot_load
@@ -1263,7 +1264,36 @@ class FlowTest {
         }
     }
 
-    /** A saved bar the list does not name (10 kg on some seeded barbells) stays in the pull-down, checked, so it can be kept. */
+    /** #89: a bar set to None is set back in the exercise's settings, and the plates line returns. */
+    @Test
+    fun aBarSetToNoneCanBeSetBack() = inEnglish {
+        pushA {
+            val bench = open().exercises.first { it.name == "Bench Press BB" }.exerciseId
+            graph.exercises.setSettings(bench, step = 2.5, bar = null, unit = null)
+            gone(hasTestTag("plates-line"))
+            tapDesc(s(Res.string.exercise_options))
+            tap(s(Res.string.exercise_settings))
+            tap(s(Res.string.bar))
+            for (bar in listOf("Olympic 20 kg", "Short 15 kg", "EZ 7.5 kg", "Hex 25 kg")) see(bar)
+            tap("Olympic 20 kg")
+            tap(s(Res.string.done))
+            see("25 + 5 + 1.25 per side")
+        }
+    }
+
+    /** #87: nothing converts a logged weight when the unit changes, and the sheet that changes it says so. */
+    @Test
+    fun theSettingsSheetSaysLoggedWeightsKeepTheirNumbers() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        tapDesc(s(Res.string.expand, "Bench Press BB"))
+        tapDesc(s(Res.string.exercise_options))
+        tap(s(Res.string.exercise_settings))
+        see(s(Res.string.unit_keeps))
+    }
+
+    /** A saved bar the list lacks, such as the 10 kg an older seed gave the EZ exercises, stays in the pull-down, checked, so it can be kept. */
     @Test
     fun aBarOutsideTheListStaysChecked() = flow {
         startWorkout()

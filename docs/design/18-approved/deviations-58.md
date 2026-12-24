@@ -8,14 +8,14 @@ beside them. dark-HC is compared first, then dark. The pull request quotes this 
 then dark. A board counts lines, not elements: one for each line below that names it. Lines owned "Not a difference" and lines
 whose board is "None" are not counted. A difference under 1 pt is not listed. Two lines hold for every board, and each board counts
 them: the optical size (text a little wide, deviations-42) and the glass's teal glow, which shows in dark alone. Every other
-line holds in both modes, bar the one that says dark only. Positions are in pt on the 390 × 844 board, measured on the renders and shots side by side, so within about 1 pt. 97 in all at #58. #48 closed 10 of them, marked "Closed by #48" and no longer counted, so 87 remain.
+line holds in both modes, bar the one that says dark only. Positions are in pt on the 390 × 844 board, measured on the renders and shots side by side, so within about 1 pt. 97 in all at #58. #48 closed 10 of them, marked "Closed by #48" and no longer counted, so 87 remained; #92 adds 4, so 91 remain.
 
 | Boards | Remaining differences |
 |---|---|
 | WO-04 | lb 6 |
 | WO-08 | menu 4 · rename 3 · note-empty 4 · note 4 · time 3 |
 | WO-09 | menu 4 · rest 4 · superset 5 · noweight 5 · sticky 3 |
-| WO-10, WO-11, WO-12 | WO-10 3 · 10-one 3 · 11 3 · 11-skip 4 · 12-bb 4 · 12-db 5 |
+| WO-10, WO-11, WO-12 | WO-10 3 · 10-one 3 · 11 3 · 11-skip 5 · 12-bb 5 · 12-db 7 |
 | WO-15, WO-16 | 15-one 4 · 15-several 5 · 16-discard 3 · 16-empty 4 |
 | EX-05 | sheet 4 |
 
@@ -42,7 +42,10 @@ line holds in both modes, bar the one that says dark only. Positions are in pt o
 | None (no board draws a note holding a newline) | The sticky note field | Single-line, as WO-09-sticky draws it; a saved note holding a newline opens with the newline folded to a space, so the whole note shows on one line | The board draws a one-line field | #58 |
 | WO-11-skip | The header's "1 of 12 sets", behind the sheet | The board reads "1 of 14" | The board reuses WO-11's background unchanged; WO-02-s14 draws "1 of 12" for the same state, with Tricep Dips skipped | #58 |
 | WO-12-db | The header's "0 of 3 sets" | The board reads "0 of 9 sets" but draws only Curl DB with 3 sets | Board inconsistency: the shot adds only Curl DB, as drawn | #58 |
-| None (no board draws a bar set to None) | WO-12's Bar row | Shows when the exercise has a bar when the sheet opens. Picking None 0 saves no bar, and the row is gone the next time the sheet opens, as WO-12-db omits it for Curl DB | **Planner ruling 3.** #48 stores the gym's bars in Settings with defaults, and the pull-down lists them; the screen that edits them is EL-07's | #63 |
+| None (no board draws a bar set to None) | WO-12's Bar row | Shows for every weight exercise. Picking None 0 saves no bar, and a bar can be picked again | **Planner ruling 3, changed by #92** (was #89): the row used to be gone the next time the sheet opened, so None could not be undone there. #48 stores the gym's bars in Settings with defaults, and the pull-down lists them; the screen that edits them is EL-07's (#63) | #92 |
+| WO-11-skip | The caption | "Skipped exercises stay in the log; sets not logged are dropped at Finish." where the board reads "Skipped exercises stay in the log; their sets are dropped at Finish." | A skipped exercise's logged sets are saved, so only the ones not logged are dropped | #92 |
+| WO-12-db | The Bar row | "Bar, None 0 lb" shows where the board draws no Bar row | As WO-12's Bar row above: it shows for every weight exercise, so a bar set to None can be set back | #92 |
+| WO-12-bb, WO-12-db | The line about logged weights | "Weights already logged keep their numbers." stands above "Saved for …"; no board draws it | ADR 0007 as amended: changing the unit converts nothing, and the sheet says so | #92 |
 | None (no board draws WO-12's pull-downs) | Step and Bar pull-downs | Open as the shared 264 pt `GlassMenu`; in lb the Bar pull-down lists EL-07-lb's bars (Olympic 45, Short 35, EZ 15, Hex 55, None 0 lb) | EL-07-lb is the approved source for lb bars; the menu's place is GlassMenu's | #86 |
 | WO-15-several | The focus card's "SET 2 OF 3" | The board reads "SET 2 OF 2" | The app counts the drop set as a working set (O-25); the board draws the drop-set row and "of 2" together, which contradicts O-25 and its own "12 of 14 sets" | #58 |
 | WO-09-superset, WO-09-noweight, WO-15-one, WO-15-several | The focus card and everything under it | Sit 16 pt higher (focus card 190 against 206; WO-09-noweight's Plank header 427 against 443) | The board's markup puts the done exercises' `.ov` above the focus card without `flex: none`, so it shrinks to nothing but keeps its 16 pt gap. The rendered board is the spec: each shot's arrange moves the next exercise first (Incline Press DB and Lateral Raise DB, Plank, Tricep Pushdown), as Order and skip would, so its header sits under the focus card as drawn. App unaffected | #58 |

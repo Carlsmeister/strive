@@ -214,6 +214,7 @@
     <string name="bar">Stång</string>
     <string name="unit">Enhet</string>
     <string name="saved_for">Sparas för %1$s i varje pass och mall.</string>
+    <string name="unit_keeps">Vikter som redan är loggade behåller sina siffror.</string>
     <string name="bar_olympic">Olympisk %1$s</string>
     <string name="bar_short">Kort %1$s</string>
     <string name="bar_ez">EZ %1$s</string>

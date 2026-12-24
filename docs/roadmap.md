@@ -24,12 +24,15 @@ logged in another app. One real session in Strive is recorded (2026-10-30), befo
 
 | | Work | Why | How often | Issue |
 |---|---|---|---|---|
-| ☐ | **Logged sets stay as logged** (list below) | Loses or changes logged data | 0 of 1 Strive sessions; 2 of 6 logged sessions carry an RIR | #92 |
+| ◐ | **Logged sets stay as logged** (list below). Built in #92; the phone checks are left | Loses or changes logged data | 0 of 1 Strive sessions; 2 of 6 logged sessions carry an RIR | #92 |
 | ☐ | **The dock takes every value a set has:** weight and time on a distance set, added weight on a bodyweight set. The library gets the missing stations (wall balls, sandbag lunges) | A sled push, a farmer's carry or a weighted dip cannot be logged. Blocks #46 | 3 of 6 sessions; added weight in 11 of 98 | #93 |
 | ☐ | **Back up and restore the database file** through the share sheet. Export formats stay in #70 | Lost data: the app has no copy of its own outside the phone, and it is how the log moves between the Xcode and SideStore copies | 0 of 1 | #95 |
 | ☐ | **Run the iOS tests on `dev`, nightly** | They run only on pull requests to `main`. Confirm the macOS cost for a public repository, and raise the 30-minute limit | Ran on 0 of the 16 pull requests merged since 2026-10-27 | A commit, no issue |
 
 ### What #92 covers
+
+**Fixed in #92's pull request.** The list says what was wrong before it, with line numbers from
+before the fix.
 
 Traced in the code, not reproduced on a phone. Kotlin paths are under
 `shared/src/commonMain/kotlin/se/carlsmeister/strive/`.
@@ -69,7 +72,7 @@ needs another app for gym sessions.
 | ☐ | **Spike: read a Suunto run from Apple Health** | #66 | Depends on nothing, and decides whether #65 is in version 1. 5 of 7 logged runs carry watch or heart-rate data |
 | ◐ | 6 Rest timer and notification | #43 | **Give the rest one owner first**, outside the composables, that starts, changes, ends and stores it. Fixes four defects: correcting a logged set restarts the rest; the buzz is missed unless the card shows; the rest outlives its set and its workout; a killed app loses it |
 | ☐ | The rest's Live Activity | #97 | Split from #43. A spike first; nothing waits for it |
-| ◐ | 7 Summary, session detail, History | #59 | Give the previous column its own query: every set written rereads all finished workouts, twice (`workout/WorkoutScreen.kt:252`, `:991`). Count RIR against working sets only |
+| ◐ | 7 Summary, session detail, History | #59 | Give the previous column its own query: every set written rereads all finished workouts, twice (`workout/WorkoutScreen.kt:252`, `:991`) |
 | ☐ | Strength export for the training log | #70, part 1 | Moved up from step 23. The reader on the other side is not built |
 | ◐ | 8 Library and own exercises | #60 | Merging two exercises waits: 0 duplicates among 553 names |
 | ☐ | 9 Templates | #44 | Metres and time as targets: 3 of 6 sessions need them |
