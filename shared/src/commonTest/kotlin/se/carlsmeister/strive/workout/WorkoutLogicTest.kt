@@ -610,13 +610,13 @@ class FinishTapTest {
 
 class BarStateTest {
     @Test
-    fun aWorkoutLeftOpenReadsLeftOpenEvenWhileResting() = assertEquals(BarState.LeftOpen, barState(leftOpen = true, restLeft = 103))
+    fun aWorkoutLeftOpenReadsLeftOpenEvenWhileResting() = assertEquals(BarState.LeftOpen, barState(leftOpen = true, resting = true))
 
     @Test
-    fun aRunningRestReadsResting() = assertEquals(BarState.Resting, barState(leftOpen = false, restLeft = 1))
+    fun aRunningRestReadsResting() = assertEquals(BarState.Resting, barState(leftOpen = false, resting = true))
 
     @Test
-    fun aRestAtZeroReadsOpen() = assertEquals(BarState.Open, barState(leftOpen = false, restLeft = 0))
+    fun noRestReadsOpen() = assertEquals(BarState.Open, barState(leftOpen = false, resting = false))
 }
 
 /** The RIR picked on the focus card goes with its set however it is logged (#92). */

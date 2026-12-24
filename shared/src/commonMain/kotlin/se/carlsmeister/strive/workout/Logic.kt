@@ -278,8 +278,8 @@ internal enum class BarState { Open, Resting, LeftOpen }
  * A workout left open when the app was killed, or when a restore or undo reopened the log, reads so even while a rest runs
  * (WO-17-killed); then a running rest (WO-17-rest).
  */
-internal fun barState(leftOpen: Boolean, restLeft: Int) = when {
+internal fun barState(leftOpen: Boolean, resting: Boolean) = when {
     leftOpen -> BarState.LeftOpen
-    restLeft > 0 -> BarState.Resting
+    resting -> BarState.Resting
     else -> BarState.Open
 }

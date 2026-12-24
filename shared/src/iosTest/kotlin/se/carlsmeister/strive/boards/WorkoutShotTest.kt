@@ -91,14 +91,14 @@ class WorkoutShotTest {
     @Test
     fun wo02S3InDarkAndDarkHc() = workoutBoard("WO-02-s3", waitFor = "1:43") { graph ->
         val bench = today(graph).exercises.first { it.name == "Bench Press BB" }
-        graph.rest.value = Rest(now() - 17_000, 120, bench.sets[1].id)
+        graph.resting.start(Rest(now() - 17_000, 120, bench.sets[1].id))
     }
 
     /** Bench Press BB all logged at 31:05, its last rest at 1:52, the A/B superset next. */
     @Test
     fun wo02S4InDarkAndDarkHc() = workoutBoard("WO-02-s4", waitFor = "3 of 14 sets") { graph ->
         val bench = benchLogged(graph, at = 31 * 60 + 5)
-        graph.rest.value = Rest(now() - 8_000, 120, bench.sets.last().id)
+        graph.resting.start(Rest(now() - 8_000, 120, bench.sets.last().id))
     }
 
     /** At 38:40, A1 in focus in the A/B superset, no rest running. */
@@ -383,7 +383,7 @@ class WorkoutShotTest {
     /** WO-03-strip with the rest after Bench Press BB's set 1 at 1:43 of 2:00. */
     @Test
     fun wo03RestInDarkAndDarkHc() = workoutBoard("WO-03-rest", waitFor = "1:43") { graph ->
-        graph.rest.value = Rest(now() - 17_000, 120, today(graph).exercises.first { it.name == "Bench Press BB" }.sets[1].id)
+        graph.resting.start(Rest(now() - 17_000, 120, today(graph).exercises.first { it.name == "Bench Press BB" }.sets[1].id))
         pastTheFocusCard(graph)
     }
 

@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigationevent.NavigationEventInfo
@@ -162,6 +163,10 @@ internal fun <T> MutableList<T>.pop() {
 @Composable
 fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph) {
     LaunchedEffect(graph) { graph.prepare() }
+    LifecycleStartEffect(graph) {
+        graph.resting.visible = true
+        onStopOrDispose { graph.resting.visible = false }
+    }
     StriveTheme {
         val root = remember { mutableStateListOf<Route>(Tabs) }
         // Held here, not in TabsScreen, which leaves the composition while a session is open.
@@ -293,7 +298,7 @@ private fun TabsScreen(
     val padding = PaddingValues(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(), bottom = stackHeight + gap)
     // The shell's one clock, ticking only while a workout is open; a second one kept UI tests from going idle.
     val now = if (open != null) rememberNow() else 0L
-    val rest by LocalAppGraph.current.rest.collectAsState()
+    val rest by LocalAppGraph.current.resting.running.collectAsState()
     // An exercise waiting on Undo is left out of the bar's count too.
     val hidden by LocalAppGraph.current.toasts.hidden.collectAsState()
 
@@ -363,11 +368,10 @@ private fun TabsScreen(
             open?.let { w ->
                 val back = stringResource(Res.string.back_to_workout)
                 val r = rest
-                val left = r?.left(now) ?: 0
-                when (barState(leftOpen, left)) {
+                when (barState(leftOpen, r != null)) {
                     BarState.LeftOpen -> WorkoutMiniBar(stringResource(Res.string.bar_left_open, w.name, clock((now - w.startedAt) / 1_000)),
                         stringResource(Res.string.tap_to_continue), back, onRestore)
-                    BarState.Resting -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore, rest = RestRing(left, r!!.seconds))
+                    BarState.Resting -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore, rest = RestRing(r!!.left(now), r.seconds))
                     BarState.Open -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore)
                 }
             }

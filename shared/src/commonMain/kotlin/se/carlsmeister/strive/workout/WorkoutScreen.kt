@@ -259,7 +259,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     val restSetting by remember { graph.settings.get(REST_KEY) }.collectAsState(null)
     val defaultRest = defaultRest(restSetting)
     val defaultUnit by remember { graph.settings.defaultUnit() }.collectAsState(WeightUnit.Kg)
-    val rest by graph.rest.collectAsState()
+    val rest by graph.resting.running.collectAsState()
     // Only the exercise being done stands open; the rest fold to C's overview rows until opened (decision 39). When the focus moves
     // on, the next one opens and the finished one folds.
     val folds = remember { mutableStateMapOf<Long, Boolean>() }
@@ -289,16 +289,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
         // Q23 and MO-log: a light haptic confirms a log; success is a record's. Compose 1.12.1 sends ToggleOn to iOS's light impact
         // and Confirm to its success notification. Recheck on a Compose bump.
         haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
-        scope.launch { sessions.saveSet(set) }
-        // The rest starts when a set is logged (Q10, Q17); in a superset, once every set in its round is, in either order (choice 6).
-        val after = active.map { e -> e.copy(sets = e.sets.map { if (it.id == set.id) set else it }) }
-        restAfterLogging(after, set.id)?.let { graph.rest.value = Rest(now(), restOf(it, defaultRest), it.id) }
-    }
-
-    /** A rest changed from its line; the T5 card, if it counts down this rest, follows the new length from when it started. */
-    fun saveRest(set: WorkoutSet) {
-        scope.launch { sessions.saveSet(set) }
-        rest?.takeIf { it.setId == set.id }?.let { graph.rest.value = it.copy(seconds = restOf(set, defaultRest)) }
+        graph.resting.save(set, active, defaultRest)
     }
 
     fun logFocus() {
@@ -383,7 +374,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
             }
             val strip = stripShown && focus != null
             TitleBar(w, nowMs, showTitle = w.exercises.isEmpty() || scrolled, glassed = scrolled, hairline = !strip, onMinimise, ::finish, dragToMinimise) {
-                graph.rest.value = Rest(now(), it)
+                graph.resting.start(Rest(now(), it))
             }
             Box(Modifier.weight(1f)) {
                 LazyColumn(
@@ -402,9 +393,9 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
                         focus?.let { (e, i) ->
                             item(key = "focus") {
                                 Box(Modifier.padding(top = StriveTheme.spacing.s16)) {
-                                    // Resting: a rest with time left began on one of this exercise's sets. The rest card clears an
-                                    // ended rest only while it shows, so a rest under the dock can outlive its time.
-                                    val resting = rest?.takeIf { it.left(nowMs) > 0 }?.setId?.let { id -> e.sets.any { it.id == id } } == true
+                                    // Resting: the rest began on one of this exercise's sets. Its owner clears it a moment after it
+                                    // ends, so the card reads "hold" until then (WO-06-ended).
+                                    val resting = rest?.setId?.let { id -> e.sets.any { it.id == id } } == true
                                     val meta = focusMeta(e, e.sets[i].id, inSuperset = tags[e.id] != null, resting, focusRest)
                                     FocusCard(e, e.unitIn(defaultUnit), e.sets[i], badges(e.sets)[i], previousOf(e.sets, i, previous[e.exerciseId]), meta,
                                         focusRir, focusMore, { focusRir = it }, { focusMore = it },
@@ -553,7 +544,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
             // after the dock or with the workout reopened from the bar, the card stands where it was.
             val rise = remember(restNow.startedAt) { Animatable(if (now() - restNow.startedAt < RISE_WINDOW_MS) 0f else 1f) }
             LaunchedEffect(rise) { if (rise.value < 1f) { delay(150); rise.animateTo(1f, if (reduceMotion) Motion.fade() else Motion.calm()) } }
-            RestCard(restNow, nowMs, haze, onChange = { graph.rest.value = it },
+            RestCard(restNow, nowMs, haze, onChange = graph.resting::change, onSkip = graph.resting::skip,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = StriveTheme.spacing.s16).graphicsLayer {
                     alpha = rise.value.coerceIn(0f, 1f)
                     if (!reduceMotion) translationY = (1f - rise.value) * 16.dp.toPx()
@@ -576,7 +567,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
             val unit = e.unitIn(defaultUnit)
             val plates by remember(unit) { graph.settings.plates(unit) }.collectAsState(unit.defaultPlates)
             Dock(e, unit, withPick(set, current, focusRir), defaultRest, haze,
-                onSave = { if (it.id == current) focusRir = it.rir; if (editRest) saveRest(it) else log(it); edit(null) }, onClose = { edit(null) },
+                onSave = { if (it.id == current) focusRir = it.rir; if (editRest) graph.resting.save(it, active, defaultRest) else log(it); edit(null) }, onClose = { edit(null) },
                 plates = plates, onBar = { b -> scope.launch { graph.exercises.setSettings(e.exerciseId, e.step, b, e.unit) } },
                 field = editField, logs = !editRest)
         }

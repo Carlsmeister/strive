@@ -19,7 +19,6 @@ import se.carlsmeister.strive.ui.TextPrompt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,8 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,19 +50,11 @@ import strive.shared.generated.resources.skip
 
 /**
  * The T5 rest card in glass (Q7, Q17; 16-components "Rest timer", K2): a ring that drains in amber, the time left, − and + by 15 s and
- * Hoppa över. It starts when a set is logged. The lock-screen notification and the Live Activity are #43's.
+ * Hoppa över. It only draws [rest]: [Resting] starts it, ends it and rings. The Live Activity is #97's.
  */
 @Composable
-internal fun RestCard(rest: Rest, now: Long, haze: HazeState, onChange: (Rest?) -> Unit, modifier: Modifier = Modifier) {
+internal fun RestCard(rest: Rest, now: Long, haze: HazeState, onChange: (Int) -> Unit, onSkip: () -> Unit, modifier: Modifier = Modifier) {
     val left = rest.left(now)
-    val haptics = LocalHapticFeedback.current
-    LaunchedEffect(left == 0) {
-        if (left == 0) {
-            // A buzz only if it ran out just now, not for a rest that ended while the workout was minimised.
-            if (now - rest.startedAt - rest.seconds * 1_000L < 2_000) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            onChange(null)
-        }
-    }
     val colors = MaterialTheme.colorScheme
     Column(
         modifier.fillMaxWidth().padding(horizontal = StriveTheme.spacing.s16).clip(MaterialTheme.shapes.large)
@@ -89,11 +78,11 @@ internal fun RestCard(rest: Rest, now: Long, haze: HazeState, onChange: (Rest?) 
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
-            RoundKey("−", stringResource(Res.string.rest_shorter)) { onChange(rest.copy(seconds = (rest.seconds - 15).coerceAtLeast(0))) }
+            RoundKey("−", stringResource(Res.string.rest_shorter)) { onChange(rest.seconds - 15) }
             Text("15 s", style = MaterialTheme.typography.labelMedium.board(), color = colors.onSurfaceVariant)
-            RoundKey("+", stringResource(Res.string.rest_longer)) { onChange(rest.copy(seconds = rest.seconds + 15)) }
+            RoundKey("+", stringResource(Res.string.rest_longer)) { onChange(rest.seconds + 15) }
             Spacer(Modifier.weight(1f))
-            Btn({ onChange(null) }, Modifier.height(StriveTheme.sizes.touch), container = colors.surfaceContainerHighest, content = colors.primary, shape = ShapeFull) {
+            Btn(onSkip, Modifier.height(StriveTheme.sizes.touch), container = colors.surfaceContainerHighest, content = colors.primary, shape = ShapeFull) {
                 Text(stringResource(Res.string.skip), Modifier.padding(horizontal = StriveTheme.spacing.s16), style = MaterialTheme.typography.titleSmall)
             }
         }

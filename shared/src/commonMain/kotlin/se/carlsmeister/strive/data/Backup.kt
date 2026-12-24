@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import se.carlsmeister.strive.db.StriveDatabase
+import se.carlsmeister.strive.workout.NoRestAlerts
+import se.carlsmeister.strive.workout.RestAlerts
 
 /** A picked or kept log being checked, and then on its way in. */
 internal const val STAGED = "restore.db"
@@ -52,12 +54,12 @@ internal enum class Notice { BackupFailed, CannotOpen, Newer, Restored, RestoreF
 internal enum class Question { Restore, Undo }
 
 /** Holds the open [AppGraph], makes the backup from its database file, and swaps in another log: a picked one, or the one kept for undo. */
-class AppHost internal constructor(private val files: DatabaseFiles) {
+class AppHost internal constructor(private val files: DatabaseFiles, private val alerts: RestAlerts = NoRestAlerts) {
     init {
         files.settle()
     }
 
-    internal var graph by mutableStateOf<AppGraph?>(AppGraph(files.open(DATABASE, StriveDatabase.Schema)))
+    internal var graph by mutableStateOf<AppGraph?>(AppGraph(files.open(DATABASE, StriveDatabase.Schema), alerts))
         private set
     internal var notice by mutableStateOf<Notice?>(null)
 
@@ -172,6 +174,7 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
             val done = try {
                 old.close()
                 old.scope.coroutineContext.job.join() // a removal caught between its start and its write must not find the database closed
+                alerts.clear() // only now: until its scope is done, the old log's rest could still show its notification
                 old.alone { try { it.checkpoint() } finally { it.close() } }
                 // A write still in a write-ahead log would be left behind by the rename.
                 for (name in listOf(DATABASE, STAGED)) check(files.read("$name-wal")?.isEmpty() ?: true)
@@ -183,7 +186,7 @@ class AppHost internal constructor(private val files: DatabaseFiles) {
                 false
             }
             files.settle()
-            graph = AppGraph(files.open(DATABASE, StriveDatabase.Schema))
+            graph = AppGraph(files.open(DATABASE, StriveDatabase.Schema), alerts)
             kept = files.exists(KEPT)
             leaving = null
             notice = when (question) {

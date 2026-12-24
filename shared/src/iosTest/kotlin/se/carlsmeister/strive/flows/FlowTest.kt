@@ -522,13 +522,13 @@ class FlowTest {
         tapSegment("2")
         test.onNode(cardsLog(1)).performClick()
         waitUntilTrue { open().logged == 1 }
-        graph.rest.value = null // its card floats over the list's foot, where a tap on a row would hit it
+        graph.resting.skip() // its card floats over the list's foot, where a tap on a row would hit it
         test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
         see(s(Res.string.now_set, "Bench Press BB", 2, 3).uppercase())
         tapSegment("2")
         test.onNode(rowsCheck(2)).performClick()
         waitUntilTrue { open().logged == 2 }
-        graph.rest.value = null
+        graph.resting.skip()
         see(s(Res.string.now_set, "Bench Press BB", 3, 3).uppercase())
         tapSegment("2")
         openSet(2)
@@ -567,9 +567,9 @@ class FlowTest {
         test.mainClock.autoAdvance = false
         test.onNode(cardsLog(1)).performClick()
         untilShown(cardsLog(2))
-        graph.rest.value = null
+        graph.resting.skip()
         test.onNode(cardsLog(2)).performClick()
-        assertNull(graph.rest.value) // a log starts its rest at once, before its write lands
+        assertNull(graph.resting.running.value) // a log starts its rest at once, before its write lands
         test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
         test.mainClock.autoAdvance = true
         idle()
@@ -587,7 +587,7 @@ class FlowTest {
         test.onNode(rowsCheck(1)).performClick()
         untilShown(ticked)
         test.onNode(ticked).performClick()
-        graph.rest.value = null
+        graph.resting.skip()
         test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
         test.mainClock.autoAdvance = true
         idle()
@@ -605,12 +605,12 @@ class FlowTest {
         test.mainClock.autoAdvance = false
         test.onNode(rowsCheck(1)).performClick()
         untilShown(cardsLog(2))
-        graph.rest.value = null
+        graph.resting.skip()
         test.mainClock.advanceTimeBy(32) // the rest card leaves the screen, clear of the rows
         test.onNode(cardsLog(2)).performClick()
-        assertNull(graph.rest.value) // a log starts its rest at once, before its write lands
+        assertNull(graph.resting.running.value) // a log starts its rest at once, before its write lands
         test.onNode(rowsCheck(2)).performClick()
-        assertEquals(second, graph.rest.value?.setId)
+        assertEquals(second, graph.resting.running.value?.setId)
         test.mainClock.autoAdvance = true
         waitUntilTrue { open().logged == 2 }
     }
@@ -1471,19 +1471,19 @@ class FlowTest {
         seeDesc(s(Res.string.minimise))
     }
 
-    /** The rest's time in the bar while it runs, and both gone at zero. The ring is a drawing with no text: the WO-17-rest shot shows it. */
+    /** The rest's time in the bar while it runs, and both gone once it ends. The ring is a drawing with no text: the WO-17-rest shot shows it. */
     @Test
-    fun theBarShowsTheRestAsARingAndTimeAndDropsThemAtZero() = flow {
+    fun theBarShowsTheRestAsARingAndTimeAndDropsThemWhenItEnds() = flow {
         startWorkout()
         tapDesc(s(Res.string.minimise))
         bar()
         // Unmerged: the bar is one button, and a test tag inside it does not merge up into the button's node.
         fun restShows() = test.onAllNodes(hasTestTag("bar-rest"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        graph.rest.value = Rest(now() - 17_000, 120)
+        graph.resting.start(Rest(now() - 17_000, 120))
         // 1:43 as it starts; the clock ticks on, so only the minute and the tens.
         val time = hasText("1:4", substring = true) and hasAnyAncestor(hasTestTag("bar-rest"))
         wait("the rest's time in the bar") { test.onAllNodes(time, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        graph.rest.value = Rest(now() - 121_000, 120)
+        graph.resting.start(Rest(now() - 121_000, 120))
         wait("the rest to leave the bar") { !restShows() }
     }
 
@@ -1669,7 +1669,7 @@ class FlowTest {
         waitUntilTrue { open().sets == 2 }
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
         // The card counts in real time; stretched, it cannot run out on a slow machine.
-        graph.rest.value = graph.rest.value!!.copy(seconds = 3_600)
+        graph.resting.change(3_600)
         idle()
         val settled = test.onNodeWithTag("rest-card").fetchSemanticsNode().boundsInRoot
         tapDesc(s(Res.string.rest_change, "1"))
@@ -2356,7 +2356,7 @@ class FlowTest {
         tapContaining(s(Res.string.add_set))
         waitUntilTrue { open().sets == 2 }
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
-        graph.rest.value = graph.rest.value!!.copy(seconds = 3_600)
+        graph.resting.change(3_600)
         tapDesc(s(Res.string.rest_change, "1"))
         see(s(Res.string.dock_rest_after, "Bench Press BB", 1))
         gone(hasText(s(Res.string.dock_set, "Bench Press BB", 1)))
@@ -2378,7 +2378,7 @@ class FlowTest {
         waitUntilTrue { open().sets == 2 }
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
         // The card counts in real time; stretched, it cannot run out before the edit on a slow machine.
-        graph.rest.value = graph.rest.value!!.copy(seconds = 3_600)
+        graph.resting.change(3_600)
         tapDesc(s(Res.string.rest_change, "1"))
         keys("2000")
         see("20:00")
@@ -2388,7 +2388,7 @@ class FlowTest {
         waitUntilTrue { open().exercises.single().sets.let { it[0].rest == 1_200 && it[0].done && !it[1].done } }
         see(s(Res.string.rest_row, "20:00"))
         // The card was counting down that very rest, so it follows the new length.
-        assertEquals(1_200, graph.rest.value?.seconds)
+        assertEquals(1_200, graph.resting.running.value?.seconds)
     }
 
     @Test
@@ -2435,14 +2435,14 @@ class FlowTest {
         // B 1 first: A 1 is still to do, so no rest, and the focus stays on A 1.
         logSet("set Lateral Raise DB 1", "10", "12", weightLabel("kg", "2"))
         waitUntilTrue { open().exercises[1].sets[0].done }
-        assertNull(graph.rest.value)
+        assertNull(graph.resting.running.value)
         gone(hasTestTag("rest-card"))
         see(s(Res.string.now_set, "A · Incline Press DB", 1, 2).uppercase())
         // Then A 1: the round is done, its rest starts, and the focus moves on to A 2.
         logSet("set Incline Press DB 1", "26", "10", weightLabel("kg", "2"))
         waitUntilTrue { open().exercises[0].sets[0].done }
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(open().exercises[1].sets[0].id, graph.rest.value?.setId)
+        assertEquals(open().exercises[1].sets[0].id, graph.resting.running.value?.setId)
         see(s(Res.string.now_set, "A · Incline Press DB", 2, 2).uppercase())
     }
 
