@@ -68,9 +68,10 @@ internal fun summary(w: Workout, now: Long, unit: WeightUnit = WeightUnit.Kg): S
     )
 }
 
-/** The exercise's best logged set: the heaviest, then the most reps; the longest for time and distance. */
+/** The exercise's best logged set: the heaviest, then the most reps; the longest time; for distance the farthest, then the fastest. */
 internal fun best(e: SessionExercise): WorkoutSet? = e.sets.filter { it.done }.maxWithOrNull(
-    compareBy<WorkoutSet>({ it.weight ?: 0.0 }, { it.reps ?: 0 }, { it.seconds ?: 0 }, { it.metres ?: 0.0 }),
+    compareBy<WorkoutSet>({ it.weight ?: 0.0 }, { it.reps ?: 0 }, { it.metres ?: 0.0 },
+        { if (e.type == ExerciseType.Distance) -(it.seconds ?: Int.MAX_VALUE) else it.seconds ?: 0 }),
 )
 
 /** Last time's sets of an exercise (Q21's Förra): the newest finished workout in [history], newest first, that has it. */
@@ -185,26 +186,29 @@ internal fun defaultRest(setting: String?) = setting?.toIntOrNull() ?: 120
 
 internal fun restOf(set: WorkoutSet, default: Int) = set.rest ?: default
 
-/** The rest field's text in seconds: "2:00", or digits typed as minutes and seconds, "200" for 2:00 (#17 choice 2). */
+/** The rest or time field's text in seconds: "2:00", or digits typed as minutes and seconds, "200" for 2:00 (#17 choice 2). */
 internal fun restSeconds(text: String): Int? {
     val (m, sec) = if (':' in text) text.substringBefore(':') to text.substringAfter(':') else text.dropLast(2) to text.takeLast(2)
     if (m.isEmpty() && sec.isEmpty()) return null
     return (m.toIntOrNull() ?: 0) * 60 + (sec.toIntOrNull() ?: 0)
 }
 
-/** A key on the rest field: digits only, four at most, shown with a colon before the last two. */
-internal fun restKey(f: Field, k: Char): Field {
+/** A time as the dock's fields hold it, minutes past 59 ("62:03"), since [restSeconds] reads one colon. */
+internal fun minutes(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+
+/** A key on the rest or time field: digits only, four at most for the rest and five for a time, shown with a colon before the last two. */
+internal fun restKey(f: Field, k: Char, digits: Int = 4): Field {
     val base = if (f.fresh) "" else f.text.filter { it.isDigit() }
-    val digits = when {
+    val typed = when {
         k == '⌫' -> base.dropLast(1)
-        !k.isDigit() || base.length >= 4 -> base
+        !k.isDigit() || base.length >= digits -> base
         else -> base + k
     }
-    return Field(if (digits.length > 2) "${digits.dropLast(2)}:${digits.takeLast(2)}" else digits, fresh = false)
+    return Field(if (typed.length > 2) "${typed.dropLast(2)}:${typed.takeLast(2)}" else typed, fresh = false)
 }
 
-/** − and + on the rest field: 15 s a step (Q17), never below zero. */
-internal fun restStep(f: Field, by: Int) = Field(clock(max(0, (restSeconds(f.text) ?: 0) + by).toLong()), fresh = false)
+/** − and + on the rest or time field: [by] seconds, 15 a step for the rest (Q17), never below zero. */
+internal fun restStep(f: Field, by: Int) = Field(minutes(max(0, (restSeconds(f.text) ?: 0) + by)), fresh = false)
 
 internal data class Week(val year: Int, val week: Int, val workouts: List<Workout>)
 
@@ -219,7 +223,7 @@ internal fun isoWeek(date: LocalDate): Pair<Int, Int> {
     return thursday.year to (thursday.dayOfYear - 1) / 7 + 1
 }
 
-/** A set as a line reads it: "82,5 × 8 @2", "12", "1:30" or "400 m"; "–" before anything is entered. */
+/** A set as a line reads it: "82,5 × 8 @2", "12", "1:30", "400 m" or "28 × 40 m · 0:45"; "–" before anything is entered. */
 internal fun setText(s: WorkoutSet, type: ExerciseType, swedish: Boolean): String {
     val main = when (type) {
         ExerciseType.WeightReps -> if (s.weight == null && s.reps == null) null
@@ -227,7 +231,9 @@ internal fun setText(s: WorkoutSet, type: ExerciseType, swedish: Boolean): Strin
         ExerciseType.BodyweightReps -> s.reps?.let { reps -> s.weight?.let { "+${kilos(it, swedish)} × $reps" } ?: "$reps" }
         ExerciseType.Reps -> s.reps?.toString()
         ExerciseType.Time -> s.seconds?.let { clock(it.toLong()) }
-        ExerciseType.Distance -> s.metres?.let { "${kilos(it, swedish)} m" }
+        ExerciseType.Distance -> s.metres?.let { metres ->
+            (s.weight?.let { "${kilos(it, swedish)} × " } ?: "") + "${kilos(metres, swedish)} m" + (s.seconds?.let { " · ${clock(it.toLong())}" } ?: "")
+        }
     } ?: return "–"
     return main + (s.rir?.let { " @$it" } ?: "")
 }

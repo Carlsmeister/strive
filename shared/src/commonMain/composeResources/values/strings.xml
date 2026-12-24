@@ -137,8 +137,8 @@
     <string name="hide">Hide</string>
     <string name="field_weight">Weight, %1$s</string>
     <string name="field_weight_step">Weight, %1$s · step %2$s</string>
+    <string name="field_added_step">Added weight, %1$s · step %2$s</string>
     <string name="field_reps">Reps</string>
-    <string name="field_seconds">Time, s</string>
     <string name="field_metres">Distance, m</string>
     <string name="rir">RIR</string>
     <string name="time_sets">%1$s · %2$d/%3$d sets</string>

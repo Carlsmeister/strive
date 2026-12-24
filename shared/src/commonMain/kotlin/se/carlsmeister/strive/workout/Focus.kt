@@ -82,6 +82,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -185,18 +187,21 @@ internal fun columns(type: ExerciseType, perSide: Boolean = false, unit: WeightU
     ExerciseType.BodyweightReps -> listOf(if (unit == WeightUnit.Lb) Res.string.col_added_lb else Res.string.col_added, Res.string.col_reps)
     ExerciseType.Reps -> listOf(Res.string.col_reps)
     ExerciseType.Time -> listOf(if (perSide) Res.string.col_seconds_side else Res.string.col_seconds)
-    ExerciseType.Distance -> listOf(Res.string.col_metres)
+    ExerciseType.Distance -> listOf(unit.label, Res.string.col_metres, Res.string.col_seconds)
 }
 
 /** The unit's own short name: "kg" or "lb" (#58). */
 internal val WeightUnit.label get() = if (this == WeightUnit.Lb) Res.string.unit_lb else Res.string.unit_kg
 
-/** The units after the focus card's values (WO-02-s9f, s10td, s15): a time has none unless it is per side. */
+/**
+ * The units after the focus card's values (WO-02-s9f, s10td, s15): a time exercise's time has none unless it is per side, and a distance
+ * set's time never has one.
+ */
 private fun units(type: ExerciseType, perSide: Boolean, unit: WeightUnit): List<StringResource?> = when (type) {
     ExerciseType.WeightReps, ExerciseType.BodyweightReps -> listOf(unit.label, Res.string.col_reps)
     ExerciseType.Reps -> listOf(Res.string.col_reps)
     ExerciseType.Time -> listOf(if (perSide) Res.string.per_side else null)
-    ExerciseType.Distance -> listOf(Res.string.col_metres)
+    ExerciseType.Distance -> listOf(unit.label, Res.string.col_metres, null)
 }
 
 /** The values for those columns; null before one is entered. A bodyweight exercise's added weight reads "+10". */
@@ -205,12 +210,15 @@ internal fun cells(s: WorkoutSet, type: ExerciseType, swedish: Boolean): List<St
     ExerciseType.BodyweightReps -> listOf(s.weight?.let { "+" + kilos(it, swedish) }, s.reps?.toString())
     ExerciseType.Reps -> listOf(s.reps?.toString())
     ExerciseType.Time -> listOf(s.seconds?.let { clock(it.toLong()) })
-    ExerciseType.Distance -> listOf(s.metres?.let { kilos(it, swedish) })
+    ExerciseType.Distance -> listOf(s.weight?.let { kilos(it, swedish) }, s.metres?.let { kilos(it, swedish) }, s.seconds?.let { clock(it.toLong()) })
 }
 
-/** The focus card's values with their column: added weight is optional, so a bodyweight set without it reads "8 reps". */
+/**
+ * The focus card's values with their column, without the optional ones not given: a bodyweight set without added weight reads "8 reps",
+ * a distance set with neither weight nor time "400 m".
+ */
 internal fun cardCells(s: WorkoutSet, type: ExerciseType, swedish: Boolean): List<IndexedValue<String?>> =
-    cells(s, type, swedish).withIndex().filterNot { type == ExerciseType.BodyweightReps && it.index == 0 && it.value == null }
+    cells(s, type, swedish).withIndex().filterNot { (i, v) -> v == null && values(type)[i].optional(type) }
 
 internal val SetKind.label get() = when (this) {
     SetKind.Normal -> Res.string.kind_normal
@@ -266,8 +274,12 @@ private val CheckColumn = 44.dp
 private const val PopVelocity = 5.7f
 internal val RowShape = RoundedCornerShape(12.dp)
 
-/** D's grid: weight 64 pt, reps 56; a single value gets the two together. */
-private fun cellWidth(count: Int, i: Int) = if (count == 1) 88.dp else if (i == 0) 64.dp else 56.dp
+/** D's grid: weight 64 pt, reps 56; a single value gets the two together. A distance set's weight, metres and time get 48, 52 and 60. */
+private fun cellWidth(count: Int, i: Int) = when (count) {
+    1 -> 88.dp
+    3 -> listOf(48.dp, 52.dp, 60.dp)[i]
+    else -> if (i == 0) 64.dp else 56.dp
+}
 
 private val swedish @Composable get() = androidx.compose.ui.text.intl.Locale.current.language == "sv"
 
@@ -475,13 +487,17 @@ private fun FocusValues(e: SessionExercise, unit: WeightUnit, set: WorkoutSet, b
         Text(nowLabel(e, set, badge, strip = false, tag), style = type.bodySmall.copy(letterSpacing = 0.3.sp).board(), fontWeight = FontWeight.SemiBold,
             color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Column {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // A set too long for one line goes on to the next by whole values, each with its separator and unit.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val big = type.displaySmall.copy(fontSize = 38.sp, lineHeight = 44.sp, letterSpacing = (-1).sp, fontWeight = FontWeight.Bold).board()
                 val units = units(e.type, e.perSide, unit)
                 cardCells(set, e.type, sv).forEachIndexed { n, (i, v) ->
-                    if (n > 0) Text("×", Modifier.alignByBaseline(), style = type.headlineMedium.copy(fontSize = 26.sp, lineHeight = 32.sp).board(), color = colors.onSurfaceVariant)
-                    Text(v ?: "–", Modifier.alignByBaseline(), style = big)
-                    units[i]?.let { Text(stringResource(it).lowercase(), Modifier.alignByBaseline(), style = type.bodyMedium.board(), color = colors.onSurfaceVariant) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val separator = if (values(e.type)[i] == Value.Seconds) "·" else "×"
+                        if (n > 0) Text(separator, Modifier.alignByBaseline(), style = type.headlineMedium.copy(fontSize = 26.sp, lineHeight = 32.sp).board(), color = colors.onSurfaceVariant)
+                        Text(v ?: "–", Modifier.alignByBaseline(), style = big)
+                        units[i]?.let { Text(stringResource(it).lowercase(), Modifier.alignByBaseline(), style = type.bodyMedium.board(), color = colors.onSurfaceVariant) }
+                    }
                 }
             }
             // `.cap`: a time not yet typed says how to log it (WO-02-s15).
@@ -564,12 +580,12 @@ internal fun ColumnLabels(type: ExerciseType, unit: WeightUnit, perSide: Boolean
  */
 @Composable
 internal fun SetRow(
-    tag: String, badge: String, set: WorkoutSet, type: ExerciseType, current: Boolean, prev: WorkoutSet?, number: Int,
+    tag: String, badge: String, set: WorkoutSet, type: ExerciseType, unit: WeightUnit, current: Boolean, prev: WorkoutSet?, number: Int,
     onKind: (SetKind) -> Unit, onOpen: (Int?) -> Unit, onCheck: () -> Unit, guard: (() -> Unit) -> Unit = { it() }, letter: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val sv = swedish
-    val values = cells(set, type, sv)
+    val texts = cells(set, type, sv)
     var menu by remember { mutableStateOf(false) }
     val reduceMotion = StriveTheme.reduceMotion
     val scope = rememberCoroutineScope()
@@ -650,22 +666,25 @@ internal fun SetRow(
         }
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             letter?.let { Tag(it, Modifier.padding(end = 8.dp)) }
+            // A distance set's three values wrap beside its three cells rather than lose the time.
             Text(prev?.let { setText(it, type, sv) } ?: "–", style = MaterialTheme.typography.bodyMedium.board(),
-                color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                color = colors.onSurfaceVariant, maxLines = if (type == ExerciseType.Distance) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis)
         }
-        values.forEachIndexed { i, v ->
+        texts.forEachIndexed { i, v ->
+            // An optional value not given is left blank, not a dash waiting for a value; VoiceOver reads its column's name instead.
+            val blank = if (v == null && values(type)[i].optional(type)) stringResource(columns(type, unit = unit)[i]) else null
             Box(
-                Modifier.width(cellWidth(values.size, i)).height(34.dp).clip(RoundedCornerShape(10.dp))
+                Modifier.width(cellWidth(texts.size, i)).height(34.dp).clip(RoundedCornerShape(10.dp))
                     .background(when { set.done -> Color.Transparent; current -> colors.surfaceContainerHigh; else -> colors.surface })
-                    // The dock has no added-weight field yet (deviations-42.md), so a bodyweight row's +kg opens it on reps.
-                    .clickable { onOpen(if (type == ExerciseType.BodyweightReps) (i - 1).coerceAtLeast(0) else i) }.testTag("$tag cell $i"),
+                    .clickable { onOpen(i) }.then(if (blank != null) Modifier.semantics { contentDescription = blank } else Modifier)
+                    .testTag("$tag cell $i"),
                 contentAlignment = Alignment.Center,
             ) {
-                val reps = type.hasRir() && i == values.lastIndex
+                val reps = type.hasRir() && i == texts.lastIndex
+                val style = MaterialTheme.typography.bodyLarge.board().copy(lineHeight = TextUnit.Unspecified)
                 Text(
                     buildAnnotatedString {
-                        // An optional added weight not given is left blank, not a dash waiting for a value.
-                        append(v ?: if (type == ExerciseType.BodyweightReps && i == 0) "" else "–")
+                        append(v ?: if (blank != null) "" else "–")
                         if (reps) set.rir?.let {
                             // A 7 sp space is about 2 pt, `.cell small`'s margin; the text keeps its space so it still reads "8 @2".
                             withStyle(SpanStyle(fontSize = 7.sp)) { append(" ") }
@@ -678,7 +697,9 @@ internal fun SetRow(
                     },
                     // The font's own line box: Compose gives the 7 and 12 sp runs the 22 pt line too, which deepens the line and lifts
                     // the reps 2 pt. Centred in the 34 pt cell, the natural box puts the baseline where CSS's 22 pt one does.
-                    style = MaterialTheme.typography.bodyLarge.board().copy(lineHeight = TextUnit.Unspecified), maxLines = 1,
+                    // A number too big for its cell shrinks instead of losing a digit. Not in a cell with an RIR, whose own size would not shrink with it.
+                    autoSize = if (reps && set.rir != null) null else TextAutoSize.StepBased(with(LocalDensity.current) { 10.dp.toSp() }, style.fontSize),
+                    style = style, maxLines = 1,
                     color = if (set.done || current) colors.onSurface else colors.onSurfaceVariant,
                 )
             }

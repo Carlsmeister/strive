@@ -6,7 +6,7 @@ sessions, GPS runs, and export of everything to Carl's own training log.
 **Strength logging, early.** The app runs on Carl's iPhone: four tabs around a Start button,
 text in Swedish and English (#31), themed from the design tokens and following the phone's dark
 mode, contrast, transparency and text size (#30), on a local database (#33). Built so far: the
-exercise library with 553 exercises (#41), and logging a workout from Start, with its summary
+exercise library with 558 exercises (#41), and logging a workout from Start, with its summary
 and History (#42). The system layer from the approved design (#56) is built: moment accents,
 Unbounded for celebration numbers, 79 icons, buttons, cards, controls, lists and title bars. The
 shell is built to the boards SH-01, SH-03, SH-05 and WO-17 (#57): the floating tab bar, Start's

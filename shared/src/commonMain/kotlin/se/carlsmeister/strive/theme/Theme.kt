@@ -66,6 +66,13 @@ internal expect fun ProvideTextScale(content: @Composable () -> Unit)
 internal fun FixedTextSize(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density), content = content)
 
+/** Text that grows with the phone's text size setting to at most [scale] times its standard size. */
+@Composable
+internal fun TextSizeUpTo(scale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides if (density.fontScale > scale) Density(density.density, scale) else density, content = content)
+}
+
 // Internal, not private, for a test that lowers the glass's tint to see what shows through it.
 internal val LocalGlass = staticCompositionLocalOf { lightMaterials }
 private val LocalMaterials = staticCompositionLocalOf { lightMaterials }

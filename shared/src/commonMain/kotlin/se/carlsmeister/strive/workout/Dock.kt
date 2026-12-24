@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -57,6 +58,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
@@ -88,9 +90,10 @@ import strive.shared.generated.resources.plate_missing
 import strive.shared.generated.resources.plate_remove
 import strive.shared.generated.resources.plates_empty
 import strive.shared.generated.resources.plates_key
+import strive.shared.generated.resources.col_seconds
+import strive.shared.generated.resources.field_added_step
 import strive.shared.generated.resources.field_metres
 import strive.shared.generated.resources.field_reps
-import strive.shared.generated.resources.field_seconds
 import strive.shared.generated.resources.field_weight
 import strive.shared.generated.resources.field_weight_step
 import strive.shared.generated.resources.hide
@@ -105,20 +108,22 @@ import strive.shared.generated.resources.dock_drop
 import strive.shared.generated.resources.dock_rest_after
 import strive.shared.generated.resources.dock_set
 import strive.shared.generated.resources.dock_warmup
+import se.carlsmeister.strive.theme.TextSizeUpTo
 
-/** The values a set of each type records, in the order Nästa walks them (Q16). Weight's label depends on the exercise (#58). */
-private enum class Value(val label: StringResource?, val decimals: Boolean) {
+/** The values a set can record. Weight's label depends on the exercise (#58). */
+internal enum class Value(val label: StringResource?, val decimals: Boolean) {
     Weight(null, true), Reps(Res.string.field_reps, false),
-    Seconds(Res.string.field_seconds, false), Metres(Res.string.field_metres, true),
+    Seconds(Res.string.col_seconds, false), Metres(Res.string.field_metres, true),
     /** The rest after the set, last in Nästa's order (Q16, Q17). */
     Rest(Res.string.rest, false),
 }
 
-private fun values(type: ExerciseType) = when (type) {
-    ExerciseType.WeightReps -> listOf(Value.Weight, Value.Reps)
-    ExerciseType.BodyweightReps, ExerciseType.Reps -> listOf(Value.Reps)
+/** The values a set of each type records, in the order Nästa walks them (Q16). */
+internal fun values(type: ExerciseType): List<Value> = when (type) {
+    ExerciseType.WeightReps, ExerciseType.BodyweightReps -> listOf(Value.Weight, Value.Reps)
+    ExerciseType.Reps -> listOf(Value.Reps)
     ExerciseType.Time -> listOf(Value.Seconds)
-    ExerciseType.Distance -> listOf(Value.Metres)
+    ExerciseType.Distance -> listOf(Value.Weight, Value.Metres, Value.Seconds)
 } + Value.Rest
 
 /** The rest field's place in the dock, last after the values (Q16, Q17). */
@@ -142,26 +147,59 @@ private fun WorkoutSet.write(v: Value, d: Double?) = when (v) {
     Value.Rest -> copy(rest = d?.toInt())
 }
 
-private fun Value.parse(f: Field) = if (this == Value.Rest) restSeconds(f.text)?.toDouble() else f.value
+private fun Value.parse(f: Field) = if (this == Value.Seconds || this == Value.Rest) restSeconds(f.text)?.toDouble() else f.value
+
+/** Whether a set can be logged without this value. */
+internal fun Value.optional(type: ExerciseType): Boolean = when (this) {
+    Value.Rest -> true
+    Value.Weight -> type == ExerciseType.BodyweightReps || type == ExerciseType.Distance
+    Value.Seconds -> type == ExerciseType.Distance
+    Value.Reps, Value.Metres -> false
+}
+
+/** The field after the key [k]. */
+internal fun Value.typed(f: Field, k: Char, separator: Char): Field = when (this) {
+    Value.Rest -> restKey(f, k)
+    Value.Seconds -> restKey(f, k, digits = 5)
+    else -> f.key(k, decimals, separator)
+}
+
+/** The dock's fields as they open on the set, in [values]' order; one with no value is empty, and a rest not set shows the default. */
+internal fun WorkoutSet.dockFields(type: ExerciseType, defaultRest: Int, swedish: Boolean): List<Field> = values(type).map { v ->
+    Field(when (v) {
+        Value.Rest -> minutes(restOf(this, defaultRest))
+        Value.Seconds -> seconds?.let(::minutes)
+        else -> read(v)?.let { kilos(it, swedish) }
+    } ?: "")
+}
+
+/** The set with what the dock's fields say. An optional value of 0 is none, except the rest: a rest of 0 is one. */
+internal fun WorkoutSet.entered(type: ExerciseType, texts: List<Field>): WorkoutSet = values(type).foldIndexed(this) { i, s, v ->
+    s.write(v, v.parse(texts[i]).takeUnless { it == 0.0 && v != Value.Rest && v.optional(type) })
+}
+
+/** The first field that must have a value before the set can be logged and has none; null when none is missing. */
+internal fun missing(type: ExerciseType, texts: List<Field>): Int? =
+    values(type).withIndex().firstOrNull { (i, v) -> !v.optional(type) && v.parse(texts[i]) == null }?.index
 
 /**
  * The logging dock (#17 S3, D3, K3): closed until a set is tapped, closed again by its grabber, a tap outside or Back. The fields show
- * − and + until one is tapped; then the keypad takes over and Nästa walks the fields, becoming Logga › on the last (Q16). Opened
- * from a rest line it changes without logging: [logs] false, and its button says Spara. With a bar, the bar line loads the weight field
- * from the gym's [plates] and its menu changes the bar through [onBar] (#48, WO-04-new).
+ * − and + until one is tapped; then the keypad takes over and Nästa walks the fields, becoming Logga › on the last (Q16). A type without
+ * RIR has Rest among its fields (#93). Opened from a rest line it changes without logging: [logs] false, and its button says Spara. With a
+ * bar, the bar line loads the weight field from the gym's [plates] and its menu changes the bar through [onBar] (#48, WO-04-new). Its text grows to
+ * twice its size at most, so that four fields, the keypad and Log fit a portrait iPhone from 812 pt tall; an iPhone SE is too short (#93).
  */
 @Composable
 internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, defaultRest: Int, haze: HazeState, onSave: (WorkoutSet) -> Unit, onClose: () -> Unit,
-                  plates: List<Double>, onBar: (Double?) -> Unit, field: Int? = null, logs: Boolean = true) {
+                  plates: List<Double>, onBar: (Double?) -> Unit, field: Int? = null, logs: Boolean = true) = TextSizeUpTo(2f) {
     val space = StriveTheme.spacing
     val swedish = Locale.current.language == "sv"
     val separator = if (swedish) ',' else '.'
     val fields = values(exercise.type)
     val close = stringResource(Res.string.close)
-    val restShown = Field(clock(restOf(set, defaultRest).toLong()))
-    var texts by remember(set.id) {
-        mutableStateOf(fields.map { v -> if (v == Value.Rest) restShown else Field(set.read(v)?.let { kilos(it, swedish) } ?: "") })
-    }
+    val opened = set.dockFields(exercise.type, defaultRest, swedish)
+    val restShown = opened.last()
+    var texts by remember(set.id) { mutableStateOf(opened) }
     var focus by remember(set.id) { mutableStateOf(field) }
     var rir by remember(set.id) { mutableStateOf(set.rir) }
     var more by remember(set.id) { mutableStateOf((set.rir ?: 0) >= 4) }
@@ -176,10 +214,15 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
         Value.Rest -> 15.0
     }
 
-    // Ruling 2 (#58): the weight always names its unit, and names the step too when no bar line shows it.
+    // Ruling 2 (#58): the weight always names its unit, and names the step too when no bar line shows it. A bodyweight exercise's says it
+    // is added, so nobody types their body weight there (#93).
     val unitText = stringResource(unit.label)
-    val weight = if (exercise.bar == null) stringResource(Res.string.field_weight_step, unitText, kilos(stepOf(Value.Weight), swedish))
-        else stringResource(Res.string.field_weight, unitText)
+    val stepText = kilos(stepOf(Value.Weight), swedish)
+    val weight = when {
+        exercise.type == ExerciseType.BodyweightReps -> stringResource(Res.string.field_added_step, unitText, stepText)
+        exercise.bar == null -> stringResource(Res.string.field_weight_step, unitText, stepText)
+        else -> stringResource(Res.string.field_weight, unitText)
+    }
 
     fun edit(i: Int, f: Field) {
         texts = texts.toMutableList().also { it[i] = f }
@@ -187,23 +230,25 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
 
     fun step(i: Int, by: Int) {
         val v = fields[i]
-        edit(i, if (v == Value.Rest) restStep(texts[i], by * 15) else texts[i].step(by * stepOf(v), separator))
+        val change = by * stepOf(v)
+        edit(i, if (v == Value.Seconds || v == Value.Rest) restStep(texts[i], change.toInt()) else texts[i].step(change, separator))
     }
 
     fun log() {
-        val filled = fields.foldIndexed(set) { i, s, v -> s.write(v, v.parse(texts[i])) }
+        val filled = set.entered(exercise.type, texts)
             // An untouched rest stays the default, so a new default in Settings still reaches it.
             .let { if (texts.last().text == restShown.text) it.copy(rest = set.rest) else it }
             .copy(rir = rir, done = true)
-        // Something missing: go to the first empty field instead of logging half a set.
-        if (!logs) onSave(filled.copy(done = set.done)) else if (filled.loggable(exercise.type)) onSave(filled) else focus = fields.indices.first { fields[it] != Value.Rest && texts[it].value == null }
+        // Something missing: go to the first empty field the set needs instead of logging half a set.
+        if (!logs) onSave(filled.copy(done = set.done)) else if (filled.loggable(exercise.type)) onSave(filled) else focus = missing(exercise.type, texts)
     }
 
     @Composable
     fun field(i: Int, modifier: Modifier, steppers: Boolean) = Column(modifier, verticalArrangement = Arrangement.spacedBy(space.s4)) {
         val v = fields[i]
         val label = v.label?.let { stringResource(it) } ?: weight
-        Text(label, style = MaterialTheme.typography.labelMedium.board(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.typography.labelMedium.board(), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+            overflow = TextOverflow.Ellipsis)
         NumberField(
             label, texts[i].text, focused = focus == i, fresh = texts[i].fresh, steppers = steppers, plain = keyed != null,
             onTap = { focus = i; edit(i, texts[i].copy(fresh = true)) },
@@ -258,9 +303,14 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
 
         val f = focus
         val rest = fields.lastIndex
-        // The keypad open: rest is the third field, where Nästa goes. Closed: RIR and rest share a row (#17, addition to choice 2).
-        Row(horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-            for (i in fields.indices) if (f != null || i != rest) field(i, Modifier.weight(1f), steppers = f == null)
+        // The keypad open: rest is the last field, where Nästa goes. Closed: rest shares a row with RIR (#17, addition to choice 2), or sits
+        // among the fields on a type without RIR. Four fields stand two by two.
+        val shown = fields.indices.filter { f != null || it != rest || !exercise.type.hasRir() }
+        for (row in shown.chunked(if (shown.size == 4) 2 else shown.size)) {
+            // From the bottom, so a label that wraps does not push its field below its neighbour's.
+            Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.Bottom) {
+                for (i in row) field(i, Modifier.weight(1f), steppers = f == null)
+            }
         }
 
         val bar = exercise.bar
@@ -275,13 +325,11 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
         }
 
         if (f == null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(space.s8), verticalAlignment = Alignment.Bottom) {
-                if (exercise.type.hasRir()) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s4)) {
-                        Text(stringResource(Res.string.rir), style = MaterialTheme.typography.labelMedium.board(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        // The board's inline `height: 52px`, level with the rest field beside it.
-                        RirSegments(rir, more, onRir = { rir = it }, onMore = { more = it }, Modifier.height(52.dp))
-                    }
+            if (exercise.type.hasRir()) Row(horizontalArrangement = Arrangement.spacedBy(space.s8), verticalAlignment = Alignment.Bottom) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s4)) {
+                    Text(stringResource(Res.string.rir), style = MaterialTheme.typography.labelMedium.board(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    // The board's inline `height: 52px`, level with the rest field beside it.
+                    RirSegments(rir, more, onRir = { rir = it }, onMore = { more = it }, Modifier.height(52.dp))
                 }
                 field(rest, Modifier.weight(1f), steppers = true)
             }
@@ -310,7 +358,7 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
                 onPlate = { p -> keyPlates(keyed.orEmpty() + p) },
                 onPlateBack = { keyPlates(keyed.orEmpty().dropLast(1)) },
                 onEmpty = { keyPlates(emptyList()) },
-                onKey = { k -> edit(f, if (v == Value.Rest) restKey(texts[f], k) else texts[f].key(k, v.decimals, separator)) },
+                onKey = { k -> edit(f, v.typed(texts[f], k, separator)) },
                 // A step in plate mode reloads the stepped weight with the fewest plates, so the sleeve keeps drawing the field.
                 onStep = { by -> step(f, by); if (keyed != null && plateBar != null) keyed = seed(plateBar) },
                 onHide = { focus = null },
@@ -352,8 +400,12 @@ private fun NumberField(
                 .padding(vertical = space.s4),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
         ) {
+            // A number too wide for its field shrinks instead of losing a digit, to 12 dp at least: in sp the smallest size would grow
+            // with the text size, past what fits. Weighted, it leaves the caret its room.
+            val style = MaterialTheme.typography.titleLarge.board()
             Text(
-                text.ifEmpty { "–" }, Modifier.alignByBaseline(), style = MaterialTheme.typography.titleLarge.board(),
+                text.ifEmpty { "–" }, Modifier.weight(1f, fill = false).alignByBaseline(), style = style, maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { 12.dp.toSp() }, maxFontSize = style.fontSize),
                 color = if (text.isEmpty()) colors.onSurfaceVariant else colors.onSurface,
             )
             // `.caret`: 2 × 20 in primary, 1 after the number, its foot 4 under the baseline (`vertical-align: -4px`).

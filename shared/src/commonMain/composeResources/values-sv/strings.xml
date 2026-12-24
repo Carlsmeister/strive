@@ -137,8 +137,8 @@
     <string name="hide">Dölj</string>
     <string name="field_weight">Vikt, %1$s</string>
     <string name="field_weight_step">Vikt, %1$s · steg %2$s</string>
+    <string name="field_added_step">Extra vikt, %1$s · steg %2$s</string>
     <string name="field_reps">Reps</string>
-    <string name="field_seconds">Tid, s</string>
     <string name="field_metres">Distans, m</string>
     <string name="rir">RIR</string>
     <string name="time_sets">%1$s · %2$d/%3$d set</string>
