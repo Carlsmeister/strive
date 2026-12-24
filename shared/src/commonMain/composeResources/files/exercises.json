@@ -16429,5 +16429,120 @@
   "carls": false,
   "category": "mobility",
   "verified": false
+ },
+ {
+  "name": "Wall Balls",
+  "primary_muscle": "full_body",
+  "secondary_muscles": [
+   "quads",
+   "glutes",
+   "shoulders"
+  ],
+  "pattern": "Explosivt och bär",
+  "type": "weight_reps",
+  "per_side": false,
+  "step": 1,
+  "bar": null,
+  "steps_en": "1. Hold a medicine ball at your chest, an arm's length from the wall.\n2. Squat until your thighs are at least parallel with the floor.\n3. Drive up and throw the ball at the target on the wall.\n4. Catch the ball and go straight into the next squat.",
+  "tips_en": "Let your legs throw the ball, not your arms.\nKeep your chest up as you catch it.",
+  "steps_sv": "1. Håll en medicinboll vid bröstet, en armlängd från väggen.\n2. Gå ned i knäböj tills låren är minst parallella med golvet.\n3. Tryck ifrån uppåt och kasta bollen mot målet på väggen.\n4. Fånga bollen och gå direkt ned i nästa knäböj.",
+  "tips_sv": "Låt benen kasta bollen, inte armarna.\nHåll bröstet uppe när du fångar den.",
+  "aliases": "Wall Ball | Wall Ball Shots | Medicinboll mot vägg",
+  "equipment": "Annat",
+  "carls": false,
+  "category": "strength",
+  "verified": false
+ },
+ {
+  "name": "Sandbag Lunges",
+  "primary_muscle": "quads",
+  "secondary_muscles": [
+   "glutes",
+   "hamstrings",
+   "core"
+  ],
+  "pattern": "Knädominant",
+  "type": "weight_reps",
+  "per_side": false,
+  "step": 5,
+  "bar": null,
+  "steps_en": "1. Rest a sandbag across your upper back and hold it with both hands.\n2. Take a long step forward and lower until the back knee nearly touches the floor.\n3. Push through the front foot and step on with the other leg.\n4. Count every step as one rep.",
+  "tips_en": "Keep your torso upright under the bag.\nTake steps long enough that the front heel stays down.",
+  "steps_sv": "1. Lägg en sandsäck över övre ryggen och håll den med båda händerna.\n2. Ta ett långt kliv framåt och sänk dig tills bakre knät nästan når golvet.\n3. Tryck ifrån med främre foten och kliv vidare med andra benet.\n4. Räkna varje steg som en rep.",
+  "tips_sv": "Håll överkroppen upprätt under säcken.\nTa så långa steg att främre hälen stannar i golvet.",
+  "aliases": "Sandbag Lunge | Sandbag Walking Lunge | Utfall med sandsäck",
+  "equipment": "Annat",
+  "carls": false,
+  "category": "strength",
+  "verified": false
+ },
+ {
+  "name": "Burpee Broad Jump",
+  "primary_muscle": "full_body",
+  "secondary_muscles": [
+   "quads",
+   "chest",
+   "glutes"
+  ],
+  "pattern": "Explosivt och bär",
+  "type": "distance",
+  "per_side": false,
+  "step": null,
+  "bar": null,
+  "steps_en": "1. Put your hands on the floor and lower your chest to it.\n2. Push up and bring your feet in under you.\n3. Jump forward from both feet, as far as you can control.\n4. Land softly and go into the next one until the distance is done.",
+  "tips_en": "Land with bent knees.\nKeep an even pace rather than the longest jumps.",
+  "steps_sv": "1. Sätt händerna i golvet och sänk bröstet till det.\n2. Tryck dig upp och dra in fötterna under dig.\n3. Hoppa framåt från båda fötterna, så långt du kan med kontroll.\n4. Landa mjukt och fortsätt med nästa tills sträckan är klar.",
+  "tips_sv": "Landa med böjda knän.\nHåll ett jämnt tempo hellre än de längsta hoppen.",
+  "aliases": "Burpee Broad Jumps | Burpee med längdhopp",
+  "equipment": "Kroppsvikt",
+  "carls": false,
+  "category": "strength",
+  "verified": false
+ },
+ {
+  "name": "Sled Pull",
+  "primary_muscle": "back",
+  "secondary_muscles": [
+   "biceps",
+   "forearms",
+   "hamstrings"
+  ],
+  "pattern": "Explosivt och bär",
+  "type": "distance",
+  "per_side": false,
+  "step": 5,
+  "bar": null,
+  "steps_en": "1. Load the sled and stand facing it with the rope in both hands.\n2. Sit back slightly with bent knees and a flat back.\n3. Pull the rope towards you hand over hand, or walk backwards with straight arms.\n4. Keep the sled moving until the distance is done.",
+  "tips_en": "Use your legs and hips, not just your arms.\nKeep the loose rope away from your feet.",
+  "steps_sv": "1. Lasta släden och ställ dig vänd mot den med repet i båda händerna.\n2. Sätt dig lätt bakåt med böjda knän och rak rygg.\n3. Dra repet mot dig hand över hand, eller gå baklänges med raka armar.\n4. Håll släden i rörelse tills sträckan är klar.",
+  "tips_sv": "Använd ben och höft, inte bara armarna.\nHåll det lösa repet borta från fötterna.",
+  "aliases": "Sled Rope Pull | Dra släde | Släddrag",
+  "equipment": "Annat",
+  "carls": false,
+  "category": "strength",
+  "verified": false
+ },
+ {
+  "name": "Rowing Machine",
+  "primary_muscle": "full_body",
+  "secondary_muscles": [
+   "back",
+   "quads",
+   "hamstrings"
+  ],
+  "pattern": "Horisontellt drag",
+  "type": "distance",
+  "per_side": false,
+  "step": null,
+  "bar": null,
+  "steps_en": "1. Strap your feet in and grip the handle with straight arms and bent knees.\n2. Push with your legs first.\n3. Lean back slightly and pull the handle to your lower ribs.\n4. Straighten your arms, lean forward and bend your knees to return.",
+  "tips_en": "Legs, then back, then arms, and the reverse on the way in.\nKeep your back straight through the whole stroke.",
+  "steps_sv": "1. Spänn fast fötterna och greppa handtaget med raka armar och böjda knän.\n2. Tryck ifrån med benen först.\n3. Luta dig lätt bakåt och dra handtaget till nedre revbenen.\n4. Sträck armarna, luta dig framåt och böj knäna för att komma tillbaka.",
+  "tips_sv": "Ben, sedan rygg, sedan armar, och tvärtom på vägen in.\nHåll ryggen rak genom hela draget.",
+  "aliases": "Rower | Indoor Rower | Rowing Ergometer | Roddmaskin",
+  "equipment": "Maskin",
+  "carls": false,
+  "category": "conditioning",
+  "verified": false
  }
 ]

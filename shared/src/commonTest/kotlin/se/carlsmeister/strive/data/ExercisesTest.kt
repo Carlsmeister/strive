@@ -2,11 +2,14 @@ package se.carlsmeister.strive.data
 
 import se.carlsmeister.strive.db.StriveDatabase
 import se.carlsmeister.strive.fixture.exerciseSeed
+import se.carlsmeister.strive.library.LibraryFilter
+import se.carlsmeister.strive.library.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ExercisesTest {
     private val database = StriveDatabase(memoryDriver())
@@ -84,5 +87,29 @@ class ExercisesTest {
         assertEquals(10.0, exercises.all().first().single().bar)
         seedExercises(exerciseSeed(), EXERCISE_SEED, exercises, settings)
         assertEquals(7.5, exercises.all().first().first { it.name == "Curl EZ" }.bar)
+    }
+
+    private val stations = mapOf(
+        "Wall Balls" to ExerciseType.WeightReps, "Sandbag Lunges" to ExerciseType.WeightReps, "Burpee Broad Jump" to ExerciseType.Distance,
+        "Sled Pull" to ExerciseType.Distance, "Rowing Machine" to ExerciseType.Distance,
+    )
+
+    /** Seed 3 lacked them, so an app that took it needs a newer seed to get them (#93). */
+    @Test
+    fun anAppThatTookSeedThreeGetsTheMissingStations() = runTest {
+        seedExercises(seed(), version = 3, exercises, settings)
+        seedExercises(exerciseSeed(), EXERCISE_SEED, exercises, settings)
+        assertEquals(stations, exercises.all().first().filter { it.name in stations }.associate { it.name to it.type })
+    }
+
+    @Test
+    fun theMissingStationsAreFoundBySearch() = runTest {
+        seedExercises(exerciseSeed(), EXERCISE_SEED, exercises, settings)
+        val all = exercises.all().first()
+        fun found(query: String) = filter(all, LibraryFilter(query = query)).values.flatten().map { it.name }
+        assertTrue("Wall Balls" in found("wall"))
+        assertEquals(listOf("Sandbag Lunges"), found("sandbag"))
+        assertTrue("Rowing Machine" in found("rower"))
+        assertTrue("Rowing Machine" in found("roddmaskin"))
     }
 }
