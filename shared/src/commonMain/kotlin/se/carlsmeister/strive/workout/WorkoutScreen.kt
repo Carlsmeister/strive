@@ -377,7 +377,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
                 }
             }
             val strip = stripShown && focus != null
-            TitleBar(w, nowMs, showTitle = w.exercises.isEmpty() || scrolled, glassed = scrolled, hairline = !strip, onMinimise, ::finish, dragToMinimise) {
+            TitleBar(w, nowMs, showTitle = w.exercises.isEmpty() || scrolled, glassed = scrolled, hairline = !strip, onMinimise, ::finish, dragToMinimise,
+                resting = rest?.over == false) {
                 graph.resting.start(Rest(now(), it))
             }
             Box(Modifier.weight(1f)) {
@@ -683,7 +684,7 @@ private fun AddButton(text: String, height: androidx.compose.ui.unit.Dp, shape: 
  */
 @Composable
 private fun TitleBar(w: Workout, nowMs: Long, showTitle: Boolean, glassed: Boolean, hairline: Boolean, onMinimise: () -> Unit, onFinish: () -> Unit, drag: Modifier,
-                     onRest: (Int) -> Unit) {
+                     resting: Boolean, onRest: (Int) -> Unit) {
     val alpha by animateFloatAsState(if (showTitle) 1f else 0f, Motion.fade())
     val colors = MaterialTheme.colorScheme
     val touch = StriveTheme.sizes.touch
@@ -704,7 +705,7 @@ private fun TitleBar(w: Workout, nowMs: Long, showTitle: Boolean, glassed: Boole
             start = {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IconTarget(stringResource(Res.string.minimise), onMinimise) { Glyph(Glyph.Down, 22.dp, stroke = 2.2f, color = colors.onSurface) }
-                    RestButton(onRest)
+                    RestButton(resting, onRest)
                 }
             },
             middle = {

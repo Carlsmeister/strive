@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import se.carlsmeister.strive.ui.GlassMenu
 import se.carlsmeister.strive.ui.MenuRow
+import se.carlsmeister.strive.ui.MenuTitle
 import se.carlsmeister.strive.ui.TextPrompt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -34,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import dev.chrisbanes.haze.HazeState
@@ -51,10 +53,13 @@ import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.custom_time
 import strive.shared.generated.resources.free_rest
 import strive.shared.generated.resources.rest
+import strive.shared.generated.resources.rest_hint
 import strive.shared.generated.resources.rest_longer
 import strive.shared.generated.resources.rest_over
 import strive.shared.generated.resources.rest_over_set
+import strive.shared.generated.resources.rest_replaces
 import strive.shared.generated.resources.rest_shorter
+import strive.shared.generated.resources.rest_start
 import strive.shared.generated.resources.skip
 
 /**
@@ -135,11 +140,14 @@ private fun RoundKey(glyph: String, label: String, onClick: (() -> Unit)?) = Box
     contentAlignment = Alignment.Center,
 ) { Text(glyph, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) }
 
-/** F1's ⏱ in the title bar: a free rest of 0:30, 1:00, 2:00 or 3:00, or a time of your own (Q17). */
+/** F1's ⏱ in the title bar (WO-07): a free rest of 0:30, 1:00, 2:00 or 3:00, or a time of your own (Q17). [resting], the menu says it replaces that rest. */
 @Composable
-internal fun RestButton(onStart: (Int) -> Unit) {
+internal fun RestButton(resting: Boolean, onStart: (Int) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var custom by remember { mutableStateOf(false) }
+    // Held while the menu fades: the rest just chosen would add the line, and grow the menu, on its way out.
+    var replaces by remember { mutableStateOf(resting) }
+    if (menu) replaces = resting
     val label = stringResource(Res.string.free_rest)
     Box {
         Box(
@@ -148,6 +156,8 @@ internal fun RestButton(onStart: (Int) -> Unit) {
             contentAlignment = Alignment.Center,
         ) { Glyph(Glyph.Timer, 20.dp, color = MaterialTheme.colorScheme.onSurface) }
         GlassMenu(menu, { menu = false }) {
+            MenuTitle(label, weight = FontWeight.SemiBold)
+            if (replaces) MenuTitle(stringResource(Res.string.rest_replaces), Modifier.padding(bottom = 6.dp))
             for (s in listOf(30, 60, 120, 180)) MenuRow(clock(s.toLong()), { menu = false; onStart(s) })
             MenuRow(stringResource(Res.string.custom_time), { menu = false; custom = true })
         }
@@ -156,6 +166,6 @@ internal fun RestButton(onStart: (Int) -> Unit) {
         TextPrompt(stringResource(Res.string.custom_time), "", ghost = false, clearable = false, onSave = { t ->
             custom = false
             restSeconds(t.filter { it.isDigit() || it == ':' })?.takeIf { it > 0 }?.let(onStart)
-        }, onDismiss = { custom = false })
+        }, onDismiss = { custom = false }, caption = stringResource(Res.string.rest_hint), confirm = stringResource(Res.string.rest_start))
     }
 }

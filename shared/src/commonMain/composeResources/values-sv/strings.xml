@@ -264,7 +264,9 @@
     <string name="rest_shorter">15 sekunder kortare</string>
     <string name="rest_longer">15 sekunder längre</string>
     <string name="free_rest">Fri vila</string>
+    <string name="rest_replaces">Ersätter vilan som pågår</string>
     <string name="custom_time">Egen tid…</string>
+    <string name="rest_start">Starta</string>
     <string name="start_time">Starttid</string>
     <string name="rest_hint">Minuter och sekunder, till exempel 1:30</string>
     <string name="rest_change">Ändra vila efter set %1$s</string>

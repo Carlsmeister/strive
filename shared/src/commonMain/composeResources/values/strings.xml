@@ -264,7 +264,9 @@
     <string name="rest_shorter">15 seconds shorter</string>
     <string name="rest_longer">15 seconds longer</string>
     <string name="free_rest">Free rest</string>
+    <string name="rest_replaces">Replaces the rest running now</string>
     <string name="custom_time">Custom time…</string>
+    <string name="rest_start">Start</string>
     <string name="start_time">Start time</string>
     <string name="rest_hint">Minutes and seconds, such as 1:30</string>
     <string name="rest_change">Change rest after set %1$s</string>

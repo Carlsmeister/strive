@@ -180,7 +180,10 @@ import strive.shared.generated.resources.include_named
 import strive.shared.generated.resources.skipped_note
 import strive.shared.generated.resources.rest
 import strive.shared.generated.resources.rest_all
+import strive.shared.generated.resources.rest_hint
+import strive.shared.generated.resources.rest_replaces
 import strive.shared.generated.resources.rest_row
+import strive.shared.generated.resources.rest_start
 import strive.shared.generated.resources.set_type
 import strive.shared.generated.resources.set_failure
 import strive.shared.generated.resources.skip
@@ -904,15 +907,29 @@ class FlowTest {
         see("Knees out Brace")
     }
 
-    /** WO-07-custom keeps its own look through the shared prompt: no clear glyph once a time is typed. The time still starts a rest. */
+    /** WO-07-menu and WO-07-replace: the menu is named, and says that a choice ends the running rest only while one runs. */
+    @Test
+    fun theMenuSaysAFreeRestReplacesARunningOne() = flow {
+        startWorkout()
+        tapDesc(s(Res.string.free_rest))
+        see(s(Res.string.free_rest))
+        gone(hasText(s(Res.string.rest_replaces)))
+        tap("2:00")
+        waitUntilTrue { graph.resting.running.value != null }
+        tapDesc(s(Res.string.free_rest))
+        see(s(Res.string.rest_replaces))
+    }
+
+    /** WO-07-custom keeps its own look through the shared prompt: the hint, Start, and no clear glyph once a time is typed. Start starts the rest. */
     @Test
     fun theCustomRestTimeHasNoClearGlyph() = flow {
         startWorkout()
         tapDesc(s(Res.string.free_rest))
         tap(s(Res.string.custom_time))
+        see(s(Res.string.rest_hint))
         type("1:30")
         assertTrue(test.onAllNodes(hasContentDescription(s(Res.string.clear_text))).fetchSemanticsNodes().isEmpty(), "no clear glyph")
-        tap(s(Res.string.save))
+        tap(s(Res.string.rest_start))
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
     }
 
