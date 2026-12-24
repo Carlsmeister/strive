@@ -15,10 +15,12 @@ sheets, segmented controls and back labels are the system's components. Plates a
 the plates per side under the next set, the dock's bar line and bar menu, plate keys for typing a
 weight, an added warm-up taking the next rung of the ladder, and the gym's plates and bars stored
 with Carl's defaults. The Settings screen that shows and edits them is #63.
+Backing up the log, restoring a backup and undoing a restore are built, from You (#95, ADR 0010),
+and not yet run on a phone.
 Not yet: the rest timer's lock-screen notification and Live Activity (#43), templates, hints,
 records, programmes, runs and export.
-Home, Plan and You remain placeholders, Plan and You only leading to the library and History, and
-Run still opens a placeholder.
+Home, Plan and You remain placeholders. Plan leads to the library, and You to History, backup,
+restore and its undo. Run still opens a placeholder.
 CI checks every pull request (#32). The design is prototyped in `docs/design/`.
 Beside those, this repository holds the plan: issue templates, the
 Definition of Done and the architecture decision records.
@@ -59,8 +61,10 @@ sub-issues are written when it is next, not before.
   ```
 
   The free Apple ID signs for 7 days; reinstall at least weekly. This is the development
-  copy. The copy in daily use is installed through SideStore and refreshed on the phone
-  (ADR 0009). It is a different app with its own data.
+  copy, and as of 2026-12-24 the only Strive on the phone. SideStore is the route chosen for the
+  copy in daily use, refreshed on the phone (ADR 0009), but no such copy is installed yet. It will
+  be a different app with its own data. A backup from You, restored in the other copy, moves the
+  log between them (#95), not yet tried on a phone.
 - **Tests:** `./gradlew :shared:testAndroidHostTest` (JVM), `./gradlew :shared:iosSimulatorArm64Test`
   (iOS simulator).
 - **Lint:** `./gradlew lint`, both modules. **Coverage:** `./gradlew :shared:koverHtmlReport`, report
@@ -71,7 +75,9 @@ sub-issues are written when it is next, not before.
 - **A schema change:** edit the `CREATE` in the `.sq` file and add `<n>.sqm` beside it, the
   migration from version n. `./gradlew :shared:verifySqlDelightMigration`, which CI runs, fails
   when they disagree with the released `databases/<n>.db`. When the new version ships, keep its
-  schema with `./gradlew :shared:generateCommonMainStriveDatabaseSchema` (ADR 0004).
+  schema with `./gradlew :shared:generateCommonMainStriveDatabaseSchema` (ADR 0004). A new table
+  or repository also needs a read in `AppHost`'s `stage` (`data/Backup.kt`), which checks a backup
+  before it is restored, unless the reads there already cover it (ADR 0010).
 
 ## How work is written down
 

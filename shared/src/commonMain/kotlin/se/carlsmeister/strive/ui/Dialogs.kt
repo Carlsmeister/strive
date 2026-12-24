@@ -118,7 +118,10 @@ private fun AlertFrame(modifier: Modifier, content: @Composable ColumnScope.() -
     content = content,
 )
 
-/** An alert: only for an uncommon action that cannot be undone (#16). [ghost] leaves both buttons unfilled, as WO-16 draws them. */
+/**
+ * An alert: only for an uncommon action that cannot be undone (#16), or that swaps the whole log (#95). [ghost] leaves both buttons
+ * unfilled, as WO-16 draws them.
+ */
 @Composable
 internal fun Alert(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = true,
                    ghost: Boolean = false) =
@@ -126,7 +129,7 @@ internal fun Alert(title: String, body: String, confirm: String, onConfirm: () -
         AlertPanel(title, body, confirm, onConfirm, onDismiss, destructive, Modifier.align(Alignment.Center).padding(StriveTheme.spacing.s24), ghost)
     }
 
-/** [Alert]'s panel without its window: the title, one line of body, and Cancel beside the confirming button. */
+/** [Alert]'s panel without its window: the title, the body, and Cancel beside the confirming button. */
 @Composable
 internal fun AlertPanel(title: String, body: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = true,
                         modifier: Modifier = Modifier, ghost: Boolean = false) = AlertFrame(modifier) {

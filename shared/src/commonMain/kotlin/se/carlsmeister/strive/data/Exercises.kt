@@ -156,4 +156,4 @@ internal suspend fun seedExercises(seedJson: String, version: Int, exercises: Sq
     settings.put(SEED_VERSION, version.toString())
 }
 
-private const val SEED_VERSION = "exercise_seed_version"
+internal const val SEED_VERSION = "exercise_seed_version"

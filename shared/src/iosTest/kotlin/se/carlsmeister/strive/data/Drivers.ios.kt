@@ -14,3 +14,5 @@ internal actual fun fileDriver(name: String, schema: SqlSchema<QueryResult.Value
     NativeSqliteDriver(schema, name)
 
 internal actual fun deleteFileDatabase(name: String) = DatabaseFileContext.deleteDatabase(name)
+
+internal actual fun testFiles(): DatabaseFiles = IosDatabaseFiles

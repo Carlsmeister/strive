@@ -11,3 +11,6 @@ internal expect fun memoryDriver(): SqlDriver
 internal expect fun fileDriver(name: String, schema: SqlSchema<QueryResult.Value<Unit>>): SqlDriver
 
 internal expect fun deleteFileDatabase(name: String)
+
+/** The folder [fileDriver] opens its databases in. */
+internal expect fun testFiles(): DatabaseFiles
