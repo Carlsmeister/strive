@@ -151,7 +151,10 @@ internal fun leave(slots: List<Slot>, id: Long): List<Slot> {
     return tidy(out)
 }
 
-/** Avsluta with sets not logged (Q20): log the ones that can be as they stand, or save without them. */
+/**
+ * Avsluta with sets not logged (Q20): log the ones that can be as they stand, or save without them. A warm-up not logged is dropped
+ * either way (#92).
+ */
 internal enum class Finish { LogAsTheyStand, WithoutThem }
 
 internal interface Sessions {
@@ -203,8 +206,12 @@ internal interface Sessions {
     /** Puts the workout's exercises in this order; a superset moved apart is dissolved. */
     suspend fun reorder(sessionExerciseIds: List<Long>)
 
-    /** Swaps the exercise for another, keeping its sets (Q8). */
-    suspend fun swap(sessionExerciseId: Long, exerciseId: Long)
+    /**
+     * Swaps the exercise for another, keeping its sets (Q8). False, with nothing changed, when a set is logged and the other exercise is
+     * of another type, its weights read in another unit, or both record time and only one is per side (#92). Before the first log such a
+     * swap keeps only what still holds: never the weight, and of the rest what the new type records.
+     */
+    suspend fun swap(sessionExerciseId: Long, exerciseId: Long): Boolean
 
     suspend fun skip(sessionExerciseId: Long, skipped: Boolean)
 
@@ -220,7 +227,10 @@ internal interface Sessions {
 
     suspend fun setRpe(id: Long, rpe: Int?)
 
-    /** Ends the workout. Sets not logged are dropped unless [how] logs them, and so are exercises left without a set (Q12). */
+    /**
+     * Ends the workout. Sets not logged are dropped unless [how] logs them, a warm-up either way (#92), and so are exercises left without
+     * a set, unless skipped (Q12).
+     */
     suspend fun finish(id: Long, how: Finish, now: Long)
 
     /** Deletes the workout and everything in it. */
@@ -325,7 +335,29 @@ internal class SqlSessions(
         }
     }
 
-    override suspend fun swap(sessionExerciseId: Long, exerciseId: Long) = write { queries.swapExercise(exerciseId, sessionExerciseId) }
+    override suspend fun swap(sessionExerciseId: Long, exerciseId: Long) = withContext(io) {
+        val default = settings.defaultUnit().first()
+        queries.transactionWithResult {
+            val workout = workouts(queries.rowsOf(sessionOf(sessionExerciseId), ::Row).executeAsList()).single()
+            val from = workout.exercises.first { it.id == sessionExerciseId }
+            val to = database.exerciseQueries.byId(exerciseId).executeAsOne()
+            val type = ExerciseType.of(to.type)
+            // Per side changes how a logged set reads for a time only, so no other type is held back by it.
+            val perSideDiffers = type == ExerciseType.Time && from.perSide != to.per_side
+            if (from.type != type || from.unitIn(default) != (WeightUnit.of(to.unit) ?: default) || perSideDiffers) {
+                if (from.sets.any { it.done }) return@transactionWithResult false
+                val countsReps = type in setOf(ExerciseType.WeightReps, ExerciseType.BodyweightReps, ExerciseType.Reps)
+                for (set in from.sets) {
+                    queries.updateSet(
+                        null, set.reps?.toLong().takeIf { countsReps }, set.seconds?.toLong().takeIf { type == ExerciseType.Time },
+                        set.metres.takeIf { type == ExerciseType.Distance }, set.rir?.toLong().takeIf { countsReps }, set.done, set.rest?.toLong(), set.id,
+                    )
+                }
+            }
+            queries.swapExercise(exerciseId, sessionExerciseId)
+            true
+        }
+    }
 
     override suspend fun skip(sessionExerciseId: Long, skipped: Boolean) = write { queries.setSkipped(skipped, sessionExerciseId) }
 
@@ -353,7 +385,7 @@ internal class SqlSessions(
             val workout = workouts(queries.rowsOf(id, ::Row).executeAsList()).single()
             for (exercise in workout.exercises) {
                 for (set in exercise.sets.filterNot { it.done }) {
-                    if (how == Finish.LogAsTheyStand && !exercise.skipped && set.loggable(exercise.type)) {
+                    if (how == Finish.LogAsTheyStand && !exercise.skipped && set.kind != SetKind.Warmup && set.loggable(exercise.type)) {
                         queries.updateSet(set.weight, set.reps?.toLong(), set.seconds?.toLong(), set.metres, set.rir?.toLong(), true, set.rest?.toLong(), set.id)
                     } else {
                         queries.deleteSet(set.id)

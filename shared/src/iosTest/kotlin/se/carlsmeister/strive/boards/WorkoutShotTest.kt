@@ -305,7 +305,7 @@ class WorkoutShotTest {
     /** The same with Tricep Dips skipped: its name grey, its button Include, and the footnote under the list. */
     @Test
     fun wo11SkipInDarkAndDarkHc() =
-        workoutBoard("WO-11-skip", waitFor = "Skipped exercises stay in the log; their sets are dropped at Finish.") { graph ->
+        workoutBoard("WO-11-skip", waitFor = "Skipped exercises stay in the log; sets not logged are dropped at Finish.") { graph ->
             graph.sessions.skip(today(graph).exercises.first { it.name == "Tricep Dips" }.id, true)
             openOrderAndSkip()
         }
@@ -324,7 +324,7 @@ class WorkoutShotTest {
         exerciseSettings("Bench Press BB")
     }
 
-    /** Armar at 6:40 with only Curl DB, in lb with a 5 lb step and no bar: the sheet has no Bar row, Unit on lb. */
+    /** Armar at 6:40 with only Curl DB, in lb with a 5 lb step and no bar: the Bar row reads None 0 lb (#92), Unit on lb. */
     @Test
     fun wo12DbInDarkAndDarkHc() = emptyWorkoutBoard("WO-12-db", "Saved for Curl DB in every workout and template.", at = 6 * 60 + 40) { graph ->
         val curl = exerciseId(graph, "Curl DB")
@@ -406,7 +406,6 @@ class WorkoutShotTest {
     @Test
     fun wo04LbInDarkAndDarkHc() = workoutBoard("WO-04-lb", waitFor = "Curl DB · Set 2") { graph ->
         val curl = exerciseId(graph, "Curl DB")
-        graph.exercises.setSettings(curl, step = 5.0, bar = null, unit = WeightUnit.Lb)
         graph.exercises.setNote(curl, "Arch, feet planted.")
         val day = 86_400_000L
         val arms = graph.sessions.start("Arms", now() - 2 * day)
@@ -420,6 +419,8 @@ class WorkoutShotTest {
         graph.sessions.finish(arms, Finish.WithoutThem, now() - 2 * day + 45 * 60_000L)
         val e = today(graph).exercises.first { it.name == "Bench Press BB" }
         graph.sessions.swap(e.id, curl)
+        // In lb only after the swap: a swap across units is refused once a set is logged (#92).
+        graph.exercises.setSettings(curl, step = 5.0, bar = null, unit = WeightUnit.Lb)
         // The set first: saving the copy read before would write its old rest back over the new one.
         graph.sessions.saveSet(e.sets[2].copy(weight = 25.0, reps = 12))
         graph.sessions.setRestAll(e.id, 90)

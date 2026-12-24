@@ -99,6 +99,7 @@
     <string name="remove_exercise">Ta bort övningen</string>
     <string name="exercise_removed">%1$s borttagen</string>
     <string name="swapped_for">Bytt mot %1$s</string>
+    <string name="swap_refused">Loggade set passar inte den övningen</string>
     <string name="restored">Återställt. Alla loggade set finns kvar.</string>
     <string name="undo">Ångra</string>
     <string name="add_set">Lägg till set</string>
@@ -213,6 +214,7 @@
     <string name="bar">Stång</string>
     <string name="unit">Enhet</string>
     <string name="saved_for">Sparas för %1$s i varje pass och mall.</string>
+    <string name="unit_keeps">Vikter som redan är loggade behåller sina siffror.</string>
     <string name="bar_olympic">Olympisk %1$s</string>
     <string name="bar_short">Kort %1$s</string>
     <string name="bar_ez">EZ %1$s</string>
@@ -242,7 +244,7 @@
     <string name="skip_named">Hoppa över %1$s</string>
     <string name="include_named">Ta med %1$s</string>
     <string name="superset_moves_as_one">Superset · flyttas som en</string>
-    <string name="skipped_note">Överhoppade övningar finns kvar i loggen; deras set tas bort vid Avsluta.</string>
+    <string name="skipped_note">Överhoppade övningar finns kvar i loggen; set som inte är loggade tas bort vid Avsluta.</string>
     <string name="rest_shorter">15 sekunder kortare</string>
     <string name="rest_longer">15 sekunder längre</string>
     <string name="free_rest">Fri vila</string>

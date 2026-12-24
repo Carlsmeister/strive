@@ -95,6 +95,18 @@ class SummaryTest {
         assertEquals(80.0 * 8 + 82.5 * 6, s.volume)
     }
 
+    /** The summary and History read summary(), so they count what the workout's header counts: no warm-ups, no skipped exercise (#92). */
+    @Test
+    fun theSummaryCountsTheSetsTheWorkoutCounts() {
+        val bench = exercise(ExerciseType.WeightReps, set(40.0, 10).copy(kind = SetKind.Warmup), set(rir = 2), set(done = false))
+        val skipped = exercise(ExerciseType.WeightReps, set(100.0, 5, rir = 0), set(100.0, 5, rir = 0)).copy(skipped = true)
+        val w = workout.copy(exercises = listOf(bench, skipped))
+        val s = summary(w, now = 0)
+        assertEquals(1, s.sets)
+        assertEquals(w.countedLogged, s.sets)
+        assertEquals(Triple(2.0, 1, 80.0 * 8), Triple(s.rir, s.rirSets, s.volume))
+    }
+
     @Test
     fun withoutAnRirTheAverageIsMissing() = assertNull(summary(workout.copy(exercises = listOf(exercise(ExerciseType.Reps, set(null, 5)))), 0).rir)
 
@@ -502,6 +514,40 @@ class ProgressCountTest {
         assertEquals(0 to 0, workout(WorkoutSet(1, done = true, kind = SetKind.Warmup)).let { it.countedLogged to it.countedSets })
 }
 
+/** What a tap on Finish does, by what is logged and what is left (#92). */
+class FinishTapTest {
+    private val warmup = WorkoutSet(1, kind = SetKind.Warmup)
+
+    @Test
+    fun aWarmUpLeftOverDoesNotHoldFinishBack() {
+        val w = workout(warmup, WorkoutSet(2, done = true), WorkoutSet(3, done = true, kind = SetKind.Drop))
+        assertTrue(w.complete)
+        assertEquals(FinishTap.Save, w.finishTap)
+    }
+
+    @Test
+    fun aSkippedExercisesLoggedSetsAreSavedNotDiscarded() =
+        assertEquals(FinishTap.Save, workout(WorkoutSet(1, done = true), WorkoutSet(2), skipped = true).finishTap)
+
+    @Test
+    fun aLoggedWarmUpAloneIsSaved() = assertEquals(FinishTap.Save, workout(warmup.copy(done = true)).finishTap)
+
+    @Test
+    fun workingSetsLeftAreAskedAbout() {
+        assertEquals(FinishTap.Ask, workout(WorkoutSet(1, done = true), WorkoutSet(2)).finishTap)
+        assertEquals(FinishTap.Ask, workout(WorkoutSet(1)).finishTap)
+        val skipped = workout(WorkoutSet(8, done = true), skipped = true).exercises
+        assertEquals(FinishTap.Ask, workout(WorkoutSet(1)).let { it.copy(exercises = it.exercises + skipped) }.finishTap)
+    }
+
+    @Test
+    fun withNothingLoggedOrLeftToLogDiscardIsTheOffer() {
+        assertEquals(FinishTap.Discard, workout().finishTap)
+        assertEquals(FinishTap.Discard, workout(warmup).finishTap)
+        assertEquals(FinishTap.Discard, workout(WorkoutSet(1), skipped = true).finishTap)
+    }
+}
+
 class BarStateTest {
     @Test
     fun aWorkoutLeftOpenReadsLeftOpenEvenWhileResting() = assertEquals(BarState.LeftOpen, barState(leftOpen = true, restLeft = 103))
@@ -511,6 +557,24 @@ class BarStateTest {
 
     @Test
     fun aRestAtZeroReadsOpen() = assertEquals(BarState.Open, barState(leftOpen = false, restLeft = 0))
+}
+
+/** The RIR picked on the focus card goes with its set however it is logged (#92). */
+class FocusRirTest {
+    private val set = WorkoutSet(2, weight = 80.0, reps = 8, rir = 3)
+
+    @Test
+    fun theFocusSetIsLoggedWithTheCardsPick() {
+        assertEquals(set.copy(rir = 2), withPick(set, focusId = 2, rir = 2))
+        // The card starts from the set's own RIR, so none there means it was taken away.
+        assertEquals(set.copy(rir = null), withPick(set, focusId = 2, rir = null))
+    }
+
+    @Test
+    fun anotherSetKeepsItsOwnRir() {
+        assertEquals(set, withPick(set, focusId = 1, rir = 2))
+        assertEquals(set, withPick(set, focusId = null, rir = null))
+    }
 }
 
 class WorkoutLogicTest {

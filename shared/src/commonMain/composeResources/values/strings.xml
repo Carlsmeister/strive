@@ -99,6 +99,7 @@
     <string name="remove_exercise">Remove exercise</string>
     <string name="exercise_removed">%1$s removed</string>
     <string name="swapped_for">Swapped for %1$s</string>
+    <string name="swap_refused">Logged sets don't fit that exercise</string>
     <string name="restored">Restored. Every logged set is here.</string>
     <string name="undo">Undo</string>
     <string name="add_set">Add set</string>
@@ -213,6 +214,7 @@
     <string name="bar">Bar</string>
     <string name="unit">Unit</string>
     <string name="saved_for">Saved for %1$s in every workout and template.</string>
+    <string name="unit_keeps">Weights already logged keep their numbers.</string>
     <string name="bar_olympic">Olympic %1$s</string>
     <string name="bar_short">Short %1$s</string>
     <string name="bar_ez">EZ %1$s</string>
@@ -242,7 +244,7 @@
     <string name="skip_named">Skip %1$s</string>
     <string name="include_named">Include %1$s</string>
     <string name="superset_moves_as_one">Superset · moves as one</string>
-    <string name="skipped_note">Skipped exercises stay in the log; their sets are dropped at Finish.</string>
+    <string name="skipped_note">Skipped exercises stay in the log; sets not logged are dropped at Finish.</string>
     <string name="rest_shorter">15 seconds shorter</string>
     <string name="rest_longer">15 seconds longer</string>
     <string name="free_rest">Free rest</string>

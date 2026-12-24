@@ -217,32 +217,42 @@ fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph
                         Page(Color.Transparent) {
                             WorkoutScreen(
                                 onMinimise = { root.pop() },
-                                onAddExercises = { root += PickExercises },
-                                onSwap = { e -> root += SwapExercise(e.id, e.exerciseId) },
+                                // Pushed once, however fast the taps come: a second picker would stay open under the first (#92).
+                                onAddExercises = { if (root.last() == ActiveWorkout) root += PickExercises },
+                                onSwap = { e -> if (root.last() == ActiveWorkout) root += SwapExercise(e.id, e.exerciseId) },
                                 onFinished = { id -> root[root.lastIndex] = Finished(id) },
                             )
                         }
                     }
                     PickExercises -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
-                            fun add(ids: List<Long>, superset: Boolean) = scope.launch {
-                                // Picked exercises come with last time's sets, so each first set logs in one tap (P14).
-                                open?.let { sessions.add(it.id, ids, superset, lastTime = true) }
+                            fun add(ids: List<Long>, superset: Boolean) {
+                                // Closed before the write, so a second tap finds the picker gone: it would add twice and close the workout too (#92).
+                                if (root.last() != PickExercises) return
                                 root.pop()
+                                scope.launch {
+                                    // Picked exercises come with last time's sets, so each first set logs in one tap (P14).
+                                    open?.let { sessions.add(it.id, ids, superset, lastTime = true) }
+                                }
                             }
-                            LibraryScreen(safe, null, onOpen = {}, onBack = { root.pop() }, pick = { add(it, false) }, onSuperset = { add(it, true) })
+                            LibraryScreen(safe, null, onOpen = {}, onBack = { if (root.last() == PickExercises) root.pop() },
+                                pick = { add(it, false) }, onSuperset = { add(it, true) })
                         }
                     }
                     is SwapExercise -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
-                            LibraryScreen(safe, null, onOpen = {}, onBack = { root.pop() }, swapFor = route.exerciseId, pick = { ids ->
+                            fun swap(exerciseId: Long) {
+                                if (root.last() != route) return
+                                root.pop()
                                 scope.launch {
-                                    sessions.swap(route.sessionExerciseId, ids.single())
-                                    sessions.open().first()?.exercises?.firstOrNull { it.id == route.sessionExerciseId }
+                                    val swapped = sessions.swap(route.sessionExerciseId, exerciseId)
+                                    if (swapped) sessions.open().first()?.exercises?.firstOrNull { it.id == route.sessionExerciseId }
                                         ?.let { graph.toasts.show(WorkoutToast.Swapped(it.name)) }
-                                    root.pop()
+                                    else graph.toasts.show(WorkoutToast.SwapRefused)
                                 }
-                            })
+                            }
+                            LibraryScreen(safe, null, onOpen = {}, onBack = { if (root.last() == route) root.pop() }, swapFor = route.exerciseId,
+                                pick = { swap(it.single()) })
                         }
                     }
                     is Finished -> NavEntry(route) { Page { SummaryScreen(route.id, safe, after = true, parent = null, onClose = { root.pop() }) } }

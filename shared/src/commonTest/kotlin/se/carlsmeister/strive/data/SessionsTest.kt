@@ -5,10 +5,12 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import se.carlsmeister.strive.workout.setText
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -19,8 +21,8 @@ class SessionsTest {
     @AfterTest
     fun clean() = deleteFileDatabase(file)
 
-    private fun StriveDatabase.exercise(name: String, type: String = "weight_reps"): Long {
-        exerciseQueries.insertSeed(name, "", "chest", "", "Horisontell press", "Skivstång", type, false, 2.5, 20.0, "strength", "", "", "", "")
+    private fun StriveDatabase.exercise(name: String, type: String = "weight_reps", perSide: Boolean = false): Long {
+        exerciseQueries.insertSeed(name, "", "chest", "", "Horisontell press", "Skivstång", type, perSide, 2.5, 20.0, "strength", "", "", "", "")
         return exerciseQueries.all().executeAsList().first { it.name == name }.id
     }
 
@@ -368,6 +370,150 @@ class SessionsTest {
         sessions.setKind(warmup.id, SetKind.Warmup)
         // Unguarded, with no other warm-up it would take the first rung, 20 × 10.
         assertEquals(warmup, sessions.open().first()!!.exercises.single().sets[0])
+    }
+
+    /** Bench Press BB with one set of 100 × 5 @2, logged or only planned, in a started workout. */
+    private suspend fun SqlSessions.benchAt100(db: StriveDatabase, done: Boolean): SessionExercise {
+        add(start("Pass", 0), listOf(db.exercise("Bench Press BB")))
+        val bench = open().first()!!.exercises.single()
+        saveSet(bench.sets.single().copy(weight = 100.0, reps = 5, rir = 2, rest = 90, done = done))
+        return open().first()!!.exercises.single()
+    }
+
+    private suspend fun SqlSessions.only() = open().first()!!.exercises.single()
+
+    @Test
+    fun aLoggedSetRefusesASwapToAnotherType() = runTest {
+        val (db, sessions) = sessions()
+        sessions.addSet(sessions.benchAt100(db, done = true).id) // one logged, one planned
+        val bench = sessions.only()
+        for (type in listOf("bodyweight_reps", "reps", "time", "distance")) {
+            assertFalse(sessions.swap(bench.id, db.exercise("To $type", type)), type)
+            assertEquals(bench, sessions.only(), type)
+        }
+        assertEquals("100 × 5 @2", sessions.only().let { setText(it.sets.first(), it.type, swedish = false) })
+    }
+
+    @Test
+    fun aLoggedSetRefusesASwapToAnotherUnit() = runTest {
+        val (db, sessions) = sessions()
+        sessions.addSet(sessions.benchAt100(db, done = true).id) // one logged, one planned
+        val bench = sessions.only()
+        val lb = db.exercise("Curl DB")
+        val kg = db.exercise("Row BB")
+        SqlExercises(db).setSettings(lb, 5.0, null, WeightUnit.Lb)
+        SqlExercises(db).setSettings(kg, 2.5, 20.0, WeightUnit.Kg)
+        assertFalse(sessions.swap(bench.id, lb))
+        assertEquals(bench, sessions.only())
+        // With an lb default the unit-less bench reads in lb, so now the kg exercise is the one that would reread it.
+        SqlSettings(db).put(UNIT_KEY, WeightUnit.Lb.key)
+        assertFalse(sessions.swap(bench.id, kg))
+        assertEquals(bench, sessions.only())
+        assertTrue(sessions.swap(bench.id, lb))
+    }
+
+    private suspend fun SqlSessions.holdOf45(db: StriveDatabase, perSide: Boolean, done: Boolean): SessionExercise {
+        add(start("Pass", 0), listOf(db.exercise("Hold", "time", perSide)))
+        saveSet(only().sets.single().copy(seconds = 45, rest = 90, done = done))
+        return only()
+    }
+
+    @Test
+    fun aLoggedTimeInTotalRefusesASwapToOnePerSide() = runTest {
+        val (db, sessions) = sessions()
+        val plank = sessions.holdOf45(db, perSide = false, done = true)
+        assertFalse(sessions.swap(plank.id, db.exercise("Side Plank", "time", perSide = true)))
+        assertEquals(plank, sessions.only())
+    }
+
+    @Test
+    fun aLoggedTimePerSideRefusesASwapToOneInTotal() = runTest {
+        val (db, sessions) = sessions()
+        val sidePlank = sessions.holdOf45(db, perSide = true, done = true)
+        assertFalse(sessions.swap(sidePlank.id, db.exercise("Plank", "time")))
+        assertEquals(sidePlank, sessions.only())
+    }
+
+    @Test
+    fun aLoggedTimePerSideFollowsASwapToAnotherPerSide() = runTest {
+        val (db, sessions) = sessions()
+        val sidePlank = sessions.holdOf45(db, perSide = true, done = true)
+        assertTrue(sessions.swap(sidePlank.id, db.exercise("Copenhagen Plank", "time", perSide = true)))
+        assertEquals("Copenhagen Plank" to sidePlank.sets, sessions.only().let { it.name to it.sets })
+    }
+
+    @Test
+    fun aLoggedWeightFollowsASwapThatChangesPerSide() = runTest {
+        val (db, sessions) = sessions()
+        val bench = sessions.benchAt100(db, done = true)
+        assertTrue(sessions.swap(bench.id, db.exercise("Single-arm Row", perSide = true)))
+        assertEquals("Single-arm Row" to bench.sets, sessions.only().let { it.name to it.sets })
+    }
+
+    @Test
+    fun beforeALogATimeSwapThatChangesPerSideKeepsItsSeconds() = runTest {
+        val (db, sessions) = sessions()
+        val plank = sessions.holdOf45(db, perSide = false, done = false)
+        assertTrue(sessions.swap(plank.id, db.exercise("Side Plank", "time", perSide = true)))
+        assertEquals("Side Plank" to plank.sets, sessions.only().let { it.name to it.sets })
+    }
+
+    @Test
+    fun loggedSetsFollowASwapToTheSameTypeAndUnit() = runTest {
+        val (db, sessions) = sessions()
+        val bench = sessions.benchAt100(db, done = true)
+        val incline = db.exercise("Incline Press BB")
+        SqlExercises(db).setSettings(incline, 2.5, 20.0, WeightUnit.Kg) // the default is kg, so null and kg are one unit
+        assertTrue(sessions.swap(bench.id, incline))
+        assertEquals("Incline Press BB" to bench.sets, sessions.only().let { it.name to it.sets })
+    }
+
+    @Test
+    fun beforeALogASwapKeepsOnlyWhatTheNewTypeRecords() = runTest {
+        for ((type, reps, rir) in listOf(Triple("bodyweight_reps", 5, 2), Triple("reps", 5, 2), Triple("time", null, null), Triple("distance", null, null))) {
+            val (db, sessions) = sessions()
+            val bench = sessions.benchAt100(db, done = false)
+            val set = bench.sets.single()
+            sessions.setKind(set.id, SetKind.Warmup) // before the values, as it takes the ladder's
+            sessions.saveSet(set.copy(seconds = 30, metres = 400.0)) // every value filled, so each one kept or cleared shows
+            assertTrue(sessions.swap(bench.id, db.exercise("To $type", type)), type)
+            val expected = WorkoutSet(
+                set.id, reps = reps, rir = rir, rest = 90, kind = SetKind.Warmup, seconds = 30.takeIf { type == "time" }, metres = 400.0.takeIf { type == "distance" },
+            )
+            assertEquals(expected, sessions.only().sets.single(), type)
+        }
+    }
+
+    @Test
+    fun beforeALogASwapToAnotherUnitClearsTheWeight() = runTest {
+        val (db, sessions) = sessions()
+        val bench = sessions.benchAt100(db, done = false)
+        val lb = db.exercise("Curl DB")
+        SqlExercises(db).setSettings(lb, 5.0, null, WeightUnit.Lb)
+        assertTrue(sessions.swap(bench.id, lb))
+        assertEquals(bench.sets.single().copy(weight = null), sessions.only().sets.single())
+    }
+
+    @Test
+    fun finishingKeepsASkippedExercisesLoggedSets() = runTest {
+        for (how in Finish.entries) {
+            val (db, sessions) = sessions()
+            val bench = sessions.benchAt100(db, done = true)
+            sessions.addSet(bench.id) // 100 × 5, not logged
+            sessions.skip(bench.id, true)
+            sessions.finish(sessions.open().first()!!.id, how, now = 1)
+            assertEquals(bench.sets, sessions.history().first().single().exercises.single().sets, "$how")
+        }
+    }
+
+    @Test
+    fun loggingAsTheyStandLeavesOutAWarmUpNotLogged() = runTest {
+        val (db, sessions) = sessions()
+        val bench = sessions.benchAt100(db, done = false)
+        sessions.addSet(bench.id)
+        sessions.setKind(bench.sets.single().id, SetKind.Warmup)
+        sessions.finish(sessions.open().first()!!.id, Finish.LogAsTheyStand, now = 1)
+        assertEquals(listOf(SetKind.Normal), sessions.history().first().single().exercises.single().sets.map { it.kind })
     }
 }
 class SessionChangesTest {

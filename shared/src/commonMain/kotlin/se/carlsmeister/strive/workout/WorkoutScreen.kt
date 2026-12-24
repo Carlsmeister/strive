@@ -95,6 +95,9 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -123,6 +126,7 @@ import se.carlsmeister.strive.ui.MenuTiles
 import se.carlsmeister.strive.ui.Toast
 import strive.shared.generated.resources.exercise_removed
 import strive.shared.generated.resources.restored
+import strive.shared.generated.resources.swap_refused
 import strive.shared.generated.resources.swapped_for
 import strive.shared.generated.resources.undo
 import kotlinx.coroutines.delay
@@ -174,6 +178,7 @@ import strive.shared.generated.resources.minimise
 import strive.shared.generated.resources.move_down
 import strive.shared.generated.resources.move_up
 import strive.shared.generated.resources.unit
+import strive.shared.generated.resources.unit_keeps
 import strive.shared.generated.resources.saved_for
 import strive.shared.generated.resources.note
 import strive.shared.generated.resources.order_skip
@@ -269,8 +274,13 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     // The rest after the focus's round: its own for a set alone, the round's for a superset.
     val focusRest = focusRound?.last()?.let { (e, i) -> restOf(e.sets[i], defaultRest) } ?: defaultRest
     val current = focus?.let { (e, i) -> e.sets[i].id }
-    var focusRir by remember(current) { mutableStateOf<Int?>(null) }
-    var focusMore by remember(current) { mutableStateOf(false) }
+    val stored = focus?.let { (e, i) -> e.sets[i].rir }
+    // Starts from the set's own RIR; the dock's save sets it too.
+    var focusRir by remember(current, stored) { mutableStateOf(stored) }
+    var focusMore by remember(current, stored) { mutableStateOf((stored ?: 0) >= 4) }
+    // The set logged from the card or its ✓ within the last LOG_PAUSE_MS.
+    var justLogged by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(justLogged) { if (justLogged != null) { delay(LOG_PAUSE_MS); justLogged = null } }
     val picks = quickPicks()
     val previous = remember(history, w.exercises.map { it.exerciseId }) { w.exercises.associate { it.exerciseId to previous(history, it.exerciseId) } }
 
@@ -291,20 +301,27 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     }
 
     fun logFocus() {
+        if (justLogged != null) return
         val (e, i) = focus ?: return
         val set = e.sets[i]
-        if (set.loggable(e.type)) log(set.copy(rir = focusRir, done = true)) else edit(set.id)
+        if (set.loggable(e.type)) { justLogged = set.id; log(withPick(set, current, focusRir).copy(done = true)) } else edit(set.id)
     }
 
     // A removal waiting on Undo lands before the workout is finished or discarded, so neither sees the exercise (P4).
-    fun finishAs(how: Finish) = scope.launch { toasts.settle(); sessions.finish(w.id, how, now()); onFinished(w.id) }
+    fun finishAs(how: Finish) = scope.launch {
+        toasts.settle()
+        // The card's pick is only on screen until its set is logged, and the sheet can log it as it stands.
+        if (how == Finish.LogAsTheyStand) focus?.let { (e, i) -> e.sets[i] }?.takeIf { it.rir != focusRir }?.let { sessions.saveSet(withPick(it, current, focusRir)) }
+        sessions.finish(w.id, how, now())
+        onFinished(w.id)
+    }
     fun discard() = scope.launch { toasts.settle(); sessions.discard(w.id); onMinimise() }
 
     fun finish() {
-        when {
-            w.sets == 0 -> discarding = true
-            w.logged == w.sets -> finishAs(Finish.WithoutThem)
-            else -> finishing = true
+        when (w.finishTap) {
+            FinishTap.Discard -> discarding = true
+            FinishTap.Save -> finishAs(Finish.WithoutThem)
+            FinishTap.Ask -> finishing = true
         }
     }
 
@@ -458,8 +475,9 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
                                                 onCheck = {
                                                     tap {
                                                         when {
+                                                            s.id == justLogged -> {}
                                                             s.done -> scope.launch { sessions.saveSet(s.copy(done = false)) }
-                                                            s.loggable(e.type) -> log(s.copy(done = true))
+                                                            s.loggable(e.type) -> { justLogged = s.id; log(withPick(s, current, focusRir).copy(done = true)) }
                                                             else -> edit(s.id)
                                                         }
                                                     }
@@ -525,6 +543,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
         }
 
         val open = editing?.let { id -> w.exercises.firstNotNullOfOrNull { e -> e.sets.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { e to it } } }
+        // Back closes the dock before it reaches the workout; added after the navigation's own handlers, so it is asked first.
+        NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = open != null, onBackCompleted = { edit(null) })
         val restNow = rest
         if (open == null && restNow != null) {
             // MO-log: the card rises 16 pt and fades in on the calm spring from 150 ms after the log; under Reduce Motion it fades in
@@ -554,7 +574,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
             val set = e.sets.getOrNull(i) ?: return@Overlay
             val unit = e.unitIn(defaultUnit)
             val plates by remember(unit) { graph.settings.plates(unit) }.collectAsState(unit.defaultPlates)
-            Dock(e, unit, set, defaultRest, haze, onSave = { if (editRest) saveRest(it) else log(it); edit(null) }, onClose = { edit(null) },
+            Dock(e, unit, withPick(set, current, focusRir), defaultRest, haze,
+                onSave = { if (it.id == current) focusRir = it.rir; if (editRest) saveRest(it) else log(it); edit(null) }, onClose = { edit(null) },
                 plates = plates, onBar = { b -> scope.launch { graph.exercises.setSettings(e.exerciseId, e.step, b, e.unit) } },
                 field = editField, logs = !editRest)
         }
@@ -563,7 +584,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
 
         // In the screen's glass source, so the sheet and the alert blur the list behind them.
         if (finishing) {
-            val left = w.sets - w.logged
+            val left = w.countedSets - w.countedLogged
             ActionSheet(
                 pluralStringResource(Res.plurals.unlogged, left, left),
                 listOf(
@@ -586,8 +607,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
 }
 
 /**
- * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo and Swapped 40 above the bottom (WO-02-removed,
- * WO-02-swap). Its hold runs on the graph, so this only draws it.
+ * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo, Swapped and SwapRefused (#92) 40 above the
+ * bottom (WO-02-removed, WO-02-swap). Its hold runs on the graph, so this only draws it.
  */
 @Composable
 private fun BoxScope.ToastOverlay(toast: WorkoutToast?, onUndo: () -> Unit) {
@@ -610,6 +631,7 @@ private fun BoxScope.ToastOverlay(toast: WorkoutToast?, onUndo: () -> Unit) {
             is WorkoutToast.Removed -> Toast(stringResource(Res.string.exercise_removed, t.name), icon = StriveIcons.Trash,
                 action = stringResource(Res.string.undo), onAction = onUndo)
             is WorkoutToast.Swapped -> Toast(stringResource(Res.string.swapped_for, t.name), icon = StriveIcons.Swap)
+            WorkoutToast.SwapRefused -> Toast(stringResource(Res.string.swap_refused), icon = StriveIcons.Swap)
         }
     }
 }
@@ -626,7 +648,7 @@ private fun AddButton(text: String, height: androidx.compose.ui.unit.Dp, shape: 
     }
 
 /**
- * F1 as D draws it: ⌄ and ⏱ on the left, Avsluta on the right, filled once every set is logged. Scrolled, the name with ⋯ and the
+ * F1 as D draws it: ⌄ and ⏱ on the left, Avsluta on the right, filled once every working set is logged. Scrolled, the name with ⋯ and the
  * progress join the middle and the bar turns to glass.
  */
 @Composable
@@ -665,7 +687,7 @@ private fun TitleBar(w: Workout, nowMs: Long, showTitle: Boolean, glassed: Boole
                 }
             },
             end = {
-                val all = w.sets > 0 && w.logged == w.sets
+                val all = w.complete
                 Box(Modifier.height(StriveTheme.sizes.touch), contentAlignment = Alignment.Center) {
                     Btn(onFinish, Modifier.height(40.dp), container = if (all) colors.primary else colors.surfaceContainerHigh,
                         content = if (all) colors.onPrimary else colors.onSurface, shape = ShapeFull) {
@@ -878,9 +900,10 @@ private fun supersetPartners(w: Workout, e: SessionExercise) = w.exercises.filte
 private val Steps = listOf(1.0, 1.25, 2.0, 2.5, 4.0, 5.0)
 
 /**
- * Exercise settings (WO-12): the exercise's name in the head; Step and Bar as pull-downs, Unit as kg | lb, and what saving means. Done saves
- * the three, the bar in the unit shown; the unit stays as it was (unset follows the app default) unless the one shown changed. A tap on
- * the scrim closes without saving.
+ * Exercise settings (WO-12): the exercise's name in the head; Step and Bar as pull-downs, Unit as kg | lb, that logged weights keep their
+ * numbers (ADR 0007), and what saving means. The Bar row is there without a bar too, so None can be set back (#92). Done saves the three,
+ * the bar in the unit shown; the unit stays as it was (unset follows the app default) unless the one shown changed. A tap on the scrim
+ * closes without saving.
  */
 @Composable
 private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -> Unit) {
@@ -890,12 +913,11 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
     var step by remember { mutableStateOf(e.step ?: 2.5) }
     var bar by remember { mutableStateOf(e.bar) }
     var unit by remember { mutableStateOf(e.unit) }
-    // Ruling 3: the Bar row is there for an exercise that had a bar at open, so choosing None keeps it until the sheet closes.
-    val hasBar = remember { e.bar != null }
     val shown = unit ?: default
     val gymBars by remember(shown) { graph.settings.bars(shown) }.collectAsState(shown.defaultBars)
-    // A saved bar the gym's list lacks (10 kg on some seeded barbells) leads the pull-down, so it shows checked and can be kept. It is the
-    // bar saved at open, judged against the list of its own unit as that list arrives, so neither a late list nor a pick can drop it.
+    // A saved bar the list lacks, such as the 10 kg an older seed gave the EZ exercises, leads the pull-down, so it shows checked and can be
+    // kept. It is the bar saved at open, judged against the list of its own unit as that list arrives, so neither a late list nor a pick can
+    // drop it.
     val savedUnit = e.unitIn(default)
     val savedUnitBars by remember(savedUnit) { graph.settings.bars(savedUnit) }.collectAsState(savedUnit.defaultBars)
     val odd = e.bar?.takeIf { it !in savedUnitBars }
@@ -906,13 +928,9 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
         scope.launch { graph.exercises.setSettings(e.exerciseId, step, bar, saved) }
         onDone()
     }) {
-        val rows = listOfNotNull<@Composable () -> Unit>(
+        val rows = listOf<@Composable () -> Unit>(
             { PullDownRow(stringResource(Res.string.step), Steps, step, { amount(it) }) { step = it } },
-            if (hasBar) {
-                {
-                    PullDownRow(stringResource(Res.string.bar), (listOfNotNull(odd) + gymBars + null).distinct(), bar, { b -> barText(b, shown) }) { bar = it }
-                }
-            } else null,
+            { PullDownRow(stringResource(Res.string.bar), (listOfNotNull(odd) + gymBars + null).distinct(), bar, { b -> barText(b, shown) }) { bar = it } },
             {
                 Row(Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -931,6 +949,8 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
             },
         )
         ListBlock(rows, Modifier.fillMaxWidth())
+        Text(stringResource(Res.string.unit_keeps), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium.board())
         Text(stringResource(Res.string.saved_for, e.name), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium.board())
     }
@@ -959,6 +979,9 @@ private val StripHeight = 66.dp
  * dock takes.
  */
 private const val RISE_WINDOW_MS = 500L
+
+/** How long after a log on the list a second tap is taken for a double tap: on the card it would log the next set, on the ✓ take the log back (#92). */
+internal const val LOG_PAUSE_MS = 500L
 
 /** The focus strip under the bar while the focus card is out of sight (D-scroll), on the bar's glass. */
 @Composable

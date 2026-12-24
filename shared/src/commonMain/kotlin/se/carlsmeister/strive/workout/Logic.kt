@@ -48,17 +48,18 @@ internal data class Field(val text: String, val fresh: Boolean = true) {
 
 private const val MAX_LENGTH = 6
 
-/** The summary's numbers (#17 choice 7): time, logged sets, Snitt-RIR over the sets that have one, and volume for History. */
+/** The summary's numbers (#17 choice 7): time, logged working sets, Snitt-RIR over the sets that have one, and volume for History. */
 internal data class Summary(val minutes: Long, val sets: Int, val rir: Double?, val rirSets: Int, val volume: Double)
 
 internal fun summary(w: Workout, now: Long, unit: WeightUnit = WeightUnit.Kg): Summary {
-    val logged = w.exercises.flatMap { e -> e.sets.filter { it.done }.map { e to it } }
-    // Warm-ups say nothing about how hard the workout was, nor about the work done (#17 choice 4).
+    val logged = w.exercises.filterNot { it.skipped }.flatMap { e -> e.sets.filter { it.done }.map { e to it } }
+    // Warm-ups say nothing about how hard the workout was, nor about the work done (#17 choice 4). Skipped exercises are left out too, as
+    // the workout's count leaves them out (#92).
     val work = logged.filter { it.second.kind != SetKind.Warmup }
     val rirs = work.mapNotNull { it.second.rir }
     return Summary(
         minutes = ((w.endedAt ?: now) - w.startedAt) / 60_000,
-        sets = logged.size,
+        sets = work.size,
         rir = if (rirs.isEmpty()) null else rirs.average(),
         rirSets = rirs.size,
         // Volume sums across exercises, so each set converts from its exercise's unit (null is the default) into [unit].
@@ -121,8 +122,23 @@ internal fun focusMeta(e: SessionExercise, setId: Long, inSuperset: Boolean, res
     else -> FocusMeta.RestAfter(restSeconds)
 }
 
+/** [set] as it is logged: the focus set takes the RIR on the focus card, any other set keeps its own (#92). */
+internal fun withPick(set: WorkoutSet, focusId: Long?, rir: Int?): WorkoutSet = if (set.id == focusId) set.copy(rir = rir) else set
+
 /** P11: every working set logged, the moment the count and the overview turn lime (WO-02-s13). */
 internal val Workout.complete get() = countedSets > 0 && countedLogged == countedSets
+
+internal enum class FinishTap { Save, Ask, Discard }
+
+/**
+ * What a tap on Finish does (#92): ask while working sets are left, else save what is logged, in a skipped exercise too; the discard
+ * alert only with nothing logged.
+ */
+internal val Workout.finishTap: FinishTap get() = when {
+    countedLogged < countedSets -> FinishTap.Ask
+    exercises.any { e -> e.sets.any { it.done } } -> FinishTap.Save
+    else -> FinishTap.Discard
+}
 
 /** A drag down the title bar minimises once it reaches a third of the screen or flicks at [flick] or faster (#42 P9). */
 internal fun minimises(dragged: Float, height: Float, velocity: Float, flick: Float) = dragged >= height / 3 || velocity >= flick

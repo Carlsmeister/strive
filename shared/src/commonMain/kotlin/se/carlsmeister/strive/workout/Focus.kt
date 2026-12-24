@@ -697,7 +697,8 @@ internal fun SetRow(
                 .background(if (set.done) colors.primary else if (current) Color.Transparent else colors.surfaceContainerHigh)
                 .then(if (current && !set.done) Modifier.border(2.dp, colors.primary, RoundedCornerShape(10.dp)) else Modifier)
                 .clickable(onClickLabel = check) {
-                    // Only a tap that logs presses, through the row's guard as the log goes, so a press always ends in a pop.
+                    // Only a tap that logs presses, or a second one before that log lands, through the row's guard as the log goes, so a
+                    // press always ends in a pop.
                     if (!set.done && set.loggable(type) && !reduceMotion) guard { press = scope.launch { scale.animateTo(states.pressedScale, Motion.press()) } }
                     onCheck()
                 }
