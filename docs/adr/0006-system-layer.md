@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-11-12
 - Issue: #56
+- Amended: 2026-12-24, #81 (the type scale's line box, optical size and tracking)
 
 ## Context
 
@@ -50,9 +51,12 @@ rendered boards.**
   and `Segments` lives in `ui/Controls.kt`.
 - **The shell and every menu, dialog, sheet, segmented control and back label on the built
   screens adopted the components in #57.**
-- **Every text a component draws keeps CSS's line box** (`CssLineBox` in `theme/Theme.kt`,
-  Material 3's own default). The generated type scale stays trimmed, so built screens do not
-  move (R7).
+- **Every role keeps CSS's line box, and `TextStyle.sized` (`theme/Type.kt`) sets a text's
+  size** (#81). On iOS it draws San Francisco at its optical size, exact weight and tracking,
+  as Chrome does, through Compose's experimental `SystemFont`. Android draws Roboto unchanged.
+  `tokens.py` holds the tracking table; `tokens.css` does not, since Chrome applies it itself.
+  Letter spacing alone was not enough: from 20 pt up it misses the boards by more than 1 px
+  per 10 glyphs, because the glyphs themselves are cut for another size.
 - **`.btnrow` is `ButtonRow`, sized as CSS flex sizes it** (`flexWidths`): padding as the
   basis, a weighted share of the free space, a min-content floor. Not equal weights.
 - **Press feedback is one modifier, `Modifier.pressable`,** as the Buttons README says: scale
@@ -99,11 +103,11 @@ font noise.
   them. iOS dims with the card's one scrim at .32; Android keeps its platform dim.
 - **Not built:** `.glass`'s `saturate(1.6)`, which shows in no shot of today's screens. The 10
   Canvas glyphs in `workout/Parts.kt` stay until a screen swaps them for icons.
-- **Three questions go to Carl as issue drafts.** First, the type scale's trimmed line box:
-  system components keep CSS's line box while built screens keep the trimmed one, and the whole
-  theme should pick one. Second, `bundle.css`'s `.center`: the dialog class also matches
-  `.row.center`, so the approved Lists card renders "Add gear" as a full-page overlay. Third,
-  letter spacing: the type scale carries none, so text from 13 pt up runs wider than on the
-  boards, which Chrome draws with San Francisco's tracking per size.
+- **One question goes to Carl as an issue draft:** `bundle.css`'s `.center`. The dialog class
+  also matches `.row.center`, so the approved Lists card renders "Add gear" as a full-page
+  overlay. #81 settled the other two, the type scale's trimmed line box and its missing letter
+  spacing.
+- **Limit: the cut follows the nominal size.** With a larger text size on the iPhone, the
+  optical size chosen for the nominal size scales with the text, and so does the tracking.
 - **Revisit when** a screen's issue adopts the components: delete its private part, and
   re-shoot that screen beside its board.

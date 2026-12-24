@@ -6,22 +6,22 @@ beside them. dark-HC is compared first, then dark. The pull request quotes this 
 
 **Remaining differences per board**, after Task 11 compared the 21 boards and EX-05-sheet against the full suite's shots, dark-HC
 then dark. A board counts lines, not elements: one for each line below that names it. Lines owned "Not a difference" and lines
-whose board is "None" are not counted. A difference under 1 pt is not listed. Two lines hold for every board, and each board counts
-them: the optical size (text a little wide, deviations-42) and the glass's teal glow, which shows in dark alone. Every other
-line holds in both modes, bar the one that says dark only. Positions are in pt on the 390 × 844 board, measured on the renders and shots side by side, so within about 1 pt. 97 in all at #58. #48 closed 10 of them, marked "Closed by #48" and no longer counted, so 87 remained; #92 adds 4, so 91 remain. What #92 added or changed here is read from the code, not yet from a shot.
+whose board is "None" are not counted. A difference under 1 pt is not listed. One line holds for every board, and each board counts
+it: the glass's teal glow, which shows in dark alone. Every other
+line holds in both modes, bar the one that says dark only. Positions are in pt on the 390 × 844 board, measured on the renders and shots side by side, so within about 1 pt. 97 in all at #58. #48 closed 10 of them, marked "Closed by #48" and no longer counted, so 87 remained; #92 added 4, so 91 remained; #81 closed 23, the text widths on all 22 and the wrap they caused on WO-16-empty, marked "Closed by #81", so 68 remain. What #92 and #81 changed here is read from the code, not yet from a shot.
 
 | Boards | Remaining differences |
 |---|---|
-| WO-04 | lb 6 |
-| WO-08 | menu 4 · rename 3 · note-empty 4 · note 4 · time 3 |
-| WO-09 | menu 4 · rest 4 · superset 5 · noweight 5 · sticky 3 |
-| WO-10, WO-11, WO-12 | WO-10 3 · 10-one 3 · 11 3 · 11-skip 5 · 12-bb 5 · 12-db 7 |
-| WO-15, WO-16 | 15-one 4 · 15-several 5 · 16-discard 3 · 16-empty 4 |
-| EX-05 | sheet 4 |
+| WO-04 | lb 5 |
+| WO-08 | menu 3 · rename 2 · note-empty 3 · note 3 · time 2 |
+| WO-09 | menu 3 · rest 3 · superset 4 · noweight 4 · sticky 2 |
+| WO-10, WO-11, WO-12 | WO-10 2 · 10-one 2 · 11 2 · 11-skip 4 · 12-bb 4 · 12-db 6 |
+| WO-15, WO-16 | 15-one 3 · 15-several 4 · 16-discard 2 · 16-empty 2 |
+| EX-05 | sheet 3 |
 
 | Board | Element | Difference | Reason | Owner |
 |---|---|---|---|---|
-| All 22 | Text widths | Names, digits, captions and labels run 1–8 pt wider at the same weights and sizes, so right-hand neighbours shift: "Push A" and its ⋯ pill, the menus' and sheets' labels, the wheel's digits (WO-08-time: "17" 151.3–171.7 against 152.3–172.3, the caption 45.0–345.7 against 46.7–344.0), Rest for all sets' back row about 5 % | As deviations-42's WO-02-s2: Compose draws SF at its text optical size, the board at the display size | #42 |
+| All 22 | Text widths | **Closed by #81:** the text takes San Francisco's optical size and tracking for its size, as Chrome does. Was: Names, digits, captions and labels run 1–8 pt wider at the same weights and sizes, so right-hand neighbours shift: "Push A" and its ⋯ pill, the menus' and sheets' labels, the wheel's digits (WO-08-time: "17" 151.3–171.7 against 152.3–172.3, the caption 45.0–345.7 against 46.7–344.0), Rest for all sets' back row about 5 % | As deviations-42's WO-02-s2: Compose drew SF at its text optical size, the board at the display size | Closed by #81 |
 | All 22 | The glass's teal glow, dark only | Shows through the glass of the dock, the menus, the sheets and the alerts | As deviations-42 (WO-04-new, WO-13-menu): the shared `Modifier.glass` | Carl to settle |
 | WO-04-lb | The dock's Rest | "1:30" where the board's dock reads 2:00; its own focus card reads "rest 1:30 after" | **Planner ruling 6:** the board contradicts itself. The app shows the exercise's real rest, the same 90 s the focus card states | #58 |
 | WO-04-lb | Curl DB's column labels, under the dock | "lb" where the board draws "kg" | The board reuses Bench Press BB's kg rows under an lb exercise; "lb" is right for it | #58 |
@@ -51,7 +51,7 @@ line holds in both modes, bar the one that says dark only. Positions are in pt o
 | WO-09-superset, WO-09-noweight, WO-15-one, WO-15-several | The focus card and everything under it | Sit 16 pt higher (focus card 190 against 206; WO-09-noweight's Plank header 427 against 443) | The board's markup puts the done exercises' `.ov` above the focus card without `flex: none`, so it shrinks to nothing but keeps its 16 pt gap. The rendered board is the spec: each shot's arrange moves the next exercise first (Incline Press DB and Lateral Raise DB, Plank, Tricep Pushdown), as Order and skip would, so its header sits under the focus card as drawn. App unaffected | #58 |
 | WO-16-discard, WO-16-empty | The alert's buttons | Cancel and "Discard workout" side by side, the label on two lines, as drawn | The board is the spec; ghost alerts no longer stack, filled alerts keep ea5246a's stacking rule (Task 10) | Not a difference |
 | WO-16-empty | The empty card's top, behind the alert | Starts 6 pt lower (120 against 114) | WO-16-empty's markup drops the `margin-top: 8px` WO-01-none puts on the card for the same state; the app follows WO-01-none, less the 2 pt deviations-42 measures there | #58 |
-| WO-16-empty | The empty card's height, behind the alert | "Pick from the library, or tap an exercise below." wraps "below." to a second line, so the card is 20 pt taller (273 against 253) | As deviations-42's WO-01-marks, recent, none | #42 |
+| WO-16-empty | The empty card's height, behind the alert | **Closed by #81:** the text takes San Francisco's optical size and tracking for its size, as Chrome does. Was: "Pick from the library, or tap an exercise below." wraps "below." to a second line, so the card is 20 pt taller (273 against 253) | As deviations-42's WO-01-marks, recent, none: the text width | Closed by #81 |
 | EX-05-sheet | About's content | No illustration; "In my programmes" without the pull-down's chevron; instructions as one numbered paragraph, tips, muscles, equipment and settings as plain sections, where the board draws the illustration, cards and numbered rows | **Planner ruling 9:** EX-05's own content is #60's; the sheet's frame (top 60, grabber, title, Done, the four segments) matches | #60 |
 | EX-05-sheet | The title bar behind the sheet's top | The chevron, the timer and "Finish" show faintly through the glass, where the board's blur leaves only the buttons' circles | The shared `Modifier.glass` blurs less than the board's backdrop filter, the cause deviations-42 gives the teal glow's narrower spread | Carl to settle |
 | WO-12-db | The glass at the sheet's foot, under the caption "Saved for Curl DB in every workout and template." | Dark only (dark-HC passes): "+ Add exercises" from the workout behind shows faintly through the glass just under the caption, where the board draws a plain sheet surface | The shared `Modifier.glass` blurs less than the board's backdrop filter, as on EX-05-sheet's title bar | Carl to settle |

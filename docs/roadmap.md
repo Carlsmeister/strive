@@ -68,7 +68,7 @@ needs another app for gym sessions.
 
 | | Step | Issue | Add to its scope |
 |---|---|---|---|
-| ☐ | The type scale matches the boards | #81 | First, because every new screen is compared with its board: about 39 of the 107 rows in `deviations-42.md` concern text width or placement |
+| ☑ | The type scale matches the boards. Built in #81 | #81 | First, because every new screen is compared with its board: about 39 of the 107 rows in `deviations-42.md` concerned text width or placement |
 | ☐ | **Spike: read a Suunto run from Apple Health** | #66 | Depends on nothing, and decides whether #65 is in version 1. 5 of 7 logged runs carry watch or heart-rate data |
 | ◐ | 6 Rest timer and notification | #43 | **Give the rest one owner first**, outside the composables, that starts, changes, ends and stores it. Fixes four defects: correcting a logged set restarts the rest; the buzz is missed unless the card shows; the rest outlives its set and its workout; a killed app loses it |
 | ☐ | The rest's Live Activity | #97 | Split from #43. A spike first; nothing waits for it |
