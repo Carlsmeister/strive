@@ -95,6 +95,11 @@ import strive.shared.generated.resources.tab_home
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_start
 import strive.shared.generated.resources.tab_you
+import strive.shared.generated.resources.backup_make
+import strive.shared.generated.resources.backup_restore
+import strive.shared.generated.resources.backup_undo
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.platform.LocalDensity
@@ -163,12 +168,14 @@ fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph
         val stacks = remember { Tab.entries.associateWith { mutableStateListOf<Screen>(Stub(it, 1)) } }
         var selected by remember { mutableStateOf(Tab.Home) }
         val sessions = graph.sessions
-        // A workout already open as the app starts was left open by the app being killed (R5): its id, until it is opened once.
+        // A workout already open as the app starts was left open by the app being killed (R5), or by a restore or undo reopening the
+        // log (#95): its id, until it is opened once.
         var leftOpen by remember { mutableStateOf<Long?>(null) }
         // Whether the first read of the open workout has come in, or a workout was shown before it did.
         var started by remember { mutableStateOf(false) }
-        // A workout left open, by ⌄ or by the app being killed, is offered in the bar above the tabs. The first read sets leftOpen
-        // in the same step as open, so the bar never shows a frame of the open state before the left-open one.
+        // A workout left open, by ⌄, by the app being killed or by a restore or undo reopening the log, is offered in the bar above
+        // the tabs. The first read sets leftOpen in the same step as open, so the bar never shows a frame of the open state before the
+        // left-open one.
         val open by remember {
             sessions.open().onEach {
                 if (!started) {
@@ -179,7 +186,8 @@ fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph
         }.collectAsState(null)
         // Pushed once, however many taps reach it (the bar, Continue, Start).
         fun showWorkout() {
-            // The workout the app was killed in comes back with every logged set, and says so once (WO-17-killed → WO-02-s16).
+            // The workout that was open when the app was killed, or when a restore or undo reopened the log, comes back with every
+            // logged set, and says so once (WO-17-killed → WO-02-s16).
             if (leftOpen != null && leftOpen == open?.id) graph.toasts.show(WorkoutToast.Restored)
             started = true
             leftOpen = null
@@ -314,6 +322,7 @@ private fun TabsScreen(
                                         next = { stack += Stub(screen.tab, screen.depth + 1) },
                                         library = if (screen.tab == Tab.Plan && screen.depth == 1) ({ stack += Library }) else null,
                                         activities = if (screen.tab == Tab.You && screen.depth == 1) ({ stack += History }) else null,
+                                        backup = if (screen.tab == Tab.You && screen.depth == 1) LocalBackup.current else null,
                                     )
                                 }
                                 Library -> LibraryScreen(padding, stringResource(Res.string.tab_plan), onOpen = { stack += ExerciseDetail(it) }, onBack = { stack.pop() })
@@ -400,9 +409,11 @@ private fun Placeholder(
     next: (() -> Unit)? = null,
     library: (() -> Unit)? = null,
     activities: (() -> Unit)? = null,
+    backup: BackupActions? = null,
 ) {
     Column(
-        modifier.fillMaxSize().padding(StriveTheme.spacing.s16),
+        // Scrolls when the rows do not fit: on its side, or with large text.
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(StriveTheme.spacing.s16),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s16, Alignment.CenterVertically),
     ) {
@@ -411,6 +422,11 @@ private fun Placeholder(
         next?.let { Button(it) { Text(stringResource(Res.string.next_screen)) } }
         library?.let { Button(it) { Text(stringResource(Res.string.library)) } }
         activities?.let { Button(it) { Text(stringResource(Res.string.all_activities)) } }
+        backup?.let {
+            Button(it.backUp) { Text(stringResource(Res.string.backup_make)) }
+            Button(it.restore) { Text(stringResource(Res.string.backup_restore)) }
+            it.undo?.let { undo -> Button(undo) { Text(stringResource(Res.string.backup_undo)) } }
+        }
         close?.let { TextButton(it) { Text(stringResource(Res.string.close)) } }
     }
 }
