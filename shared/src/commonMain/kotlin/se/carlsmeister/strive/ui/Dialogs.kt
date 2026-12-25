@@ -97,8 +97,11 @@ private fun DialogWindow(onDismiss: () -> Unit, content: @Composable BoxScope.()
         }
     }
 
-/** A panel in a dialog window records the hit of a tap on it, even where nothing in it acts, so the tap never reaches the scrim. */
-private fun Modifier.panel() = pointerInput(Unit) {}
+/**
+ * A panel records the hit of a tap on it, even where nothing in it acts, so the tap never reaches what lies under it, such as a dialog's
+ * scrim. Not clickable, which would merge the panel into one element for VoiceOver.
+ */
+internal fun Modifier.panel() = pointerInput(Unit) {}
 
 /** A sheet's entrance: it rises from below on `Motion.settle`, or fades in under Reduce Motion. */
 @Composable

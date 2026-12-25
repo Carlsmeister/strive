@@ -38,8 +38,8 @@ import se.carlsmeister.strive.theme.StriveTheme
 
 /**
  * `.toast`: a capsule in inverse-surface confirming what just happened, on one line; an [icon] first (16 dp, in the text's colour
- * unless [iconTint], at [iconSize]) and an [action] last, tapped across a touch while the capsule keeps its height. Only the toast
- * itself: the workout's hold and Undo live in `WorkoutToasts`.
+ * unless [iconTint], at [iconSize]) and an [action] last, tapped across a touch while the capsule keeps its height. A tap
+ * beside the action stops at the capsule. Only the toast itself: the workout's hold and Undo live in `WorkoutToasts`.
  */
 @Composable
 internal fun Toast(
@@ -55,7 +55,7 @@ internal fun Toast(
     // `.toast` sets `font:`, which resets `.strive`'s tabular-nums.
     val style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = null)
     Row(
-        modifier.inverseBox(ShapeFull).semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp, vertical = 10.dp),
+        modifier.inverseBox(ShapeFull).panel().semantics { liveRegion = LiveRegionMode.Polite }.padding(horizontal = 16.dp, vertical = 10.dp),
         // Centred, for a toast drawn wider than its content (WO-02-s16's `justify-content: center`).
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

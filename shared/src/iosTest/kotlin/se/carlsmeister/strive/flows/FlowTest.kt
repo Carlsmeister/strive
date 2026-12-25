@@ -1,6 +1,7 @@
 package se.carlsmeister.strive.flows
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -256,6 +257,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * Every flow of logging a workout (#42), driven through the real screens on the iOS simulator at iPhone 13 Pro Max size.
@@ -536,6 +538,64 @@ class FlowTest {
         tapDesc("${s(Res.string.field_reps)} +")
         tap(s(Res.string.save_change))
         waitUntilTrue { open().exercises.single().sets.single().reps == 9 }
+    }
+
+    /** A point in the middle of [surface], away from its buttons, at a height where something clickable lies under it. */
+    private fun Flow.pointOver(surface: Rect): Offset {
+        val under = test.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
+        return generateSequence(surface.top) { it + 3f }.takeWhile { it < surface.bottom }.map { Offset(surface.center.x, it) }
+            .firstOrNull { p -> under.any { p in it } } ?: fail("nothing clickable lies under $surface")
+    }
+
+    /** Taps [surface] over something clickable, and nothing there reacts. */
+    private suspend fun Flow.tapStaysOn(surface: Rect) {
+        val before = open()
+        val point = pointOver(surface)
+        test.onRoot().performTouchInput { click(point) }
+        idle()
+        gone(hasContentDescription(weightLabel("kg"))) // the dock, which a tap on a set opens
+        assertEquals(before, open())
+    }
+
+    /** The rest card over Bench Press BB's eight sets, the first one logged: where it stands. */
+    private suspend fun Flow.restCardOverSets(): Rect {
+        benchReady(8)
+        test.onNode(rowsCheck(1)).performClick()
+        waitUntilTrue { open().logged == 1 }
+        seeTag("rest-card")
+        // The card counts in real time; stretched, it cannot run out on a slow machine.
+        graph.resting.change(3_600)
+        idle()
+        return test.onNodeWithTag("rest-card").fetchSemanticsNode().boundsInRoot
+    }
+
+    @Test
+    fun aTapOnTheRestCardDoesNotReachTheSetsUnderIt() = flow { tapStaysOn(restCardOverSets()) }
+
+    @Test
+    fun aTapOnTheRestCardAsItLeavesReachesTheSetsUnderIt() = flow {
+        val point = pointOver(restCardOverSets())
+        test.mainClock.autoAdvance = false
+        graph.resting.skip()
+        test.mainClock.advanceTimeBy(32)
+        test.onNodeWithTag("rest-card").assertExists()
+        test.onRoot().performTouchInput { click(point) }
+        test.mainClock.autoAdvance = true
+        seeDesc(weightLabel("kg")) // the dock, which a tap on a set opens
+    }
+
+    @Test
+    fun aTapOnTheToastDoesNotReachTheSetsUnderIt() = flow {
+        graph.toastHoldMillis = Long.MAX_VALUE // it holds until the test ends
+        startWorkout()
+        addExercises("Chest Dips", "Bench Press BB")
+        repeat(7) { graph.sessions.addSet(open().exercises.last().id) }
+        tapDesc(s(Res.string.exercise_options)) // Chest Dips', the one exercise standing open
+        tap(s(Res.string.remove_exercise))
+        seeTag("set Bench Press BB 5") // Bench opens in its place, its sets down past the toast
+        val text = hasText(s(Res.string.exercise_removed, "Chest Dips"))
+        wait("the toast") { test.onAllNodes(text).fetchSemanticsNodes().isNotEmpty() }
+        tapStaysOn(test.onNode(text).fetchSemanticsNode().boundsInRoot)
     }
 
     /** Bench Press BB with [n] sets of 80 × 8, none logged, so each logs in one tap. */

@@ -56,6 +56,7 @@ import se.carlsmeister.strive.theme.glass
 import se.carlsmeister.strive.theme.win
 import se.carlsmeister.strive.ui.Accent
 import se.carlsmeister.strive.ui.edge
+import se.carlsmeister.strive.ui.panel
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.close
 import strive.shared.generated.resources.custom_time
@@ -73,8 +74,9 @@ import strive.shared.generated.resources.skip
 
 /**
  * The T5 rest card in glass (WO-06, MO-rest; Q7, Q17, K2): a ring that drains in amber, the time left, − and + by 15 s and Skip; teal and
- * pulsing for the last three seconds, lime once the rest is over. It only draws [rest]: [Resting] starts it, ends it and rings. [leaving],
- * it takes no taps and lets them through to the rows under it. The Live Activity is #97's.
+ * pulsing for the last three seconds, lime once the rest is over. It only draws [rest]: [Resting] starts it, ends it and rings. A tap
+ * beside its buttons stops at the card; [leaving], it takes no taps and lets them through to the rows under it. The Live Activity is
+ * #97's.
  */
 @Composable
 internal fun RestCard(
@@ -94,6 +96,7 @@ internal fun RestCard(
     val share = if (look.travels) lerp(counted, 1f, ink.lime) else if (over) 1f else counted
     Column(
         modifier.fillMaxWidth().padding(horizontal = StriveTheme.spacing.s16).graphicsLayer { scaleX = pulse; scaleY = pulse }
+            .then(if (leaving) Modifier else Modifier.panel())
             // Border-box, as the bars: the hairline takes its room inside the card, and the lime edge is inset within it.
             .glass(haze, StriveTheme.glass, thick = true, shape = shape).padding(StriveTheme.borders.hairline)
             .then(if (ink.lime > 0f) Modifier.border(moments.edge, moments.edge(Accent.Lime).copy(alpha = ink.lime), shape) else Modifier)
