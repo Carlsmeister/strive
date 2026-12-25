@@ -20,7 +20,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
@@ -95,7 +94,6 @@ internal fun HistoryScreen(padding: PaddingValues, parent: String, onOpen: (Long
 @Composable
 private fun HistoryRow(w: Workout, unit: WeightUnit, onClick: () -> Unit) {
     val space = StriveTheme.spacing
-    val swedish = Locale.current.language == "sv"
     val start = local(w.startedAt)
     val s = summary(w, now(), unit)
     Row(
@@ -118,7 +116,7 @@ private fun HistoryRow(w: Workout, unit: WeightUnit, onClick: () -> Unit) {
             Text(stringResource(Res.string.minutes, s.minutes.toInt()), style = MaterialTheme.typography.bodySmall, color = grey)
             val sets = stringResource(Res.string.history_sets, s.sets)
             val label = stringResource(unit.label)
-            Text(if (s.volume > 0) "$sets · ${grouped(s.volume.roundToLong(), swedish)} $label" else sets, style = MaterialTheme.typography.bodySmall, color = grey)
+            Text(if (s.volume > 0) "$sets · ${grouped(s.volume.roundToLong())} $label" else sets, style = MaterialTheme.typography.bodySmall, color = grey)
         }
     }
 }

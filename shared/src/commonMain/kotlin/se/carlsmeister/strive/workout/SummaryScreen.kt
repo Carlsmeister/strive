@@ -204,7 +204,7 @@ private fun ExerciseRow(e: SessionExercise, swedish: Boolean) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(e.name, style = MaterialTheme.typography.bodyLarge)
-                best(e)?.let { Text(setText(it, e.type, swedish), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                bestSet(e.sets, e.type)?.let { Text(setText(it, e.type, swedish), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             Chevron(down = open, color = MaterialTheme.colorScheme.onSurfaceVariant, size = androidx.compose.ui.unit.Dp(12f))
         }

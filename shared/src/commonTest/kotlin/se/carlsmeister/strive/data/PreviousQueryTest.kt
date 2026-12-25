@@ -44,12 +44,11 @@ class PreviousQueryTest {
     }
 
     /** A finished workout where the exercise was skipped: it stays, without sets. */
-    private suspend fun skipped(exerciseId: Long, from: Long, to: Long): Long {
+    private suspend fun skipped(exerciseId: Long, from: Long, to: Long) {
         val id = started(exerciseId, from)
         sessions.skip(sessions.workout(id).first()!!.exercises.single().id, true)
         sessions.finish(id, Finish.WithoutThem, to)
         assertEquals(emptyList(), setsOf(id))
-        return id
     }
 
     private suspend fun setsOf(id: Long) = sessions.workout(id).first()!!.exercises.single().sets

@@ -3,6 +3,7 @@ package se.carlsmeister.strive.workout
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -15,6 +16,7 @@ import se.carlsmeister.strive.data.convert
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WorkoutSet
 import se.carlsmeister.strive.library.kilos
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToLong
 import kotlin.time.Clock
@@ -63,20 +65,42 @@ internal fun summary(w: Workout, now: Long, unit: WeightUnit = WeightUnit.Kg): S
         rir = if (rirs.isEmpty()) null else rirs.average(),
         rirSets = rirs.size,
         // Volume sums across exercises, so each set converts from its exercise's unit (null is the default) into [unit].
-        volume = work.filter { it.first.type == ExerciseType.WeightReps }
+        // A bodyweight set counts its added weight.
+        volume = work.filter { it.first.type == ExerciseType.WeightReps || it.first.type == ExerciseType.BodyweightReps }
             .sumOf { (e, s) -> ((s.weight ?: 0.0) * (s.reps ?: 0)).convert(e.unit ?: unit, unit) },
     )
 }
 
-/** The exercise's best logged set: the heaviest, then the most reps; the longest time; for distance the farthest, then the fastest. */
-internal fun best(e: SessionExercise): WorkoutSet? = e.sets.filter { it.done }.maxWithOrNull(
-    compareBy<WorkoutSet>({ it.weight ?: 0.0 }, { it.reps ?: 0 }, { it.metres ?: 0.0 },
-        { if (e.type == ExerciseType.Distance) -(it.seconds ?: Int.MAX_VALUE) else it.seconds ?: 0 }),
-)
+/**
+ * An exercise's best logged set, warm-ups left out; null when there is none. The heaviest, then the most reps; the longest time; for
+ * distance the farthest, then the fastest.
+ */
+internal fun bestSet(sets: List<WorkoutSet>, type: ExerciseType): WorkoutSet? =
+    sets.filter { it.done && it.kind != SetKind.Warmup }.maxWithOrNull(
+        compareBy<WorkoutSet>({ it.weight ?: 0.0 }, { it.reps ?: 0 }, { it.metres ?: 0.0 },
+            { if (type == ExerciseType.Distance) -(it.seconds ?: Int.MAX_VALUE) else it.seconds ?: 0 }),
+    )
+
+internal enum class Measure { Weight, Reps, Metres, Seconds }
+
+/** How a best set differs from last time's: [by] in [measure], null for the same. [better] is judged as [bestSet] judges it. */
+internal data class Versus(val measure: Measure?, val by: Double, val better: Boolean)
+
+/** The first value that differs, in [bestSet]'s order; a time only when both sets have one. */
+internal fun versus(best: WorkoutSet, last: WorkoutSet, type: ExerciseType): Versus {
+    fun by(measure: Measure, planned: Double?, before: Double?) = change(planned, before)?.let {
+        Versus(measure, it, better = if (measure == Measure.Seconds && type == ExerciseType.Distance) it < 0 else it > 0)
+    }
+    return by(Measure.Weight, best.weight ?: 0.0, last.weight ?: 0.0)
+        ?: by(Measure.Reps, (best.reps ?: 0).toDouble(), (last.reps ?: 0).toDouble())
+        ?: by(Measure.Metres, best.metres ?: 0.0, last.metres ?: 0.0)
+        ?: by(Measure.Seconds, best.seconds?.toDouble(), last.seconds?.toDouble())
+        ?: Versus(null, 0.0, better = false)
+}
 
 /**
- * How the planned weight differs from last time's ("upp 2,5 kg"), null when they are equal or either is missing. Until the progression
- * rule (#45) has template rep ranges to judge by, this is only the difference.
+ * How a value differs from last time's, as a planned weight does ("upp 2,5 kg"), null when they are equal or either is missing. Until the
+ * progression rule (#45) has template rep ranges to judge by, this is only the difference.
  */
 internal fun change(planned: Double?, before: Double?): Double? =
     if (planned == null || before == null || planned == before) null else ((planned - before) * 100).roundToLong() / 100.0
@@ -228,6 +252,18 @@ internal fun isoWeek(date: LocalDate): Pair<Int, Int> {
     return thursday.year to (thursday.dayOfYear - 1) / 7 + 1
 }
 
+internal enum class Segment { All, Strength, Running }
+
+/** A week header's sum: the workouts, and their volume in [Segment.Strength] only. */
+internal data class WeekSum(val workouts: Int, val volume: Double?)
+
+/** Every workout is strength until runs exist (#67), so [Segment.Running] has none. */
+internal fun weekSum(week: Week, segment: Segment, unit: WeightUnit): WeekSum = when (segment) {
+    Segment.All -> WeekSum(week.workouts.size, null)
+    Segment.Strength -> WeekSum(week.workouts.size, week.workouts.sumOf { summary(it, now = 0, unit).volume })
+    Segment.Running -> WeekSum(0, null)
+}
+
 /** A set as a line reads it: "82,5 × 8 @2", "12", "1:30", "400 m" or "28 × 40 m · 0:45"; "–" before anything is entered. */
 internal fun setText(s: WorkoutSet, type: ExerciseType, swedish: Boolean): String {
     val main = when (type) {
@@ -250,9 +286,8 @@ internal fun clock(seconds: Long): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$s" else "$m:$s"
 }
 
-/** Swedish groups thousands with a no-break space, English with a comma. */
-internal fun grouped(n: Long, swedish: Boolean): String =
-    n.toString().reversed().chunked(3).joinToString(if (swedish) " " else ",").reversed()
+/** Thousands grouped with a no-break space, in English too. */
+internal fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
 
 /** The clock [now] reads; a test pins it so every reading of the app moves at once (R10). */
 // shortcut: one process-wide clock a test pins; move it into AppGraph if two clocks ever need to differ.
@@ -260,10 +295,33 @@ internal var wallClock: Clock = Clock.System
 
 internal fun now() = wallClock.now().toEpochMilliseconds()
 
+/** [hour]:[minute] on the day of [at], or [days] days from it. */
+private fun onDay(at: Long, days: Int, hour: Int, minute: Int, zone: TimeZone): Long =
+    Instant.fromEpochMilliseconds(at).toLocalDateTime(zone).date.plus(days, DateTimeUnit.DAY).atTime(hour, minute)
+        .toInstant(zone).toEpochMilliseconds()
+
+private const val TWELVE_HOURS = 12 * 3_600_000L
+
 /** Ändra starttid: the same day at [hour]:[minute], never later than [now]. */
-internal fun withTime(at: Long, hour: Int, minute: Int, zone: TimeZone, now: Long): Long {
-    val day = Instant.fromEpochMilliseconds(at).toLocalDateTime(zone).date
-    return minOf(kotlinx.datetime.LocalDateTime(day, kotlinx.datetime.LocalTime(hour, minute)).toInstant(zone).toEpochMilliseconds(), now)
+internal fun withTime(at: Long, hour: Int, minute: Int, zone: TimeZone, now: Long): Long = minOf(onDay(at, 0, hour, minute, zone), now)
+
+/**
+ * A picked end: [hour]:[minute] on the day of [start], or on the next day when that is before the start and the next day's is within
+ * 12 hours of it; otherwise the start itself. Never after [now].
+ */
+internal fun endAt(start: Long, hour: Int, minute: Int, zone: TimeZone, now: Long): Long {
+    val sameDay = onDay(start, 0, hour, minute, zone)
+    val nextDay = onDay(start, 1, hour, minute, zone)
+    return minOf(if (sameDay >= start) sameDay else if (nextDay - start <= TWELVE_HOURS) nextDay else start, now)
+}
+
+/**
+ * A picked start: [hour]:[minute] on the old start [at]'s own day, or on the day before or after when that is within 12 hours of [at];
+ * of those not after [end], the nearest to [at]. [end] itself when there is none.
+ */
+internal fun startAt(at: Long, end: Long, hour: Int, minute: Int, zone: TimeZone): Long {
+    val near = listOf(-1, 1).map { onDay(at, it, hour, minute, zone) }.filter { abs(it - at) <= TWELVE_HOURS }
+    return (listOf(onDay(at, 0, hour, minute, zone)) + near).filter { it <= end }.minByOrNull { abs(it - at) } ?: end
 }
 
 /** The workout bar's three faces: WO-17-plan, WO-17-rest and WO-17-killed. */

@@ -76,7 +76,7 @@ class DockTest {
         assertEquals(listOf<String?>("28", "40", "0:45"), cells(set, type, swedish = false))
         assertEquals(listOf<String?>("28", "40", "0:45"), card(set, type))
         val done = finished()
-        assertEquals("28 × 40 m · 0:45", setText(best(done)!!, type, swedish = false))
+        assertEquals("28 × 40 m · 0:45", setText(bestSet(done.sets, type)!!, type, swedish = false))
         assertEquals("28 × 40 m · 0:45", setText(done.sets.single(), type, swedish = false))
     }
 
@@ -107,7 +107,7 @@ class DockTest {
         val set = log(Value.Weight to "10", Value.Reps to "9")
         assertEquals(listOf<String?>("+10", "9"), cells(set, type, swedish = false))
         val done = finished()
-        assertEquals("+10 × 9", setText(best(done)!!, type, swedish = false))
+        assertEquals("+10 × 9", setText(bestSet(done.sets, type)!!, type, swedish = false))
         assertEquals("+10 × 9", setText(done.sets.single(), type, swedish = false))
         assertEquals("+10 × 9", nextTime(done))
     }

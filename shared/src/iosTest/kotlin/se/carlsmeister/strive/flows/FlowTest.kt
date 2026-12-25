@@ -1893,7 +1893,7 @@ class FlowTest {
             tap(s(Res.string.tab_you))
             tap(s(Res.string.all_activities))
             // 100 × 5 kg plus 25 × 12 lb in kg: 636, not the 800 the raw numbers add up to.
-            see("${grouped((500 + 300 * 0.45359237).roundToLong(), swedish = false)} kg", substring = true)
+            see("${grouped((500 + 300 * 0.45359237).roundToLong())} kg", substring = true)
         }
     }
 
