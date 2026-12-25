@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +20,7 @@ import se.carlsmeister.strive.ui.GlassMenu
 import se.carlsmeister.strive.ui.MenuRow
 import se.carlsmeister.strive.ui.MenuTitle
 import se.carlsmeister.strive.ui.TextPrompt
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,10 +32,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,6 +49,7 @@ import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.Rest
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.ShapeFull
+import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.calm
 import se.carlsmeister.strive.theme.glass
@@ -50,8 +57,10 @@ import se.carlsmeister.strive.theme.win
 import se.carlsmeister.strive.ui.Accent
 import se.carlsmeister.strive.ui.edge
 import strive.shared.generated.resources.Res
+import strive.shared.generated.resources.close
 import strive.shared.generated.resources.custom_time
 import strive.shared.generated.resources.free_rest
+import strive.shared.generated.resources.notif_off
 import strive.shared.generated.resources.rest
 import strive.shared.generated.resources.rest_hint
 import strive.shared.generated.resources.rest_longer
@@ -139,6 +148,25 @@ private fun RoundKey(glyph: String, label: String, onClick: (() -> Unit)?) = Box
         .then(if (onClick == null) Modifier else Modifier.clickable(onClickLabel = label, onClick = onClick)).semantics { contentDescription = label },
     contentAlignment = Alignment.Center,
 ) { Text(glyph, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary) }
+
+/**
+ * SH-08-notif-denied: the line over the rest card that says notifications are off. A tap opens Settings and ✕ puts it away. Without
+ * them, as the card leaves, it lets taps through to the rows under it.
+ */
+@Composable
+internal fun RestAlertsOff(haze: HazeState, onOpen: (() -> Unit)?, onClose: (() -> Unit)?) = Row(
+    Modifier.padding(horizontal = StriveTheme.spacing.s16).fillMaxWidth().heightIn(min = StriveTheme.sizes.touch)
+        .glass(haze, StriveTheme.glass, thick = true, shape = ShapeFull)
+        .then(if (onOpen == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onOpen))
+        .semantics { liveRegion = LiveRegionMode.Polite }.padding(start = StriveTheme.spacing.s16, end = StriveTheme.spacing.s4),
+    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+) {
+    Icon(StriveIcons.Bell, contentDescription = null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(Res.string.notif_off), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.board())
+    Btn(onClose, Modifier.size(StriveTheme.sizes.touch), container = Color.Transparent, shape = ShapeFull) {
+        Icon(StriveIcons.X, contentDescription = stringResource(Res.string.close), Modifier.size(16.dp))
+    }
+}
 
 /** F1's ⏱ in the title bar (WO-07): a free rest of 0:30, 1:00, 2:00 or 3:00, or a time of your own (Q17). [resting], the menu says it replaces that rest. */
 @Composable

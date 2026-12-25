@@ -12,6 +12,10 @@ internal class FakeRestAlerts(var permission: Permission = Permission.Allowed, v
     override fun clear() { cleared++ }
     override fun ring() { rings++ }
     override suspend fun permission() = permission
-    override suspend fun ask(): Boolean { asked++; return answer }
+    override suspend fun ask(): Boolean {
+        asked++
+        permission = if (answer) Permission.Allowed else Permission.Denied
+        return answer
+    }
     override fun openSettings() { settingsOpened++ }
 }

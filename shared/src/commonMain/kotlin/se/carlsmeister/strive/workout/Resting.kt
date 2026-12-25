@@ -25,6 +25,9 @@ private const val WAITING_KEY = "rest_waiting"
 /** An end noticed later than this passes in silence. */
 private const val RING_WITHIN_MS = 2_000L
 
+/** What the workout says about notifications (SH-08): Strive's own question before the system's dialog, or that they are off. */
+internal enum class RestPrompt { Ask, Denied }
+
 /**
  * The one owner of the running rest (#43): it starts, changes and ends it, rings, tells the phone, and stores it so a killed app comes
  * back to it. Its own work on [scope] compares a rest before it ends it, so one started in between is left alone; calls from the UI
@@ -53,7 +56,31 @@ internal class Resting(
     /** Whether the app is on screen, set by [App]: then the owner rings, else the phone's notification does. */
     var visible: Boolean
         get() = visibleSince != null
-        set(value) { visibleSince = if (value) visibleSince ?: clock() else null }
+        set(value) {
+            if (value && visibleSince == null) recheck.update { it + 1 }
+            visibleSince = if (value) visibleSince ?: clock() else null
+        }
+
+    private val asking = MutableStateFlow<RestPrompt?>(null)
+
+    /** Raised at a workout's first rest unless notifications are allowed, once a workout; null again without an open workout. */
+    val prompt: StateFlow<RestPrompt?> = asking.asStateFlow()
+
+    /** Raised when the permission may have changed: [sync] reads it again and, once allowed, hands the phone the same notice again. */
+    private val recheck = MutableStateFlow(0)
+
+    /** Asks with the system's dialog. The prompt goes at once, so a second tap finds none to answer. */
+    fun allow() {
+        if (!asking.compareAndSet(RestPrompt.Ask, null)) return
+        scope.launch {
+            if (!alerts.ask()) asking.value = RestPrompt.Denied
+            recheck.update { it + 1 } // after a no too: the workout may have ended under the dialog
+        }
+    }
+
+    fun dismissPrompt() { asking.value = null }
+
+    fun openSettings() = alerts.openSettings()
 
     /** How long an ended rest stays; board shots raise it. */
     var holdMillis = 600L
@@ -109,7 +136,7 @@ internal class Resting(
         scope.launch { current.collect { store(RUNNING_KEY, it) } }
         scope.launch { waiting.collect { store(WAITING_KEY, it) } }
         scope.launch { current.collectLatest { rest -> if (rest != null) end(rest) } }
-        scope.launch { combine(current, sessions.open(), hidden) { _, _, _ -> }.collect { sync() } }
+        scope.launch { combine(current, sessions.open(), hidden, recheck) { _, _, _, _ -> }.collect { sync() } }
     }
 
     /** A rest as [store] wrote it; none when it cannot be read. */
@@ -147,8 +174,11 @@ internal class Resting(
     // Only [sync] uses these once [resuming] is done, one run at a time.
     private var shown: RestNotice? = null
     private var handedEnd = 0L
+    private var promptedIn: Long? = null // the workout whose first rest has read the permission
+    private var blocked = false // it was not allowed then
+    private var checked = 0
 
-    /** Ends a rest whose set is no longer logged, and keeps the phone's notice in step with the rest and the next set. */
+    /** Ends a rest whose set is no longer logged, and keeps the phone's notice and the prompt in step with the rest and the workout. */
     private suspend fun sync() {
         // In this order: the rests first, then the write they came with, then a log that has it.
         val rest = current.value
@@ -161,12 +191,35 @@ internal class Resting(
         val kept = rest?.takeIf(::holds)
         if (kept == null) current.compareAndSet(rest, null)
 
+        val checks = recheck.value
+        // Also without a workout: a discarded one's id goes to the next.
+        if (workout == null || workout.id != promptedIn) {
+            promptedIn = null
+            blocked = false
+            asking.value = null
+        } else if (checks != checked && blocked && alerts.permission() == Permission.Allowed) {
+            blocked = false
+            asking.value = null
+            shown = null
+        }
+        checked = checks
+
         if (workout != null && kept != null && !kept.over && kept.endsAt > clock()) {
             val notice = RestNotice(kept.endsAt, kept.setId == null, nextSet(workout.without(hidden.value)))
             if (notice != shown) {
                 alerts.show(notice)
                 shown = notice
                 handedEnd = notice.endsAt
+            }
+            if (promptedIn == null) {
+                promptedIn = workout.id
+                val permission = alerts.permission()
+                blocked = permission != Permission.Allowed
+                asking.value = when (permission) {
+                    Permission.NotAsked -> RestPrompt.Ask
+                    Permission.Denied -> RestPrompt.Denied
+                    Permission.Allowed -> null
+                }
             }
         } else if (handedEnd > clock()) {
             // Only while its end is ahead: a rest that ran out is the alarm's to finish, and clearing could cancel it as it fires.

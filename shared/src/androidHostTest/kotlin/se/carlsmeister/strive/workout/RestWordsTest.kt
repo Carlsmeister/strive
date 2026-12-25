@@ -42,6 +42,16 @@ class RestWordsTest {
         assertEquals("Start", string("rest_start"))
     }
 
+    /** SH-08-notif-pre and SH-08-notif-denied. */
+    @Test
+    fun thePermissionLinesReadAsTheBoards() {
+        assertEquals("Get a buzz when rest is over", string("notif_title"))
+        assertEquals("Even with the phone locked. Strive only notifies you about rest.", string("notif_body"))
+        assertEquals("Allow notifications", string("notif_allow"))
+        assertEquals("Not now", string("not_now"))
+        assertEquals("Rest alerts are off. Turn on in Settings.", string("notif_off"))
+    }
+
     @Test
     fun aNextSetWithoutANumberIsNamedAlone() {
         val (line, args) = nextLine(nextSet(bench(listOf(WorkoutSet(1, kind = SetKind.Warmup), WorkoutSet(2)))))!!

@@ -62,9 +62,13 @@ import se.carlsmeister.strive.ui.InputField
 import se.carlsmeister.strive.ui.MorePill
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.wrapContentSize
+import strive.shared.generated.resources.not_now
 import strive.shared.generated.resources.note_plan
 import strive.shared.generated.resources.note_previous
 import strive.shared.generated.resources.note_today
+import strive.shared.generated.resources.notif_allow
+import strive.shared.generated.resources.notif_body
+import strive.shared.generated.resources.notif_title
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -119,6 +123,7 @@ import se.carlsmeister.strive.ui.ListBlock
 import se.carlsmeister.strive.ui.ListRow
 import se.carlsmeister.strive.ui.GlassMenu
 import se.carlsmeister.strive.ui.Overlay
+import se.carlsmeister.strive.ui.PromptSheet
 import se.carlsmeister.strive.ui.HeaderSheet
 import se.carlsmeister.strive.ui.MenuSeparator
 import se.carlsmeister.strive.library.ExerciseScreen
@@ -264,6 +269,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     val defaultRest = defaultRest(restSetting)
     val defaultUnit by remember { graph.settings.defaultUnit() }.collectAsState(WeightUnit.Kg)
     val rest by graph.resting.running.collectAsState()
+    val prompt by graph.resting.prompt.collectAsState()
     // Only the exercise being done stands open; the rest fold to C's overview rows until opened (decision 39). When the focus moves
     // on, the next one opens and the finished one folds.
     val folds = remember { mutableStateMapOf<Long, Boolean>() }
@@ -543,7 +549,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
         // Back closes the dock before it reaches the workout; added after the navigation's own handlers, so it is asked first.
         NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = open != null, onBackCompleted = { edit(null) })
         var restHeight by remember { mutableStateOf(0.dp) }
-        RestOverlay(rest, nextSet(w), nowMs, haze, dockOpen = open != null) { restHeight = it }
+        RestOverlay(rest, nextSet(w), nowMs, haze, dockOpen = open != null, alertsOff = prompt == RestPrompt.Denied) { restHeight = it }
         if (open != null) {
             // A tap anywhere outside the dock closes it (#17 D3).
             Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { edit(null) })
@@ -589,14 +595,23 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
             )
         }
         if (ordering) OrderDialog(w) { ordering = false }
+        if (prompt == RestPrompt.Ask) {
+            PromptSheet(
+                StriveIcons.Bell, stringResource(Res.string.notif_title), stringResource(Res.string.notif_body),
+                stringResource(Res.string.notif_allow), stringResource(Res.string.not_now), graph.resting::allow, graph.resting::dismissPrompt,
+            )
+        }
     } } }
 }
 
 /**
- * The rest card over the screen's foot, and its way in and out. [onHeight] gets how far it reaches above the bottom, 0 once it is gone.
+ * The rest card over the screen's foot, with [alertsOff]'s line on top, and their way in and out. [onHeight] gets how far they reach
+ * above the bottom, 0 once they are gone.
  */
 @Composable
-private fun BoxScope.RestOverlay(rest: Rest?, next: NextSet?, nowMs: Long, haze: HazeState, dockOpen: Boolean, onHeight: (Dp) -> Unit) {
+private fun BoxScope.RestOverlay(
+    rest: Rest?, next: NextSet?, nowMs: Long, haze: HazeState, dockOpen: Boolean, alertsOff: Boolean, onHeight: (Dp) -> Unit,
+) {
     val resting = LocalAppGraph.current.resting
     val reduceMotion = StriveTheme.reduceMotion
     val density = LocalDensity.current
@@ -627,12 +642,13 @@ private fun BoxScope.RestOverlay(rest: Rest?, next: NextSet?, nowMs: Long, haze:
                 if (exit == null) gone.snapTo(0f)
                 else { gone.animateTo(1f, if (drops) Motion.calm() else Motion.fade()); shown = null }
             }
-            RestCard(r, look, nowMs, haze, onChange = resting::change, onSkip = resting::skip,
-                Modifier.graphicsLayer {
-                    alpha = rise.value.coerceIn(0f, 1f) * (1f - gone.value).coerceIn(0f, 1f)
-                    if (!reduceMotion) translationY = (1f - rise.value) * 16.dp.toPx()
-                    if (drops) translationY += gone.value * 8.dp.toPx()
-                }.padding(bottom = StriveTheme.spacing.s16), leaving)
+            val moves = Modifier.graphicsLayer {
+                alpha = rise.value.coerceIn(0f, 1f) * (1f - gone.value).coerceIn(0f, 1f)
+                if (!reduceMotion) translationY = (1f - rise.value) * 16.dp.toPx()
+                if (drops) translationY += gone.value * 8.dp.toPx()
+            }
+            if (alertsOff) Box(moves) { RestAlertsOff(haze, resting::openSettings.takeUnless { leaving }, resting::dismissPrompt.takeUnless { leaving }) }
+            RestCard(r, look, nowMs, haze, onChange = resting::change, onSkip = resting::skip, moves.padding(bottom = StriveTheme.spacing.s16), leaving)
         }
     }
 }

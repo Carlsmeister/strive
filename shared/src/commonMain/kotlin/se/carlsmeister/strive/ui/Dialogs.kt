@@ -21,8 +21,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
@@ -49,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -268,11 +274,29 @@ private fun SheetRow(label: String, color: Color, style: TextStyle, minHeight: D
 }
 
 /**
- * `.sheet.glass.thick` with its `.sheet-head`: at the bottom, full width, 28 dp top corners, padding 8 / 16 / 16 plus the navigation
- * bar, its parts 12 dp apart: the grabber, the head ([cancel] at the start, [title] on the sheet's centre, [done] in bold at the
- * end), then [content]. It rises as the action sheet does; a tap on the scrim, or back, is [onDismiss]. [full] is `.sheet.full`: its
- * top 60 dp from the window's and no padding at the foot, not even the navigation bar's: its content scrolls to the window's edge
- * and brings its own foot inside the scroll (EX-05-sheet).
+ * `.sheet.glass.thick`: at the bottom, full width, 28 dp top corners, padding 8 / 16 / 16 plus the navigation bar, its parts 12 dp
+ * apart: the grabber, then [content]. It rises as the action sheet does; a tap on the scrim, or back, is [onDismiss]. [full] is
+ * `.sheet.full`: its top 60 dp from the window's and no padding at the foot, not even the navigation bar's: its content scrolls to the
+ * window's edge and brings its own foot inside the scroll (EX-05-sheet).
+ */
+@Composable
+private fun SheetFrame(onDismiss: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) = DialogWindow(onDismiss) {
+    val space = StriveTheme.spacing
+    Column(
+        Modifier.align(Alignment.BottomCenter).then(if (full) Modifier.padding(top = 60.dp).fillMaxHeight() else Modifier)
+            // EX-05-sheet's `.sheet.glass.full` is regular glass; the partial sheets are `glass thick`.
+            .rise().fillMaxWidth().panel().glass(LocalGlassSource.current, StriveTheme.glass, thick = !full, shape = SheetShape)
+            .padding(start = space.s16, top = space.s8, end = space.s16)
+            .then(if (full) Modifier else Modifier.navigationBarsPadding().padding(bottom = space.s16)),
+        verticalArrangement = Arrangement.spacedBy(space.s12),
+    ) {
+        Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 5.dp).background(MaterialTheme.colorScheme.outline, ShapeFull))
+        content()
+    }
+}
+
+/**
+ * [SheetFrame] with its `.sheet-head`: [cancel] at the start, [title] on the sheet's centre, [done] in bold at the end, then [content].
  */
 @Composable
 internal fun HeaderSheet(
@@ -284,30 +308,46 @@ internal fun HeaderSheet(
     onDone: () -> Unit = onDismiss,
     full: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
-) = DialogWindow(onDismiss) {
-    val space = StriveTheme.spacing
-    Column(
-        Modifier.align(Alignment.BottomCenter).then(if (full) Modifier.padding(top = 60.dp).fillMaxHeight() else Modifier)
-            // EX-05-sheet's `.sheet.glass.full` is regular glass; the partial sheets are `glass thick`.
-            .rise().fillMaxWidth().panel().glass(LocalGlassSource.current, StriveTheme.glass, thick = !full, shape = SheetShape)
-            .padding(start = space.s16, top = space.s8, end = space.s16)
-            .then(if (full) Modifier else Modifier.navigationBarsPadding().padding(bottom = space.s16)),
-        verticalArrangement = Arrangement.spacedBy(space.s12),
-    ) {
-        Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 5.dp).background(MaterialTheme.colorScheme.outline, ShapeFull))
-        // `1fr auto 1fr`: Cancel and Done keep their size, however long the title runs; the title sits on the sheet's centre.
-        CentredBar(
-            0.dp, Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch),
-            start = { Box { cancel?.let { NavText(it, onCancel) } } },
-            middle = {
-                Text(title, style = MaterialTheme.typography.titleMedium.css(), textAlign = TextAlign.Center,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-            },
-            end = { Box { done?.let { NavText(it, onDone, bold = true) } } },
-        )
-        content()
-    }
+) = SheetFrame(onDismiss, full) {
+    // `1fr auto 1fr`: Cancel and Done keep their size, however long the title runs; the title sits on the sheet's centre.
+    CentredBar(
+        0.dp, Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch),
+        start = { Box { cancel?.let { NavText(it, onCancel) } } },
+        middle = {
+            Text(title, style = MaterialTheme.typography.titleMedium.css(), textAlign = TextAlign.Center,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
+        end = { Box { done?.let { NavText(it, onDone, bold = true) } } },
+    )
+    content()
 }
+
+/**
+ * Strive's own line before a system dialog (SH-08): why it asks, [confirm] filled and [cancel] as text. A tap on the scrim, or back, is
+ * [cancel]'s [onDismiss].
+ */
+@Composable
+internal fun PromptSheet(icon: ImageVector, title: String, body: String, confirm: String, cancel: String, onConfirm: () -> Unit, onDismiss: () -> Unit) =
+    SheetFrame(onDismiss) {
+        val space = StriveTheme.spacing
+        val colors = MaterialTheme.colorScheme
+        val type = MaterialTheme.typography
+        // The words scroll when a large text size outgrows the screen, so both buttons stay on it.
+        Column(
+            Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = space.s12),
+            verticalArrangement = Arrangement.spacedBy(space.s12), horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(64.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, contentDescription = null, Modifier.size(32.dp), tint = colors.onPrimaryContainer)
+            }
+            Text(title, Modifier.padding(horizontal = space.s16), style = type.headlineSmall.copy(fontWeight = FontWeight.Bold).css(), textAlign = TextAlign.Center)
+            Text(body, Modifier.padding(horizontal = space.s24), color = colors.onSurfaceVariant, style = type.bodyMedium.css(), textAlign = TextAlign.Center)
+        }
+        Column(Modifier.padding(top = space.s12), verticalArrangement = Arrangement.spacedBy(space.s8)) {
+            ActionButton(confirm, onConfirm, Modifier.fillMaxWidth(), ActionKind.Filled)
+            ActionButton(cancel, onDismiss, Modifier.fillMaxWidth(), ActionKind.Text)
+        }
+    }
 
 /** `.sheet`'s corners: extra-large at the top only. */
 private val SheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)

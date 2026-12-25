@@ -112,6 +112,8 @@ import strive.shared.generated.resources.logged
 import strive.shared.generated.resources.minimise
 import strive.shared.generated.resources.next
 import strive.shared.generated.resources.no_workouts
+import strive.shared.generated.resources.not_now
+import strive.shared.generated.resources.notif_title
 import strive.shared.generated.resources.note
 import strive.shared.generated.resources.exercise_removed
 import strive.shared.generated.resources.remove_exercise
@@ -151,7 +153,9 @@ import androidx.compose.ui.test.performScrollToKey
 import se.carlsmeister.strive.data.Mark
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.UNIT_KEY
+import se.carlsmeister.strive.workout.FakeRestAlerts
 import se.carlsmeister.strive.workout.LOG_PAUSE_MS
+import se.carlsmeister.strive.workout.Permission
 import se.carlsmeister.strive.workout.grouped
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -905,6 +909,26 @@ class FlowTest {
         tapDesc(s(Res.string.exercise_options))
         tap(s(Res.string.sticky_note))
         see("Knees out Brace")
+    }
+
+    /** SH-08-notif-pre: Strive says why at a workout's first rest, and Not now is its answer for the rest of the workout. */
+    @Test
+    fun strivesOwnLineComesOnceAWorkout() {
+        val alerts = FakeRestAlerts(Permission.NotAsked)
+        flow(AppGraph(memoryDriver(), alerts)) {
+            benchReady(2)
+            test.onNode(rowsCheck(1)).performClick()
+            see(s(Res.string.notif_title))
+            tap(s(Res.string.not_now))
+            gone(hasText(s(Res.string.notif_title)))
+            graph.resting.skip() // its card floats over the list's foot, where a tap on a row would hit it
+            test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
+            test.onNode(rowsCheck(2)).performClick()
+            waitUntilTrue { alerts.shown.size >= 2 }
+            idle()
+            gone(hasText(s(Res.string.notif_title)))
+            assertEquals(0, alerts.asked)
+        }
     }
 
     /** WO-07-menu and WO-07-replace: the menu is named, and says that a choice ends the running rest only while one runs. */
