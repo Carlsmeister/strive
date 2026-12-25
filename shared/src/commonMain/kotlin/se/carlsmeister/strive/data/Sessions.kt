@@ -38,13 +38,12 @@ internal enum class SetKind(val key: String, val letter: String?, val numbered: 
     }
 }
 
-/**
- * A rest counting down, started when a set is logged or from the title bar's timer (Q17), after [setId] or null for a free rest.
- * Kept in memory only.
- */
-internal data class Rest(val startedAt: Long, val seconds: Int, val setId: Long? = null) {
-    // The screen's clock ticks on the second, so it can read a moment before the rest began: never show more than the rest.
-    fun left(now: Long) = (seconds - ((now - startedAt) / 1_000).toInt()).coerceIn(0, seconds)
+/** A rest after set [setId], or a free rest when null. [over] from the moment it ran out until it leaves the screen. */
+internal data class Rest(val startedAt: Long, val seconds: Int, val setId: Long? = null, val over: Boolean = false) {
+    val endsAt get() = startedAt + seconds * 1_000L
+
+    // Only its owner ends a rest, so a clock read a moment early or late never shows 0:00 before that.
+    fun left(now: Long) = if (over) 0 else (seconds - ((now - startedAt) / 1_000).toInt()).coerceAtMost(seconds).coerceAtLeast(1)
 }
 
 internal data class SessionExercise(
@@ -205,6 +204,9 @@ internal interface Sessions {
 
     suspend fun setRestAll(sessionExerciseId: Long, seconds: Int)
 
+    /** Stores the seconds actually rested after the set (#43), null for none recorded; [saveSet] leaves them as they are. */
+    suspend fun setActualRest(setId: Long, seconds: Int?)
+
     /** Puts the workout's exercises in this order; a superset moved apart is dissolved. */
     suspend fun reorder(sessionExerciseIds: List<Long>)
 
@@ -329,6 +331,8 @@ internal class SqlSessions(
     }
 
     override suspend fun setRestAll(sessionExerciseId: Long, seconds: Int) = write { queries.setRestOf(seconds.toLong(), sessionExerciseId) }
+
+    override suspend fun setActualRest(setId: Long, seconds: Int?) = write { queries.setActualRest(seconds?.toLong(), setId) }
 
     override suspend fun reorder(sessionExerciseIds: List<Long>) = write {
         queries.transaction {

@@ -324,6 +324,15 @@ class SetKindTest {
     }
 
     @Test
+    fun theNextSetSkipsWarmUpNumbersAndSkippedExercises() {
+        fun e(id: Long, vararg sets: WorkoutSet) = SessionExercise(id, id, "E$id", ExerciseType.WeightReps, 2.5, "", sets.toList())
+        fun next(vararg exercises: SessionExercise) = nextSet(Workout(1, "Pass", 0, null, "", null, exercises.toList()))
+        assertEquals(NextSet("E2", null, 1), next(e(1, s(1)).copy(skipped = true), e(2, s(2, SetKind.Warmup), s(3))))
+        assertEquals(NextSet("E1", 2, 3), next(e(1, s(1, done = true), s(2), s(3, SetKind.Drop))))
+        assertNull(next(e(1, s(1, done = true))))
+    }
+
+    @Test
     fun failureSetsCountForSnittRirAndVolume() {
         val w = Workout(1, "Pass", 0, 1, "", null, listOf(SessionExercise(1, 1, "E", ExerciseType.WeightReps, 2.5, "", listOf(
             WorkoutSet(1, weight = 80.0, reps = 8, rir = 2, done = true),
@@ -362,10 +371,11 @@ class SetKindTest {
 
 class RestTest {
     @Test
-    fun aRestNeverShowsMoreThanItsLengthOrLessThanNothing() {
+    fun aRestShowsAtMostItsLengthAndZeroOnlyOnceOver() {
         assertEquals(135, Rest(startedAt = 10_000, seconds = 135).left(now = 8_500))
         assertEquals(75, Rest(startedAt = 0, seconds = 135).left(now = 60_000))
-        assertEquals(0, Rest(startedAt = 0, seconds = 60).left(now = 61_000))
+        assertEquals(1, Rest(startedAt = 0, seconds = 60).left(now = 61_000))
+        assertEquals(0, Rest(startedAt = 0, seconds = 60, over = true).left(now = 60_000))
     }
 
     @Test
@@ -417,7 +427,7 @@ class RestTest {
     fun theRestLeftCountsDownFromWhenItStarted() {
         assertEquals(120, Rest(startedAt = 0, seconds = 120).left(now = 0))
         assertEquals(30, Rest(startedAt = 0, seconds = 120).left(now = 90_500))
-        assertEquals(0, Rest(startedAt = 0, seconds = 120).left(now = 200_000))
+        assertEquals(1, Rest(startedAt = 0, seconds = 120).left(now = 200_000))
     }
 }
 
@@ -600,13 +610,13 @@ class FinishTapTest {
 
 class BarStateTest {
     @Test
-    fun aWorkoutLeftOpenReadsLeftOpenEvenWhileResting() = assertEquals(BarState.LeftOpen, barState(leftOpen = true, restLeft = 103))
+    fun aWorkoutLeftOpenReadsLeftOpenEvenWhileResting() = assertEquals(BarState.LeftOpen, barState(leftOpen = true, resting = true))
 
     @Test
-    fun aRunningRestReadsResting() = assertEquals(BarState.Resting, barState(leftOpen = false, restLeft = 1))
+    fun aRunningRestReadsResting() = assertEquals(BarState.Resting, barState(leftOpen = false, resting = true))
 
     @Test
-    fun aRestAtZeroReadsOpen() = assertEquals(BarState.Open, barState(leftOpen = false, restLeft = 0))
+    fun noRestReadsOpen() = assertEquals(BarState.Open, barState(leftOpen = false, resting = false))
 }
 
 /** The RIR picked on the focus card goes with its set however it is logged (#92). */

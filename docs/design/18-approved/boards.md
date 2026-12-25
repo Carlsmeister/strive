@@ -98,7 +98,7 @@ Shared link sets:
 | WO-06-round | WO-06 · a superset round's rest · dark-HC | After A1 and B1: rest card "Rest · 1:30" full ring; focus moved to A2. | Skip → WO-02-s5c; ⌄ → WO-17-rest |
 | WO-06-free | WO-06 · a free rest · dark-HC | From ⏱ 2:00: card label "Free rest", 1:58. | Skip → WO-02-s2 |
 | WO-06-last | WO-06 · last seconds · dark-HC | 0:03, the ring a sliver. | Skip → WO-06-ended |
-| WO-06-ended | WO-06 · ended · dark-HC | The card at 0:00 with the ring full in teal and "Rest over · set 3 next", drawn solid at 0:00; it then fades and drops 8 pt (Motion page). | anywhere → WO-02-s2 |
+| WO-06-ended | WO-06 · ended · dark-HC | The card at 0:00 with the ring full, the digits and the card's edge in lime, and "Rest over. Set 3 is yours.", drawn solid at 0:00; it then fades and drops 8 pt (Motion page). | anywhere → WO-02-s2 |
 | WO-07-menu | WO-07 · free rest menu · dark-HC | Pull-down from ⏱: "Free rest" title, 0:30, 1:00, 2:00, 3:00, Custom time…. | 2:00 → WO-06-free; Custom → WO-07-custom; outside → WO-02-s2 |
 | WO-07-custom | WO-07 · custom time · dark-HC | Prompt "Custom time", field "1:30", "Minutes and seconds, such as 1:30", Cancel, Start. | Start → WO-06-free; Cancel → WO-02-s2 |
 | WO-07-replace | WO-07 · menu while resting · dark-HC | The menu open over WO-02-s3 (rest 1:43 visible below); caption row "Replaces the rest running now". | 2:00 → WO-06-free |

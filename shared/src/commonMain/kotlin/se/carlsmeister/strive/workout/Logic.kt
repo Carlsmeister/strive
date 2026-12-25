@@ -166,6 +166,16 @@ internal fun rounds(block: List<SessionExercise>): List<List<Pair<SessionExercis
     if (block.size == 1) block[0].sets.indices.map { listOf(block[0] to it) }
     else (0 until block.maxOf { it.sets.size }).map { r -> block.filter { r < it.sets.size }.map { it to r } }
 
+/** The round holding the first set not logged, in lifting order; null when every set is logged. */
+internal fun nextRound(exercises: List<SessionExercise>): List<Pair<SessionExercise, Int>>? =
+    blocks(exercises).flatMap(::rounds).firstOrNull { r -> r.any { (e, i) -> !e.sets[i].done } }
+
+/** The first set not logged, in lifting order, skipped exercises left out; counted as the focus card's "set 2 of 3" counts. */
+internal fun nextSet(w: Workout): NextSet? {
+    val (e, i) = nextRound(w.exercises.filterNot { it.skipped })?.first { (e, i) -> !e.sets[i].done } ?: return null
+    return NextSet(e.name, numberAsWorking(e.sets, i).takeIf { e.sets[i].kind.numbered }, working(e.sets))
+}
+
 /** A superset's letters, A, B, … by exercise id (G2); an exercise alone has none. */
 internal fun tags(exercises: List<SessionExercise>): Map<Long, String> =
     blocks(exercises).filter { it.size > 1 }.flatMap { b -> b.mapIndexed { n, e -> e.id to "${'A' + n}" } }.toMap()
@@ -268,8 +278,8 @@ internal enum class BarState { Open, Resting, LeftOpen }
  * A workout left open when the app was killed, or when a restore or undo reopened the log, reads so even while a rest runs
  * (WO-17-killed); then a running rest (WO-17-rest).
  */
-internal fun barState(leftOpen: Boolean, restLeft: Int) = when {
+internal fun barState(leftOpen: Boolean, resting: Boolean) = when {
     leftOpen -> BarState.LeftOpen
-    restLeft > 0 -> BarState.Resting
+    resting -> BarState.Resting
     else -> BarState.Open
 }

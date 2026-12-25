@@ -3,17 +3,19 @@ package se.carlsmeister.strive.ui
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.getValue
 import se.carlsmeister.strive.theme.Motion
+import se.carlsmeister.strive.theme.calm
 import androidx.compose.foundation.background
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import se.carlsmeister.strive.workout.RestDial
+import se.carlsmeister.strive.workout.RestPulseVelocity
+import se.carlsmeister.strive.workout.RestTone
 import se.carlsmeister.strive.workout.clock
+import se.carlsmeister.strive.workout.kicked
+import se.carlsmeister.strive.workout.restInk
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -96,11 +98,12 @@ internal fun TabBar(
 }
 
 /** A rest running in the minimised workout: [left] of [of] seconds, drawn as a ring [size] across with a [stroke] wide arc (P4). */
-internal class RestRing(val left: Int, val of: Int, val size: Dp = 26.dp, val stroke: Dp = 3.25.dp)
+internal class RestRing(val left: Int, val of: Int, val size: Dp = 26.dp, val stroke: Dp = 3.25.dp, val tone: RestTone = RestTone.Counting)
 
 /**
  * `.minibar` (WO-17): the minimised workout as a capsule of regular glass, [title] over [sub], each one line; while a [rest] runs,
- * its ring and time at the end in tertiary. No chevron (P3). [clickLabel] is what a screen reader says a tap does.
+ * its ring and time at the end, in tertiary until the last seconds and then as the rest card's. No chevron (P3). [clickLabel] is what a
+ * screen reader says a tap does.
  */
 @Composable
 internal fun WorkoutMiniBar(
@@ -128,16 +131,12 @@ internal fun WorkoutMiniBar(
             Text(sub, color = colors.onSurfaceVariant, style = type.labelMedium.css(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         rest?.let { r ->
-            Row(Modifier.testTag("bar-rest"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Canvas(Modifier.size(r.size)) {
-                    // The card's 64-unit ring: radius 23.5, the arc from 12 o'clock clockwise over what is left.
-                    val radius = size.width * 23.5f / 64
-                    val corner = Offset(center.x - radius, center.y - radius)
-                    val box = Size(2 * radius, 2 * radius)
-                    drawArc(colors.surfaceContainerHighest, 0f, 360f, false, corner, box, style = Stroke(r.stroke.toPx()))
-                    drawArc(colors.tertiary, -90f, 360f * r.left / r.of, false, corner, box, style = Stroke(r.stroke.toPx(), cap = StrokeCap.Round))
-                }
-                Text(clock(r.left.toLong()), color = colors.tertiary, style = type.titleSmall.css(), maxLines = 1, softWrap = false)
+            val ink = restInk(r.tone, counting = colors.tertiary)
+            val pulse by kicked(r.left.takeIf { r.tone == RestTone.Last && !StriveTheme.reduceMotion }, RestPulseVelocity, Motion.calm())
+            Row(Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse }.testTag("bar-rest"), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                RestDial(if (r.tone == RestTone.Over) 1f else r.left / r.of.toFloat(), ink.ring, r.stroke, Modifier.size(r.size))
+                Text(clock(r.left.toLong()), color = ink.digits, style = type.titleSmall.css(), maxLines = 1, softWrap = false)
             }
         }
     }

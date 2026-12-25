@@ -10,6 +10,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.withContext
+import se.carlsmeister.strive.workout.NoRestAlerts
+import se.carlsmeister.strive.workout.RestAlerts
+import se.carlsmeister.strive.workout.Resting
 import se.carlsmeister.strive.workout.WorkoutToasts
 import se.carlsmeister.strive.workout.holdFor
 import se.carlsmeister.strive.workout.screenReaderRunning
@@ -22,7 +25,7 @@ internal const val DATABASE = "strive.db"
  * Everything the app hands around, built when it starts, to check a log being restored, and again after a restore (`AppHost`), and wired
  * by hand (ADR 0005).
  */
-class AppGraph internal constructor(private val driver: SqlDriver) {
+class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestAlerts = NoRestAlerts) {
     /**
      * One query at a time, so whoever holds it ([alone]) knows no other is running (ADR 0010). Not cancellable, or a write waiting its
      * turn would be dropped when the dialog that made it closes.
@@ -34,9 +37,6 @@ class AppGraph internal constructor(private val driver: SqlDriver) {
     internal val exercises: Exercises = sqlExercises
     internal val sessions: Sessions = SqlSessions(database, io)
 
-    /** The rest counting down, in memory: it outlives the workout screen when the workout is minimised (Q19). */
-    internal val rest = kotlinx.coroutines.flow.MutableStateFlow<Rest?>(null)
-
     /** Timers that outlive the screen, on Default so they run in real time under UI tests too (P5). */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -44,15 +44,20 @@ class AppGraph internal constructor(private val driver: SqlDriver) {
     internal var toastHoldMillis = 4_000L
     internal val toasts = WorkoutToasts(scope, sessions::removeExercise) { holdFor(it, toastHoldMillis, screenReaderRunning()) }
 
+    /** The running rest: it outlives the workout screen when the workout is minimised (Q19), and the app being killed. */
+    internal val resting = Resting(scope, sessions, settings, toasts.hidden, alerts)
+
     /** Runs [block] on the database's driver while no query of the graph's runs. */
     internal suspend fun <T> alone(block: (SqlDriver) -> T): T = withContext(io) { block(driver) }
 
     /** Cancels the graph's timers: before a restore closes the database, and in tests when they are done with a graph. */
     internal fun close() = scope.cancel()
 
-    /** Brings the exercise library up to the seed shipped with this build; cheap when it already is. */
-    internal suspend fun prepare() =
+    /** Takes up the rest a killed app left, then brings the exercise library up to the seed shipped with this build; cheap when it already is. */
+    internal suspend fun prepare() {
+        resting.resume() // first, so a slow seed cannot delay it
         seedExercises(Res.readBytes("files/exercises.json").decodeToString(), EXERCISE_SEED, sqlExercises, settings)
+    }
 }
 
 /** Raise when files/exercises.json changes, so installed apps take the new seed (#41). */

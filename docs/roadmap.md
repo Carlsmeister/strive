@@ -4,7 +4,7 @@ From `dev` at `f19db6d`, reviewed 2026-12-23, to the finished product. **This fi
 order and what blocks what. The issues hold the scope.** It replaces the build order in the
 comment on #2, whose per-step boards and risks still stand.
 
-**Where we are:** steps 1–5 of 24 are built (#56, #57, #42, #58, #48). No run on the iPhone is
+**Where we are:** steps 1–6 of 24 are built (#56, #57, #42, #58, #48, #43). No run on the iPhone is
 recorded since the rebuild to the approved boards, and checkpoint 1, a real gym session, was
 never recorded as done.
 
@@ -70,7 +70,7 @@ needs another app for gym sessions.
 |---|---|---|---|
 | ☑ | The type scale matches the boards. Built in #81 | #81 | First, because every new screen is compared with its board: about 39 of the 107 rows in `deviations-42.md` concerned text width or placement |
 | ☐ | **Spike: read a Suunto run from Apple Health** | #66 | Depends on nothing, and decides whether #65 is in version 1. 5 of 7 logged runs carry watch or heart-rate data |
-| ◐ | 6 Rest timer and notification | #43 | **Give the rest one owner first**, outside the composables, that starts, changes, ends and stores it. Fixes four defects: correcting a logged set restarts the rest; the buzz is missed unless the card shows; the rest outlives its set and its workout; a killed app loses it |
+| ☑ | 6 Rest timer and notification. Built in #43, and not yet run on a phone | #43 | **The rest has one owner**, outside the composables, that starts, changes, ends and stores it (ADR 0011). It fixes four defects: correcting a logged set restarted the rest; the buzz was missed unless the card showed; the rest outlived its set and its workout; a killed app lost it. A release on Google Play has to settle the exact alarm permission first |
 | ☐ | The rest's Live Activity | #97 | Split from #43. A spike first; nothing waits for it |
 | ◐ | 7 Summary, session detail, History | #59 | Give the previous column its own query: every set written rereads all finished workouts, twice (`workout/WorkoutScreen.kt:257`, `:1014`) |
 | ☐ | Strength export for the training log | #70, part 1 | Moved up from step 23. The reader on the other side is not built |

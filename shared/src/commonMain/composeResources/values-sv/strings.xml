@@ -264,7 +264,9 @@
     <string name="rest_shorter">15 sekunder kortare</string>
     <string name="rest_longer">15 sekunder längre</string>
     <string name="free_rest">Fri vila</string>
+    <string name="rest_replaces">Ersätter vilan som pågår</string>
     <string name="custom_time">Egen tid…</string>
+    <string name="rest_start">Starta</string>
     <string name="start_time">Starttid</string>
     <string name="rest_hint">Minuter och sekunder, till exempel 1:30</string>
     <string name="rest_change">Ändra vila efter set %1$s</string>
@@ -285,4 +287,15 @@
     <string name="dock_warmup">%1$s · Uppvärmning</string>
     <string name="dock_drop">%1$s · Dropset</string>
     <string name="dock_rest_after">%1$s · Vila efter set %2$d</string>
+    <string name="rest_is_over">Vilan är slut</string>
+    <string name="rest_next_set">%1$s · set %2$d av %3$d näst</string>
+    <string name="rest_next">%1$s näst</string>
+    <string name="rest_over_set">Vilan är slut. Set %1$d är ditt.</string>
+    <string name="rest_over">Vilan är slut.</string>
+    <string name="rest_channel_over">Vilan slut</string>
+    <string name="notif_title">Få en signal när vilan är slut</string>
+    <string name="notif_body">Även med telefonen låst. Strive meddelar bara om vila.</string>
+    <string name="notif_allow">Tillåt notiser</string>
+    <string name="not_now">Inte nu</string>
+    <string name="notif_off">Vilosignaler är av. Slå på i Inställningar.</string>
 </resources>

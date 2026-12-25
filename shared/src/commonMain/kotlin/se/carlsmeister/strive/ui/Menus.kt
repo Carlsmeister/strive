@@ -206,11 +206,11 @@ internal fun MenuRow(
     }
 }
 
-/** `.mtitle`: a section's title in label-medium, on-surface-variant. */
+/** `.mtitle`: a section's title in label-medium, on-surface-variant; [weight] is a board's own, over label-medium's. */
 @Composable
-internal fun MenuTitle(text: String, modifier: Modifier = Modifier) = Text(
+internal fun MenuTitle(text: String, modifier: Modifier = Modifier, weight: FontWeight? = null) = Text(
     text, modifier.fillMaxWidth().padding(start = StriveTheme.spacing.s16, top = StriveTheme.spacing.s8, end = StriveTheme.spacing.s16),
-    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.css(),
+    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.css(), fontWeight = weight,
 )
 
 /** `.msep`: 8 dp of black at 12 % between sections. */

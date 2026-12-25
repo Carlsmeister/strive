@@ -23,7 +23,8 @@ CREATE TABLE session_exercise (
 );
 
 -- One set. The values the exercise's type uses are filled. kind is normal, warmup, drop or failure (Q21); rest_seconds is the
--- rest after it, null for the default in Settings (Q10).
+-- rest after it, null for the default in Settings (Q10); actual_rest_seconds is the seconds actually rested after it (#43), null when
+-- none were recorded.
 CREATE TABLE workout_set (
     id INTEGER NOT NULL PRIMARY KEY,
     session_exercise_id INTEGER NOT NULL REFERENCES session_exercise(id),
@@ -35,7 +36,8 @@ CREATE TABLE workout_set (
     metres REAL,
     rir INTEGER,
     done INTEGER AS Boolean NOT NULL DEFAULT 0,
-    rest_seconds INTEGER
+    rest_seconds INTEGER,
+    actual_rest_seconds INTEGER
 );
 
 CREATE INDEX session_exercise_session ON session_exercise(session_id);
@@ -178,6 +180,9 @@ UPDATE workout_set SET position = ? WHERE id = ?;
 
 setRestOf:
 UPDATE workout_set SET rest_seconds = ? WHERE session_exercise_id = ?;
+
+setActualRest:
+UPDATE workout_set SET actual_rest_seconds = ? WHERE id = ?;
 
 deleteSet:
 DELETE FROM workout_set WHERE id = ?;

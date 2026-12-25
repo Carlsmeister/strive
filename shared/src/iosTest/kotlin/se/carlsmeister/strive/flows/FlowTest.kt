@@ -112,6 +112,10 @@ import strive.shared.generated.resources.logged
 import strive.shared.generated.resources.minimise
 import strive.shared.generated.resources.next
 import strive.shared.generated.resources.no_workouts
+import strive.shared.generated.resources.not_now
+import strive.shared.generated.resources.notif_allow
+import strive.shared.generated.resources.notif_off
+import strive.shared.generated.resources.notif_title
 import strive.shared.generated.resources.note
 import strive.shared.generated.resources.exercise_removed
 import strive.shared.generated.resources.remove_exercise
@@ -137,6 +141,8 @@ import se.carlsmeister.strive.boards.inSwedish
 import se.carlsmeister.strive.boards.clearLeftOverLanguage
 import strive.shared.generated.resources.next_screen
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import strive.shared.generated.resources.tab_home
@@ -151,7 +157,9 @@ import androidx.compose.ui.test.performScrollToKey
 import se.carlsmeister.strive.data.Mark
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.UNIT_KEY
+import se.carlsmeister.strive.workout.FakeRestAlerts
 import se.carlsmeister.strive.workout.LOG_PAUSE_MS
+import se.carlsmeister.strive.workout.Permission
 import se.carlsmeister.strive.workout.grouped
 import kotlin.math.abs
 import kotlin.math.roundToLong
@@ -180,7 +188,10 @@ import strive.shared.generated.resources.include_named
 import strive.shared.generated.resources.skipped_note
 import strive.shared.generated.resources.rest
 import strive.shared.generated.resources.rest_all
+import strive.shared.generated.resources.rest_hint
+import strive.shared.generated.resources.rest_replaces
 import strive.shared.generated.resources.rest_row
+import strive.shared.generated.resources.rest_start
 import strive.shared.generated.resources.set_type
 import strive.shared.generated.resources.set_failure
 import strive.shared.generated.resources.skip
@@ -211,6 +222,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import se.carlsmeister.strive.data.Rest
+import se.carlsmeister.strive.data.stop
 import se.carlsmeister.strive.fixture.SampleData
 import strive.shared.generated.resources.bar_left_open
 import strive.shared.generated.resources.tap_to_continue
@@ -240,6 +252,7 @@ class FlowTest {
         try {
             runSkikoComposeUiTest(Size(1284f, 2778f), Density(3f)) {
                 val back = DirectNavigationEventInput()
+                val opening = mutableStateOf(false)
                 setContent {
                     // The system's back, as a gesture or button sends it, through the host's own dispatcher.
                     val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
@@ -248,13 +261,13 @@ class FlowTest {
                         onDispose { dispatcher.removeInput(back) }
                     }
                     CompositionLocalProvider(LocalDarkTheme provides dark, LocalHighContrast provides highContrast, LocalReduceMotionSetting provides reduceMotion) {
-                        App(graph)
+                        App(graph, opening.value, onOpened = { opening.value = false })
                     }
                 }
-                Flow(this, graph, back).block()
+                Flow(this, graph, back, opening).block()
             }
         } finally {
-            graph.close() // the toasts' timers run on the graph's scope (P5)
+            runBlocking { graph.stop() } // the toasts' timers and the rest's writes run on the graph's scope (P5, #43)
         }
     }
 
@@ -377,6 +390,21 @@ class FlowTest {
         waitUntilTrue { open().exercises.isNotEmpty() }
         assertEquals(1, open().exercises.size)
         seeDesc(s(Res.string.minimise)) // the workout, not a second picker
+    }
+
+    /** The picker closes and the workout under it shows, not a second one on top: one Back reaches the tabs (#43). */
+    @Test
+    fun aTapOnTheNotificationClosesThePickerOverTheWorkout() = flow {
+        startWorkout()
+        tap(s(Res.string.add_exercises))
+        see(s(Res.string.cancel))
+        gone(hasText(s(Res.string.finish)))
+        opening.value = true
+        see(s(Res.string.finish))
+        gone(hasText(s(Res.string.cancel)))
+        assertEquals(false, opening.value)
+        back()
+        bar()
     }
 
     @Test
@@ -522,13 +550,13 @@ class FlowTest {
         tapSegment("2")
         test.onNode(cardsLog(1)).performClick()
         waitUntilTrue { open().logged == 1 }
-        graph.rest.value = null // its card floats over the list's foot, where a tap on a row would hit it
+        graph.resting.skip() // its card floats over the list's foot, where a tap on a row would hit it
         test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
         see(s(Res.string.now_set, "Bench Press BB", 2, 3).uppercase())
         tapSegment("2")
         test.onNode(rowsCheck(2)).performClick()
         waitUntilTrue { open().logged == 2 }
-        graph.rest.value = null
+        graph.resting.skip()
         see(s(Res.string.now_set, "Bench Press BB", 3, 3).uppercase())
         tapSegment("2")
         openSet(2)
@@ -567,9 +595,9 @@ class FlowTest {
         test.mainClock.autoAdvance = false
         test.onNode(cardsLog(1)).performClick()
         untilShown(cardsLog(2))
-        graph.rest.value = null
+        graph.resting.skip()
         test.onNode(cardsLog(2)).performClick()
-        assertNull(graph.rest.value) // a log starts its rest at once, before its write lands
+        assertNull(graph.resting.running.value) // a log starts its rest at once, before its write lands
         test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
         test.mainClock.autoAdvance = true
         idle()
@@ -587,7 +615,7 @@ class FlowTest {
         test.onNode(rowsCheck(1)).performClick()
         untilShown(ticked)
         test.onNode(ticked).performClick()
-        graph.rest.value = null
+        graph.resting.skip()
         test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
         test.mainClock.autoAdvance = true
         idle()
@@ -605,12 +633,12 @@ class FlowTest {
         test.mainClock.autoAdvance = false
         test.onNode(rowsCheck(1)).performClick()
         untilShown(cardsLog(2))
-        graph.rest.value = null
-        test.mainClock.advanceTimeBy(32) // the rest card leaves the screen, clear of the rows
+        graph.resting.skip()
+        test.mainClock.advanceTimeBy(32) // the rest card is leaving: it takes no taps, so they reach the rows under it
         test.onNode(cardsLog(2)).performClick()
-        assertNull(graph.rest.value) // a log starts its rest at once, before its write lands
+        assertNull(graph.resting.running.value) // a log starts its rest at once, before its write lands
         test.onNode(rowsCheck(2)).performClick()
-        assertEquals(second, graph.rest.value?.setId)
+        assertEquals(second, graph.resting.running.value?.setId)
         test.mainClock.autoAdvance = true
         waitUntilTrue { open().logged == 2 }
     }
@@ -903,15 +931,81 @@ class FlowTest {
         see("Knees out Brace")
     }
 
-    /** WO-07-custom keeps its own look through the shared prompt: no clear glyph once a time is typed. The time still starts a rest. */
+    /** SH-08-notif-pre: Strive says why at a workout's first rest, and Not now is its answer for the rest of the workout. */
+    @Test
+    fun strivesOwnLineComesOnceAWorkout() {
+        val alerts = FakeRestAlerts(Permission.NotAsked)
+        flow(AppGraph(memoryDriver(), alerts)) {
+            benchReady(2)
+            test.onNode(rowsCheck(1)).performClick()
+            see(s(Res.string.notif_title))
+            tap(s(Res.string.not_now))
+            gone(hasText(s(Res.string.notif_title)))
+            graph.resting.skip() // its card floats over the list's foot, where a tap on a row would hit it
+            test.mainClock.advanceTimeBy(LOG_PAUSE_MS)
+            test.onNode(rowsCheck(2)).performClick()
+            waitUntilTrue { alerts.shown.size >= 2 }
+            idle()
+            gone(hasText(s(Res.string.notif_title)))
+            assertEquals(0, alerts.asked)
+        }
+    }
+
+    /** SH-08-notif-denied: Allow notifications asks the phone, and after a no the line over the rest card opens Settings until its ✕. */
+    @Test
+    fun aNoInTheDialogShowsTheLineThatOpensSettings() {
+        val alerts = FakeRestAlerts(Permission.NotAsked, answer = false)
+        flow(AppGraph(memoryDriver(), alerts)) {
+            benchReady(2)
+            test.onNode(rowsCheck(1)).performClick()
+            tap(s(Res.string.notif_allow))
+            see(s(Res.string.notif_off))
+            assertEquals(1, alerts.asked)
+            tap(s(Res.string.notif_off))
+            assertEquals(1, alerts.settingsOpened)
+            see(s(Res.string.notif_off))
+            tapDesc(s(Res.string.close))
+            gone(hasText(s(Res.string.notif_off)))
+            assertEquals(1, alerts.settingsOpened)
+        }
+    }
+
+    /** WO-07-menu and WO-07-replace: the menu is named, and says that a choice ends the running rest only while one runs. */
+    @Test
+    fun theMenuSaysAFreeRestReplacesARunningOne() = flow {
+        startWorkout()
+        tapDesc(s(Res.string.free_rest))
+        see(s(Res.string.free_rest))
+        gone(hasText(s(Res.string.rest_replaces)))
+        tap("2:00")
+        waitUntilTrue { graph.resting.running.value != null }
+        tapDesc(s(Res.string.free_rest))
+        see(s(Res.string.rest_replaces))
+    }
+
+    /** An ended rest stays on screen a moment, and a choice then replaces nothing. */
+    @Test
+    fun theMenuDoesNotReplaceARestThatIsOver() = flow {
+        graph.resting.holdMillis = Long.MAX_VALUE // the ended rest stays for as long as the test looks
+        startWorkout()
+        graph.resting.start(Rest(now(), 1))
+        waitUntilTrue { graph.resting.running.value?.over == true }
+        tapDesc(s(Res.string.free_rest))
+        seeTag("glass-menu")
+        gone(hasText(s(Res.string.rest_replaces)))
+        assertEquals(true, graph.resting.running.value?.over)
+    }
+
+    /** WO-07-custom keeps its own look through the shared prompt: the hint, Start, and no clear glyph once a time is typed. Start starts the rest. */
     @Test
     fun theCustomRestTimeHasNoClearGlyph() = flow {
         startWorkout()
         tapDesc(s(Res.string.free_rest))
         tap(s(Res.string.custom_time))
+        see(s(Res.string.rest_hint))
         type("1:30")
         assertTrue(test.onAllNodes(hasContentDescription(s(Res.string.clear_text))).fetchSemanticsNodes().isEmpty(), "no clear glyph")
-        tap(s(Res.string.save))
+        tap(s(Res.string.rest_start))
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -1471,19 +1565,19 @@ class FlowTest {
         seeDesc(s(Res.string.minimise))
     }
 
-    /** The rest's time in the bar while it runs, and both gone at zero. The ring is a drawing with no text: the WO-17-rest shot shows it. */
+    /** The rest's time in the bar while it runs, and both gone once it ends. The ring is a drawing with no text: the WO-17-rest shot shows it. */
     @Test
-    fun theBarShowsTheRestAsARingAndTimeAndDropsThemAtZero() = flow {
+    fun theBarShowsTheRestAsARingAndTimeAndDropsThemWhenItEnds() = flow {
         startWorkout()
         tapDesc(s(Res.string.minimise))
         bar()
         // Unmerged: the bar is one button, and a test tag inside it does not merge up into the button's node.
         fun restShows() = test.onAllNodes(hasTestTag("bar-rest"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        graph.rest.value = Rest(now() - 17_000, 120)
+        graph.resting.start(Rest(now() - 17_000, 120))
         // 1:43 as it starts; the clock ticks on, so only the minute and the tens.
         val time = hasText("1:4", substring = true) and hasAnyAncestor(hasTestTag("bar-rest"))
         wait("the rest's time in the bar") { test.onAllNodes(time, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
-        graph.rest.value = Rest(now() - 121_000, 120)
+        graph.resting.start(Rest(now() - 121_000, 120))
         wait("the rest to leave the bar") { !restShows() }
     }
 
@@ -1669,7 +1763,7 @@ class FlowTest {
         waitUntilTrue { open().sets == 2 }
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
         // The card counts in real time; stretched, it cannot run out on a slow machine.
-        graph.rest.value = graph.rest.value!!.copy(seconds = 3_600)
+        graph.resting.change(3_600)
         idle()
         val settled = test.onNodeWithTag("rest-card").fetchSemanticsNode().boundsInRoot
         tapDesc(s(Res.string.rest_change, "1"))
@@ -2356,7 +2450,7 @@ class FlowTest {
         tapContaining(s(Res.string.add_set))
         waitUntilTrue { open().sets == 2 }
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
-        graph.rest.value = graph.rest.value!!.copy(seconds = 3_600)
+        graph.resting.change(3_600)
         tapDesc(s(Res.string.rest_change, "1"))
         see(s(Res.string.dock_rest_after, "Bench Press BB", 1))
         gone(hasText(s(Res.string.dock_set, "Bench Press BB", 1)))
@@ -2378,7 +2472,7 @@ class FlowTest {
         waitUntilTrue { open().sets == 2 }
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
         // The card counts in real time; stretched, it cannot run out before the edit on a slow machine.
-        graph.rest.value = graph.rest.value!!.copy(seconds = 3_600)
+        graph.resting.change(3_600)
         tapDesc(s(Res.string.rest_change, "1"))
         keys("2000")
         see("20:00")
@@ -2388,7 +2482,7 @@ class FlowTest {
         waitUntilTrue { open().exercises.single().sets.let { it[0].rest == 1_200 && it[0].done && !it[1].done } }
         see(s(Res.string.rest_row, "20:00"))
         // The card was counting down that very rest, so it follows the new length.
-        assertEquals(1_200, graph.rest.value?.seconds)
+        assertEquals(1_200, graph.resting.running.value?.seconds)
     }
 
     @Test
@@ -2435,14 +2529,14 @@ class FlowTest {
         // B 1 first: A 1 is still to do, so no rest, and the focus stays on A 1.
         logSet("set Lateral Raise DB 1", "10", "12", weightLabel("kg", "2"))
         waitUntilTrue { open().exercises[1].sets[0].done }
-        assertNull(graph.rest.value)
+        assertNull(graph.resting.running.value)
         gone(hasTestTag("rest-card"))
         see(s(Res.string.now_set, "A · Incline Press DB", 1, 2).uppercase())
         // Then A 1: the round is done, its rest starts, and the focus moves on to A 2.
         logSet("set Incline Press DB 1", "26", "10", weightLabel("kg", "2"))
         waitUntilTrue { open().exercises[0].sets[0].done }
         test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasTestTag("rest-card")).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(open().exercises[1].sets[0].id, graph.rest.value?.setId)
+        assertEquals(open().exercises[1].sets[0].id, graph.resting.running.value?.setId)
         see(s(Res.string.now_set, "A · Incline Press DB", 2, 2).uppercase())
     }
 
@@ -2695,12 +2789,14 @@ class FlowTest {
             startWorkout()
             addExercises("Bench Press BB")
             logFirstSet("80", "8")
+            waitUntilTrue { !graph.settings.get("rest_running").first().isNullOrEmpty() }
         }
         first.close() // the app is killed
         val again = fileDriver(file, StriveDatabase.Schema)
         try {
             flow(AppGraph(again)) {
                 bar()
+                waitUntilTrue { graph.resting.running.value != null } // the set's rest came back with it (#43)
                 see(s(Res.string.tap_to_continue))
                 see(s(Res.string.bar_left_open, s(Res.string.workout), ""), substring = true) // the title up to its time
                 test.onNode(clickLabel(s(Res.string.back_to_workout))).performClick()
@@ -2743,7 +2839,13 @@ private fun descContains(text: String) = SemanticsMatcher("description contains 
 
 /** The steps a person takes and what they check, in the words of the app. */
 @OptIn(ExperimentalTestApi::class)
-private class Flow(val test: SkikoComposeUiTest, val graph: AppGraph, private val backInput: DirectNavigationEventInput) {
+private class Flow(
+    val test: SkikoComposeUiTest,
+    val graph: AppGraph,
+    private val backInput: DirectNavigationEventInput,
+    /** True asks for the workout, as a tap on the phone's notification does; the app clears it. */
+    val opening: MutableState<Boolean>,
+) {
     /** The system's back: a completed back gesture. */
     fun back() {
         test.runOnIdle { backInput.backCompleted() }

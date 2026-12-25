@@ -19,6 +19,7 @@ never edited after it is accepted; a new record supersedes it and says so.
 - [0008. The gym's plates and bars](0008-plates-and-bars-settings.md) (#48)
 - [0009. The daily iPhone app: SideStore](0009-daily-app-sidestore.md) (#5)
 - [0010. Backup and restore: the database file itself](0010-backup-and-restore.md) (#95)
+- [0011. The rest's owner and its alerts](0011-rest-owner-and-alerts.md) (#43)
 
 ## Template
 

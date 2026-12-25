@@ -11,12 +11,15 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.geometry.Offset
@@ -31,11 +34,18 @@ import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.SqlExercises
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.flows.weightLabel
+import se.carlsmeister.strive.workout.FakeRestAlerts
+import se.carlsmeister.strive.workout.NoRestAlerts
+import se.carlsmeister.strive.workout.Permission
+import se.carlsmeister.strive.workout.RestAlerts
+import se.carlsmeister.strive.workout.clock
 import se.carlsmeister.strive.workout.now
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.collapse
+import strive.shared.generated.resources.custom_time
 import strive.shared.generated.resources.discard_workout
 import strive.shared.generated.resources.finish
+import strive.shared.generated.resources.free_rest
 import strive.shared.generated.resources.exercise_details
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.exercise_settings
@@ -89,16 +99,13 @@ class WorkoutShotTest {
 
     /** WO-02-s2 resting: the rest after Bench Press BB's set 1 at 1:43 of 2:00. */
     @Test
-    fun wo02S3InDarkAndDarkHc() = workoutBoard("WO-02-s3", waitFor = "1:43") { graph ->
-        val bench = today(graph).exercises.first { it.name == "Bench Press BB" }
-        graph.rest.value = Rest(now() - 17_000, 120, bench.sets[1].id)
-    }
+    fun wo02S3InDarkAndDarkHc() = workoutBoard("WO-02-s3", waitFor = "1:43") { graph -> restAfterSet1(graph) }
 
     /** Bench Press BB all logged at 31:05, its last rest at 1:52, the A/B superset next. */
     @Test
     fun wo02S4InDarkAndDarkHc() = workoutBoard("WO-02-s4", waitFor = "3 of 14 sets") { graph ->
         val bench = benchLogged(graph, at = 31 * 60 + 5)
-        graph.rest.value = Rest(now() - 8_000, 120, bench.sets.last().id)
+        graph.resting.start(Rest(now() - 8_000, 120, bench.sets.last().id))
     }
 
     /** At 38:40, A1 in focus in the A/B superset, no rest running. */
@@ -173,7 +180,7 @@ class WorkoutShotTest {
 
     /** At 1:03:30, all 14 logged and Copenhagen Plank added: Carl's own exercise, time per side, never done, three empty sets. */
     @Test
-    fun wo02S15InDarkAndDarkHc() = workoutBoard("WO-02-s15", waitFor = "Type a time to log") { graph ->
+    fun wo02S15InDarkAndDarkHc() = workoutBoard("WO-02-s15", waitFor = "14 of 17 sets") { graph ->
         (graph.exercises as SqlExercises).seed(listOf(
             SeedExercise("Copenhagen Plank", primaryMuscle = "core", secondaryMuscles = emptyList(), pattern = "core", equipment = "none",
                 type = "time", perSide = true, category = "strength", stepsEn = "", tipsEn = "", stepsSv = "", tipsSv = ""),
@@ -191,7 +198,7 @@ class WorkoutShotTest {
     /** WO-02-s2 at 24:20 with Bench Press BB removed through its menu: Incline Press DB in focus, the toast with Undo at the bottom. */
     @Test
     fun wo02RemovedInDarkAndDarkHc() = workoutBoard("WO-02-removed", waitFor = "Undo") { graph ->
-        graph.sessions.setStart(today(graph).id, now() - (24 * 60 + 20) * 1_000L)
+        setClock(graph, at = 24 * 60 + 20)
         onAllNodes(hasContentDescription(getString(Res.string.exercise_options)))[0].performClick()
         waitForIdle()
         onNode(hasText(getString(Res.string.remove_exercise))).performClick()
@@ -201,14 +208,16 @@ class WorkoutShotTest {
     /** WO-02-s2 at 24:31 with Bench Press BB swapped for Chest Press Machine through its menu and the picker (F-19, EX-04). */
     @Test
     fun wo02SwapInDarkAndDarkHc() = workoutBoard("WO-02-swap", waitFor = "Swapped for") { graph ->
-        graph.sessions.setStart(today(graph).id, now() - (24 * 60 + 31) * 1_000L)
+        setClock(graph, at = 24 * 60 + 31)
         onAllNodes(hasContentDescription(getString(Res.string.exercise_options)))[0].performClick()
         waitForIdle()
         onNode(hasText(getString(Res.string.swap))).performClick()
         val machine = hasText("Chest Press Machine") and hasClickAction()
         waitUntil(timeoutMillis = 10_000) { onAllNodes(machine).fetchSemanticsNodes().isNotEmpty() }
         onAllNodes(machine)[0].performClick()
-        waitForIdle()
+        // The toast names it too, and can show before the list does.
+        val label = hasText("Chest Press Machine", substring = true, ignoreCase = true) and hasAnyAncestor(hasTestTag("focus"))
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(label).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** WO-02-s2 with Change start time opened from the workout's ⋯: the wheel at Push A's 17:02. */
@@ -239,7 +248,7 @@ class WorkoutShotTest {
 
     /** Workout note holding "Sov 7 h. Axeln okej.". */
     @Test
-    fun wo08NoteInDarkAndDarkHc() = workoutBoard("WO-08-note", waitFor = "Shown in the summary and in History.") { graph ->
+    fun wo08NoteInDarkAndDarkHc() = workoutBoard("WO-08-note", waitFor = "Sov 7 h. Axeln okej.") { graph ->
         graph.sessions.setNote(today(graph).id, "Sov 7 h. Axeln okej.")
         openWorkoutMenu(Res.string.session_note)
     }
@@ -357,6 +366,8 @@ class WorkoutShotTest {
         graph.sessions.add(pull, names.map { exerciseId(graph, it) })
         graph.sessions.workout(pull).first()!!.exercises.flatMap { it.sets }.forEach { graph.sessions.saveSet(it.copy(weight = 20.0, reps = 10, done = true)) }
         graph.sessions.finish(pull, Finish.WithoutThem, now() - 2 * day + 60 * 60_000L)
+        // Last Monday's exercises are "Recently done" too, until the pull day is read.
+        waitUntil("the pull day's picks", 10_000) { onAllNodes(hasText("Hammer Curl DB")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     /** No marks and no history: the card alone, no quick picks. */
@@ -383,7 +394,7 @@ class WorkoutShotTest {
     /** WO-03-strip with the rest after Bench Press BB's set 1 at 1:43 of 2:00. */
     @Test
     fun wo03RestInDarkAndDarkHc() = workoutBoard("WO-03-rest", waitFor = "1:43") { graph ->
-        graph.rest.value = Rest(now() - 17_000, 120, today(graph).exercises.first { it.name == "Bench Press BB" }.sets[1].id)
+        restAfterSet1(graph)
         pastTheFocusCard(graph)
     }
 
@@ -424,7 +435,8 @@ class WorkoutShotTest {
         // The set first: saving the copy read before would write its old rest back over the new one.
         graph.sessions.saveSet(e.sets[2].copy(weight = 25.0, reps = 12))
         graph.sessions.setRestAll(e.id, 90)
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("set Curl DB 3")).fetchSemanticsNodes().isNotEmpty() }
+        // The rest is the last write; the dock would open on whatever the list has by then.
+        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("rest 1:30 after", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         dock("Curl DB", row = 3, weightLabel("lb", "5"))
     }
 
@@ -503,6 +515,66 @@ class WorkoutShotTest {
     /** The keypad on the rest, where the button reads Log ›. */
     @Test
     fun wo05RestInDarkAndDarkHc() = workoutBoard("WO-05-rest", waitFor = "Log ›") { benchKeypad(nexts = 2) }
+
+    /** At 40:06, round 1 just logged: its rest at 1:30 with the ring full, A2 in focus. */
+    @Test
+    fun wo06RoundInDarkAndDarkHc() = workoutBoard("WO-06-round", waitFor = "5 of 14 sets") { graph ->
+        benchLogged(graph, at = 40 * 60 + 6)
+        logFirst(graph, "Incline Press DB")
+        logFirst(graph, "Lateral Raise DB")
+        // Half a second in, the card stands in its place and still reads 1:30; one started now would rise into the shot.
+        graph.resting.start(Rest(now() - 500, 90, today(graph).exercises.first { it.name == "Lateral Raise DB" }.sets[0].id))
+        // On the card itself: the focus card reads 1:30 too.
+        val time = hasText("1:30") and hasAnyAncestor(hasTestTag("rest-card"))
+        waitUntil("the rest card at 1:30", 10_000) { onAllNodes(time).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** WO-02-s2 with a free rest of 2:00 two seconds in. */
+    @Test
+    fun wo06FreeInDarkAndDarkHc() = workoutBoard("WO-06-free", waitFor = "Free rest") { graph -> graph.resting.start(Rest(now() - 2_000, 120)) }
+
+    /** At 28:38, the rest after Bench Press BB's set 2 at 0:03: ring and digits teal, the ring a sliver. */
+    @Test
+    fun wo06LastInDarkAndDarkHc() = workoutBoard("WO-06-last", waitFor = "0:03") { graph -> restAfterSet2(graph, at = 28 * 60 + 38, ago = 117) }
+
+    /** Three seconds later the rest is over: ring, digits and edge lime, held for as long as the shots take. */
+    @Test
+    fun wo06EndedInDarkAndDarkHc() = workoutBoard("WO-06-ended", waitFor = "Rest over. Set 3 is yours.") { graph ->
+        graph.resting.visible = true // one that ends out of sight is not shown
+        graph.resting.holdMillis = Long.MAX_VALUE
+        restAfterSet2(graph, at = 28 * 60 + 41, ago = 120)
+    }
+
+    /** WO-02-s2 with the title bar's timer tapped: Free rest, its four times and Custom time…. */
+    @Test
+    fun wo07MenuInDarkAndDarkHc() = workoutBoard("WO-07-menu", waitFor = "Custom time…") { freeRestMenu() }
+
+    /** The same over WO-02-s3: the menu says it replaces the rest running now. */
+    @Test
+    fun wo07ReplaceInDarkAndDarkHc() = workoutBoard("WO-07-replace", waitFor = "Replaces the rest running now") { graph ->
+        restAfterSet1(graph)
+        freeRestMenu()
+    }
+
+    /** Custom time… from the menu with 1:30 typed: the hint under the field, Cancel and a filled Start. */
+    @Test
+    fun wo07CustomInDarkAndDarkHc() = workoutBoard("WO-07-custom", waitFor = "Minutes and seconds, such as 1:30") {
+        freeRestMenu()
+        onNode(hasText(getString(Res.string.custom_time))).performClick()
+        waitUntil("the time's field", 10_000) { onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        onAllNodes(hasSetTextAction()).onLast().performTextReplacement("1:30")
+        waitForIdle()
+    }
+
+    /** WO-02-s3 on a phone that has not been asked: Strive's own line why, before the system's dialog. */
+    @Test
+    fun sh08NotifPreInDarkAndDarkHc() =
+        workoutBoard("SH-08-notif-pre", waitFor = "Get a buzz when rest is over", alerts = FakeRestAlerts(Permission.NotAsked)) { graph -> restAfterSet1(graph) }
+
+    /** WO-02-s3 with notifications off: the line over the rest card, with the way to Settings. */
+    @Test
+    fun sh08NotifDeniedInDarkAndDarkHc() =
+        workoutBoard("SH-08-notif-denied", waitFor = "Rest alerts are off. Turn on in Settings.", alerts = FakeRestAlerts(Permission.Denied)) { graph -> restAfterSet1(graph) }
 
     /** WO-03-strip's page with Bench Press BB's set 3 swiped open past 88 pt: it rests open on Delete. */
     @Test
@@ -586,7 +658,8 @@ class WorkoutShotTest {
 }
 
 /** Everything logged up to Tricep Pushdown, then its first [logged] sets, the workout's clock at [at] seconds (WO-02-s9d, WO-15). */
-private suspend fun pushdownLeft(graph: AppGraph, at: Int, logged: Int) {
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.pushdownLeft(graph: AppGraph, at: Int, logged: Int) {
     logAll(graph, at = at, "Bench Press BB", "Incline Press DB", "Lateral Raise DB", "Tricep Dips")
     val pushdown = today(graph).exercises.first { it.name == "Tricep Pushdown" }
     listOf(12 to 2, 11 to 1).take(logged).forEachIndexed { i, (reps, rir) -> graph.sessions.saveSet(pushdown.sets[i].copy(reps = reps, rir = rir, done = true)) }
@@ -595,11 +668,19 @@ private suspend fun pushdownLeft(graph: AppGraph, at: Int, logged: Int) {
 /**
  * The named exercises moved to the top, as Order and skip would. The WO-15 and WO-09-superset and -noweight boards put the done
  * exercises' `.ov` above the focus card without `flex: none`, so it renders as nothing and the next exercise's header sits straight
- * under the focus card. The rendered board is the spec; the overview card, which the app keeps in list order, now follows.
+ * under the focus card. The rendered board is the spec; the overview card, which the app keeps in list order, now follows. Waits for
+ * the first one's header to stand above the row of the exercise it passed.
  */
-private suspend fun moveFirst(graph: AppGraph, vararg names: String) {
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.moveFirst(graph: AppGraph, vararg names: String) {
     val (moved, rest) = today(graph).exercises.partition { it.name in names }
     graph.sessions.reorder((moved + rest).map { it.id })
+    val header = hasContentDescription(getString(Res.string.collapse, moved.first().name))
+    val passed = hasText(rest.first().name) and hasClickAction()
+    waitUntil("${moved.first().name} on top", 10_000) {
+        val top = onAllNodes(header).fetchSemanticsNodes().firstOrNull()?.positionInRoot?.y
+        top != null && onAllNodes(passed).fetchSemanticsNodes().none { it.positionInRoot.y < top }
+    }
 }
 
 /** No marks and no history, so the empty workout shows the card alone (WO-01-none). */
@@ -619,7 +700,8 @@ private suspend fun ComposeUiTest.tapFinish() {
 }
 
 /** WO-02-s10td: at 1:03:40, all 14 sets logged, then Plank (time) and Walking Lunge (distance) added from last time. */
-private suspend fun plankAndLungeAdded(graph: AppGraph) {
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.plankAndLungeAdded(graph: AppGraph) {
     val names = listOf("Plank", "Walking Lunge")
     // Last time's sets, which an added exercise takes (P14), come from a finished workout of their own four days back.
     val day = 86_400_000L
@@ -727,22 +809,53 @@ private suspend fun ComposeUiTest.openWorkoutMenu(row: StringResource? = null) {
 
 private suspend fun exerciseId(graph: AppGraph, name: String) = graph.exercises.all().first().first { it.name == name }.id
 
+/**
+ * Puts the workout's clock at [at] seconds and waits for the screen to show it, in the header or the scrolled bar. The screen reads the
+ * whole workout in one query, off the main thread where waitForIdle does not wait, so every write before this one then shows too.
+ */
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.setClock(graph: AppGraph, at: Int) {
+    graph.sessions.setStart(today(graph).id, now() - at * 1_000L)
+    val time = clock(at.toLong())
+    waitUntil("the clock at $time", 10_000) { onAllNodes(hasText(time, substring = true)).fetchSemanticsNodes().isNotEmpty() }
+}
+
 /** Logs every set of the [names] exercises as it stands and puts the workout's clock at [at] seconds. */
-private suspend fun logAll(graph: AppGraph, at: Int, vararg names: String) {
-    val w = today(graph)
-    w.exercises.filter { it.name in names }.flatMap { it.sets }.filterNot { it.done }.forEach { graph.sessions.saveSet(it.copy(done = true)) }
-    graph.sessions.setStart(w.id, now() - at * 1_000L)
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.logAll(graph: AppGraph, at: Int, vararg names: String) {
+    today(graph).exercises.filter { it.name in names }.flatMap { it.sets }.filterNot { it.done }.forEach { graph.sessions.saveSet(it.copy(done = true)) }
+    setClock(graph, at)
 }
 
 private suspend fun today(graph: AppGraph) = graph.sessions.open().first()!!
 
 /** Logs Bench Press BB's sets 2 and 3 as they stand and puts the workout's clock at [at] seconds. */
-private suspend fun benchLogged(graph: AppGraph, at: Int): SessionExercise {
-    val w = today(graph)
-    val bench = w.exercises.first { it.name == "Bench Press BB" }
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.benchLogged(graph: AppGraph, at: Int): SessionExercise {
+    val bench = today(graph).exercises.first { it.name == "Bench Press BB" }
     bench.sets.filterNot { it.done }.forEach { graph.sessions.saveSet(it.copy(done = true)) }
-    graph.sessions.setStart(w.id, now() - at * 1_000L)
+    setClock(graph, at)
     return bench
+}
+
+/** WO-02-s3's rest: the one after Bench Press BB's set 1, at 1:43 of 2:00. */
+private suspend fun restAfterSet1(graph: AppGraph) =
+    graph.resting.start(Rest(now() - 17_000, 120, today(graph).exercises.first { it.name == "Bench Press BB" }.sets[1].id))
+
+/** Logs Bench Press BB's set 2 with RIR 2, puts the workout's clock at [at] seconds and starts the set's rest of 2:00, [ago] seconds in. */
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.restAfterSet2(graph: AppGraph, at: Int, ago: Int) {
+    val set = today(graph).exercises.first { it.name == "Bench Press BB" }.sets[2]
+    graph.sessions.saveSet(set.copy(done = true, rir = 2))
+    setClock(graph, at)
+    graph.resting.start(Rest(now() - ago * 1_000L, 120, set.id))
+}
+
+/** Opens the free rest menu from the title bar's timer. */
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.freeRestMenu() {
+    onNode(hasContentDescription(getString(Res.string.free_rest))).performClick()
+    waitForIdle()
 }
 
 /** Logs the exercise's first set as it stands, with RIR 2, as the boards draw it. */
@@ -756,8 +869,9 @@ private suspend fun logFirst(graph: AppGraph, name: String) {
  * then [arrange]. Later tasks add one `<id>InDarkAndDarkHc` per board through it.
  */
 @OptIn(ExperimentalTestApi::class)
-private fun workoutBoard(id: String, waitFor: String, dismissToast: Boolean = true, arrange: suspend ComposeUiTest.(AppGraph) -> Unit = {}) =
-    boardShots(id, DarkModes, waitFor, arrange = { g -> openTheWorkout(); if (dismissToast) g.toasts.dismiss(); arrange(g) }) { ShellBoard() }
+private fun workoutBoard(
+    id: String, waitFor: String, dismissToast: Boolean = true, alerts: RestAlerts = NoRestAlerts, arrange: suspend ComposeUiTest.(AppGraph) -> Unit = {},
+) = boardShots(id, DarkModes, waitFor, alerts = alerts, arrange = { g -> openTheWorkout(); if (dismissToast) g.toasts.dismiss(); arrange(g) }) { ShellBoard() }
 
 /** Takes every exercise's mark away, so the quick picks fall back to history. */
 private suspend fun unmarkAll(graph: AppGraph) =

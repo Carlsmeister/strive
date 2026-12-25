@@ -19,6 +19,7 @@ import se.carlsmeister.strive.boards.clearLeftOverLanguage
 import se.carlsmeister.strive.data.AppHost
 import se.carlsmeister.strive.data.bytes
 import se.carlsmeister.strive.data.shut
+import se.carlsmeister.strive.data.stop
 import se.carlsmeister.strive.data.testFiles
 import se.carlsmeister.strive.data.wipeAll
 import se.carlsmeister.strive.workout.now
@@ -72,8 +73,10 @@ class RestoreFlowTest {
                 block(host)
             }
         } finally {
-            host.graph?.close()
-            runBlocking { host.shut() }
+            runBlocking {
+                host.graph?.stop()
+                host.shut()
+            }
         }
     }
 

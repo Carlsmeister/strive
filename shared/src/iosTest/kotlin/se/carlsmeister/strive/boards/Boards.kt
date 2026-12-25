@@ -31,6 +31,8 @@ import se.carlsmeister.strive.theme.LocalDarkTheme
 import se.carlsmeister.strive.theme.LocalHighContrast
 import se.carlsmeister.strive.theme.LocalReduceTransparency
 import se.carlsmeister.strive.theme.StriveTheme
+import se.carlsmeister.strive.workout.NoRestAlerts
+import se.carlsmeister.strive.workout.RestAlerts
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.back_to_workout
@@ -63,10 +65,11 @@ internal fun boardShots(
     modes: List<Mode>,
     waitFor: String? = null,
     reduceTransparency: Boolean = false,
+    alerts: RestAlerts = NoRestAlerts,
     arrange: suspend ComposeUiTest.(AppGraph) -> Unit = {},
     content: @Composable () -> Unit,
 ) = inEnglish {
-    val graph = AppGraph(memoryDriver())
+    val graph = AppGraph(memoryDriver(), alerts)
     // A toast stays up through both modes' shots, and a removal it defers never lands (#42 P5).
     graph.toastHoldMillis = Long.MAX_VALUE
     try {

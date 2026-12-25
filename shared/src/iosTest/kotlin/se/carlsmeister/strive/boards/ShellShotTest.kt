@@ -44,7 +44,7 @@ class ShellShotTest {
     /** A two-minute rest 17 s in: the ring 103/120 full and 1:43. The Home behind is #71's (R3). */
     @Test
     fun wo17RestInDarkAndDarkHc() = boardShots("WO-17-rest", DarkModes, waitFor = "1:43",
-        arrange = { graph -> backOnTheTabs(); graph.rest.value = Rest(SampleData.now.toEpochMilliseconds() - 17_000, 120) }) { ShellBoard() }
+        arrange = { graph -> backOnTheTabs(); graph.resting.start(Rest(SampleData.now.toEpochMilliseconds() - 17_000, 120)) }) { ShellBoard() }
 
     /** Reduce Transparency: both bars one solid surface. The board's chevron is P3's deviation, the Home behind R3's. */
     @Test

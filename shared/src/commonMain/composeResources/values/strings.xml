@@ -264,7 +264,9 @@
     <string name="rest_shorter">15 seconds shorter</string>
     <string name="rest_longer">15 seconds longer</string>
     <string name="free_rest">Free rest</string>
+    <string name="rest_replaces">Replaces the rest running now</string>
     <string name="custom_time">Custom time…</string>
+    <string name="rest_start">Start</string>
     <string name="start_time">Start time</string>
     <string name="rest_hint">Minutes and seconds, such as 1:30</string>
     <string name="rest_change">Change rest after set %1$s</string>
@@ -285,4 +287,15 @@
     <string name="dock_warmup">%1$s · Warm-up</string>
     <string name="dock_drop">%1$s · Drop set</string>
     <string name="dock_rest_after">%1$s · Rest after set %2$d</string>
+    <string name="rest_is_over">Rest is over</string>
+    <string name="rest_next_set">%1$s · set %2$d of %3$d next</string>
+    <string name="rest_next">%1$s next</string>
+    <string name="rest_over_set">Rest over. Set %1$d is yours.</string>
+    <string name="rest_over">Rest over.</string>
+    <string name="rest_channel_over">Rest over</string>
+    <string name="notif_title">Get a buzz when rest is over</string>
+    <string name="notif_body">Even with the phone locked. Strive only notifies you about rest.</string>
+    <string name="notif_allow">Allow notifications</string>
+    <string name="not_now">Not now</string>
+    <string name="notif_off">Rest alerts are off. Turn on in Settings.</string>
 </resources>

@@ -42,6 +42,7 @@ import se.carlsmeister.strive.workout.without
 import se.carlsmeister.strive.workout.clock
 import se.carlsmeister.strive.workout.now
 import se.carlsmeister.strive.workout.rememberNow
+import se.carlsmeister.strive.workout.restLook
 import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.continue_workout
 import strive.shared.generated.resources.workout
@@ -70,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigationevent.NavigationEventInfo
@@ -159,9 +161,14 @@ internal fun <T> MutableList<T>.pop() {
 // feature has state worth restoring. Known case: leftOpen and started are plain remember too, so after a recreation a
 // workout the user had minimised reads as left open; rememberSaveable fixes that, but a restore after process death must
 // still show it as left open.
+/** The app over [graph]. [opening] asks for the open workout, from wherever the app is; [onOpened] answers, also when none is open. */
 @Composable
-fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph) {
+fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = CompositionLocalProvider(LocalAppGraph provides graph) {
     LaunchedEffect(graph) { graph.prepare() }
+    LifecycleStartEffect(graph) {
+        graph.resting.visible = true
+        onStopOrDispose { graph.resting.visible = false }
+    }
     StriveTheme {
         val root = remember { mutableStateListOf<Route>(Tabs) }
         // Held here, not in TabsScreen, which leaves the composition while a session is open.
@@ -184,14 +191,22 @@ fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph
                 }
             }
         }.collectAsState(null)
-        // Pushed once, however many taps reach it (the bar, Continue, Start).
+        // Pushed once, however many taps reach it (the bar, Continue, Start). A tap on the notification can come while the picker or
+        // the swap covers the workout: they close, so the workout never lies in the stack twice.
         fun showWorkout() {
             // The workout that was open when the app was killed, or when a restore or undo reopened the log, comes back with every
             // logged set, and says so once (WO-17-killed → WO-02-s16).
             if (leftOpen != null && leftOpen == open?.id) graph.toasts.show(WorkoutToast.Restored)
             started = true
             leftOpen = null
-            if (root.last() != ActiveWorkout) root += ActiveWorkout
+            if (ActiveWorkout in root) while (root.last() != ActiveWorkout) root.pop() else root += ActiveWorkout
+        }
+        // Before the first read an open workout looks like none.
+        LaunchedEffect(opening, started) {
+            if (opening && started) {
+                if (open != null) showWorkout()
+                onOpened()
+            }
         }
         val scope = rememberCoroutineScope()
         val name = stringResource(Res.string.workout)
@@ -293,7 +308,7 @@ private fun TabsScreen(
     val padding = PaddingValues(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(), bottom = stackHeight + gap)
     // The shell's one clock, ticking only while a workout is open; a second one kept UI tests from going idle.
     val now = if (open != null) rememberNow() else 0L
-    val rest by LocalAppGraph.current.rest.collectAsState()
+    val rest by LocalAppGraph.current.resting.running.collectAsState()
     // An exercise waiting on Undo is left out of the bar's count too.
     val hidden by LocalAppGraph.current.toasts.hidden.collectAsState()
 
@@ -363,11 +378,11 @@ private fun TabsScreen(
             open?.let { w ->
                 val back = stringResource(Res.string.back_to_workout)
                 val r = rest
-                val left = r?.left(now) ?: 0
-                when (barState(leftOpen, left)) {
+                when (barState(leftOpen, r != null)) {
                     BarState.LeftOpen -> WorkoutMiniBar(stringResource(Res.string.bar_left_open, w.name, clock((now - w.startedAt) / 1_000)),
                         stringResource(Res.string.tap_to_continue), back, onRestore)
-                    BarState.Resting -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore, rest = RestRing(left, r!!.seconds))
+                    BarState.Resting -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore,
+                        rest = RestRing(r!!.left(now), r.seconds, tone = restLook(r, now, null, StriveTheme.reduceMotion).tone))
                     BarState.Open -> WorkoutMiniBar(w.name, progress(w.without(hidden), now), back, onRestore)
                 }
             }
