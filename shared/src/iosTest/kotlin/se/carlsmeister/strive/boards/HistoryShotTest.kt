@@ -207,7 +207,7 @@ private suspend fun ComposeUiTest.openEdit(graph: AppGraph) {
     waitForIdle()
 }
 
-/** Last Monday's Push A, the newest one once today's is discarded. */
+/** Last Monday's Push A, the newest one. */
 private suspend fun monday(graph: AppGraph) = graph.sessions.history().first().first { it.name == "Push A" }.id
 
 /** Taps the one [button] on screen, once it is there. */

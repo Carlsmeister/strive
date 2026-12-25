@@ -1328,8 +1328,8 @@ glass with the 64 pt amber ring (#16 Q7).
 - Sketches and rejected options: `docs/design/17-strength/index.html`; the illustration style:
   `docs/design/17-strength/muscle-prompts.md`, `bench-press.jpg`.
 - Built screens: `workout/WorkoutScreen.kt`, `workout/Focus.kt`, `workout/Dock.kt`,
-  `workout/Rest.kt`, `workout/Parts.kt`, `workout/SummaryScreen.kt`, `workout/HistoryScreen.kt`,
-  `library/LibraryScreen.kt`, `library/LibraryFilter.kt`, `library/ExerciseScreen.kt`, `App.kt`.
+  `workout/Rest.kt`, `workout/Parts.kt`, `workout/SummaryScreen.kt`, `workout/EditScreen.kt`,
+  `workout/HistoryScreen.kt`, `library/LibraryScreen.kt`, `library/LibraryFilter.kt`, `library/ExerciseScreen.kt`, `App.kt`.
 - To render a sketch: copy `docs/design/` to a temp directory and serve it with
   `python3 -m http.server` (brief).
 
