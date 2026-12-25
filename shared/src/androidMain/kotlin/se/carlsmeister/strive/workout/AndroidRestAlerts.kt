@@ -9,7 +9,6 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
@@ -20,7 +19,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationCompat
-import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.CompletableDeferred
@@ -34,6 +32,8 @@ import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.free_rest
 import strive.shared.generated.resources.rest
 import strive.shared.generated.resources.rest_channel_over
+import java.io.File
+import java.io.IOException
 
 /** Each names a channel, and the one notification in it. */
 private const val COUNTDOWN = "rest"
@@ -42,7 +42,6 @@ private const val OVER = "rest_over"
 private const val TITLE = "title"
 private const val BODY = "body"
 private const val OPEN_WORKOUT = "open_workout"
-private const val ASKED = "asked"
 
 /** The launcher of the activity on screen and the answer waited for; main thread only. */
 private var launcher: ActivityResultLauncher<String>? = null
@@ -106,7 +105,7 @@ internal class AndroidRestAlerts(private val context: Context) : RestAlerts {
     }
 
     override suspend fun permission() =
-        notificationPermission(notifications.areNotificationsEnabled(), SDK_INT, preferences(context).getBoolean(ASKED, false))
+        notificationPermission(notifications.areNotificationsEnabled(), SDK_INT, askedFile(context).exists())
 
     @SuppressLint("InlinedApi") // called only after NotAsked, which needs API 33
     override suspend fun ask() = withContext(Dispatchers.Main) {
@@ -159,7 +158,7 @@ internal fun notificationPermission(enabled: Boolean, api: Int, asked: Boolean) 
 /** Called in every `onCreate`, in the same order: Android hands the dialog's answer to the activity that replaced the one that asked. */
 fun ComponentActivity.readyRestAlerts() {
     val own = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        preferences(this).edit { putBoolean(ASKED, true) }
+        try { askedFile(this).createNewFile() } catch (_: IOException) { } // a full disk: it asks again another time
         answer?.complete(granted)
     }
     launcher = own
@@ -167,14 +166,13 @@ fun ComponentActivity.readyRestAlerts() {
     lifecycle.addObserver(LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_DESTROY && launcher === own) launcher = null })
 }
 
-/** Asks for the workout if [intent] is a tap on a notification. The extra goes, so a rotation does not ask again. */
+/** Asks for the workout if [intent] is a tap on a notification. */
 fun openedFrom(context: Context, intent: Intent) {
-    if (!intent.hasExtra(OPEN_WORKOUT)) return
-    intent.removeExtra(OPEN_WORKOUT)
-    appHost(context).opening = true
+    if (intent.hasExtra(OPEN_WORKOUT)) appHost(context).opening = true
 }
 
-private fun preferences(context: Context): SharedPreferences = context.getSharedPreferences("rest_alerts", Context.MODE_PRIVATE)
+/** There once the dialog has been answered. Never backed up: a new install has not asked. */
+private fun askedFile(context: Context) = File(context.noBackupFilesDir, "notifications_asked")
 
 private fun notification(context: Context, channel: String, title: String?, body: String?) = NotificationCompat.Builder(context, channel)
     .setSmallIcon(R.drawable.ic_rest)
@@ -184,6 +182,7 @@ private fun notification(context: Context, channel: String, title: String?, body
 
 private fun openWorkout(context: Context): PendingIntent {
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
+        .setPackage(null) // as the app icon's intent, or the icon's next tap starts a second activity on top
         .putExtra(OPEN_WORKOUT, true)
         .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     return PendingIntent.getActivity(context, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

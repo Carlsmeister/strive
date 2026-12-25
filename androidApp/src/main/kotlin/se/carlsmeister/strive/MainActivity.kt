@@ -13,7 +13,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         readyRestAlerts()
-        openedFrom(this, intent)
+        // A rotation, a killed app and the recents list bring back the intent of an old tap; a new tap then comes to onNewIntent.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) openedFrom(this, intent)
 
         setContent {
             App(appHost(this))
