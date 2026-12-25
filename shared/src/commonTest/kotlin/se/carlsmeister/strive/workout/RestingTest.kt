@@ -340,6 +340,70 @@ class RestingTest {
     }
 
     @Test
+    fun theSecondsRestedAreStoredAgainAfterAMistakenLogIsUnTicked() = runTest {
+        val s = restingSetup()
+        s.log(1)
+        s.at(10_000)
+        s.log(2)
+        s.sessions.saveSet(s.bench().sets[1].copy(done = false))
+        s.at(120_000)
+        s.log(2)
+        assertEquals(120, s.actualRest(s.bench().sets[0].id))
+    }
+
+    @Test
+    fun aMistakenLogWithNoRestIsForgottenWhenAnotherSetIsLogged() = runTest {
+        val s = restingSetup()
+        s.log(1)
+        s.at(10_000)
+        s.save(s.bench().sets[1].copy(rest = 0, done = true))
+        s.sessions.saveSet(s.bench().sets[1].copy(done = false))
+        s.at(120_000)
+        s.log(3)
+        assertEquals(120, s.actualRest(s.bench().sets[0].id))
+    }
+
+    @Test
+    fun aMistakenLogInAnUnfinishedRoundIsForgotten() = runTest {
+        val s = restingSetup()
+        s.sessions.superset(s.bench().id, s.pull().id)
+        s.sessions.addSet(s.pull().id)
+        s.log(1)
+        s.save(s.pull().sets[0].copy(reps = 8, done = true))
+        s.at(10_000)
+        s.log(2)
+        s.sessions.saveSet(s.bench().sets[1].copy(done = false))
+        s.at(120_000)
+        s.log(2)
+        assertEquals(120, s.actualRest(s.pull().sets[0].id))
+    }
+
+    @Test
+    fun unTickingTheLastLogClearsTheSecondsItStored() = runTest {
+        val s = restingSetup()
+        s.log(1)
+        s.at(10_000)
+        s.log(2)
+        assertEquals(10, s.actualRest(s.bench().sets[0].id))
+        s.sessions.saveSet(s.bench().sets[1].copy(done = false))
+        runCurrent()
+        assertNull(s.actualRest(s.bench().sets[0].id))
+        assertNull(s.resting.running.value)
+    }
+
+    @Test
+    fun finishingKeepsTheSecondsRested() = runTest {
+        val s = restingSetup()
+        s.log(1)
+        s.at(10_000)
+        s.log(2)
+        val first = s.bench().sets[0].id
+        s.sessions.finish(s.workout, Finish.WithoutThem, s.clock())
+        runCurrent()
+        assertEquals(10, s.actualRest(first))
+    }
+
+    @Test
     fun theNotificationFollowsTheNextSet() = runTest {
         val s = restingSetup()
         s.log(1)

@@ -29,6 +29,12 @@ private const val RING_WITHIN_MS = 2_000L
 internal enum class RestPrompt { Ask, Denied }
 
 /**
+ * The latest rest after a set, kept once it ends or is skipped: the next log stores how long it really was. [before] is the one that
+ * waited until set [logged] was logged, and waits again if that set is un-ticked; only [rest] is stored.
+ */
+private data class Waiting(val rest: Rest? = null, val logged: Long? = null, val before: Rest? = null)
+
+/**
  * The one owner of the running rest (#43): it starts, changes and ends it, rings, tells the phone, and stores it so a killed app comes
  * back to it. Its own work on [scope] compares a rest before it ends it, so one started in between is left alone; calls from the UI
  * thread replace the rest outright.
@@ -44,8 +50,7 @@ internal class Resting(
     private val current = MutableStateFlow<Rest?>(null)
     val running: StateFlow<Rest?> = current.asStateFlow()
 
-    /** The latest rest after a set, kept once it ends or is skipped: the next log stores how long it really was. */
-    private val waiting = MutableStateFlow<Rest?>(null)
+    private val waiting = MutableStateFlow(Waiting())
 
     /** The latest write of a set; done once every one before it is too. Assigned before the rest it starts, so [sync] never misses it. */
     private var write: Job? = null
@@ -94,7 +99,7 @@ internal class Resting(
     /** Starts [rest] in place of the one running; one of 0 seconds or less starts none. */
     fun start(rest: Rest) {
         if (rest.seconds <= 0) return
-        if (rest.setId != null) waiting.value = rest
+        if (rest.setId != null) waiting.update { it.copy(rest = rest) }
         current.value = rest
     }
 
@@ -103,7 +108,7 @@ internal class Resting(
         val at = clock()
         val old = exercises.firstNotNullOfOrNull { e -> e.sets.firstOrNull { it.id == set.id } }
         val logged = set.done && old?.done != true
-        val rested = waiting.value?.takeIf { logged && it.setId != set.id }
+        val rested = waiting.value.rest?.takeIf { logged && it.setId != set.id }
         val before = write
         // Undispatched: the set is in the database's queue before this returns, ahead of a Finish or an un-tick that comes after it.
         write = scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -113,7 +118,7 @@ internal class Resting(
         }
         if (logged) {
             val after = exercises.map { e -> e.copy(sets = e.sets.map { if (it.id == set.id) set else it }) }
-            waiting.value = null
+            waiting.value = Waiting(logged = set.id, before = rested)
             // In a superset the rest starts once every set in the round is logged, in either order (choice 6); until then one running goes on.
             restAfterLogging(after, set.id)?.let {
                 val rest = Rest(at, restOf(it, defaultRest), it.id)
@@ -138,9 +143,9 @@ internal class Resting(
         // The phone still has the notice the killed app gave it.
         handedEnd = stored?.endsAt ?: 0
         if (stored != null && stored.endsAt > clock()) current.compareAndSet(null, stored)
-        waiting.compareAndSet(null, storedWaiting)
+        waiting.compareAndSet(Waiting(), Waiting(storedWaiting))
         scope.launch { current.collect { store(RUNNING_KEY, it) } }
-        scope.launch { waiting.collect { store(WAITING_KEY, it) } }
+        scope.launch { waiting.collect { store(WAITING_KEY, it.rest) } }
         scope.launch { current.collectLatest { rest -> if (rest != null) end(rest) } }
         scope.launch { combine(current, sessions.open(), hidden, recheck) { _, _, _, _ -> }.collect { sync() } }
     }
@@ -184,17 +189,27 @@ internal class Resting(
     private var blocked = false // it was not allowed then
     private var checked = 0
 
-    /** Ends a rest whose set is no longer logged, and keeps the phone's notice and the prompt in step with the rest and the workout. */
+    /**
+     * Ends a rest whose set is no longer logged, takes back the seconds the latest log stored if its set is not, and keeps the phone's
+     * notice and the prompt in step with the rest and the workout.
+     */
     private suspend fun sync() {
         // In this order: the rests first, then the write they came with, then a log that has it.
         val rest = current.value
         val waited = waiting.value
         write?.join()
         val workout = sessions.open().first()
-        fun holds(r: Rest) = workout != null &&
-            (r.setId == null || workout.exercises.any { e -> !e.skipped && e.sets.any { it.id == r.setId && it.done } })
-        if (waited != null && !holds(waited)) waiting.compareAndSet(waited, null)
-        val kept = rest?.takeIf(::holds)
+        fun holds(setId: Long?) = workout != null &&
+            (setId == null || workout.exercises.any { e -> !e.skipped && e.sets.any { it.id == setId && it.done } })
+        if (!holds(waited.logged)) {
+            val before = waited.before?.takeIf { holds(it.setId) }
+            // Cleared before it waits again, so a log that finds it waiting writes its seconds after this.
+            before?.setId?.let { sessions.setActualRest(it, null) }
+            waiting.compareAndSet(waited, Waiting(before))
+        } else if (waited.rest != null && !holds(waited.rest.setId)) {
+            waiting.compareAndSet(waited, waited.copy(rest = null))
+        }
+        val kept = rest?.takeIf { holds(it.setId) }
         if (kept == null) current.compareAndSet(rest, null)
 
         val checks = recheck.value

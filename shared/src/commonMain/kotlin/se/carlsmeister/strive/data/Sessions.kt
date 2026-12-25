@@ -204,8 +204,8 @@ internal interface Sessions {
 
     suspend fun setRestAll(sessionExerciseId: Long, seconds: Int)
 
-    /** Stores the seconds actually rested after the set (#43); [saveSet] leaves them as they are. */
-    suspend fun setActualRest(setId: Long, seconds: Int)
+    /** Stores the seconds actually rested after the set (#43), null for none recorded; [saveSet] leaves them as they are. */
+    suspend fun setActualRest(setId: Long, seconds: Int?)
 
     /** Puts the workout's exercises in this order; a superset moved apart is dissolved. */
     suspend fun reorder(sessionExerciseIds: List<Long>)
@@ -332,7 +332,7 @@ internal class SqlSessions(
 
     override suspend fun setRestAll(sessionExerciseId: Long, seconds: Int) = write { queries.setRestOf(seconds.toLong(), sessionExerciseId) }
 
-    override suspend fun setActualRest(setId: Long, seconds: Int) = write { queries.setActualRest(seconds.toLong(), setId) }
+    override suspend fun setActualRest(setId: Long, seconds: Int?) = write { queries.setActualRest(seconds?.toLong(), setId) }
 
     override suspend fun reorder(sessionExerciseIds: List<Long>) = write {
         queries.transaction {
