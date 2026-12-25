@@ -17,8 +17,9 @@ weight, an added warm-up taking the next rung of the ladder, and the gym's plate
 with Carl's defaults. The Settings screen that shows and edits them is #63.
 Backing up the log, restoring a backup and undoing a restore are built, from You (#95, ADR 0010),
 and not yet run on a phone.
-Not yet: the rest timer's lock-screen notification and Live Activity (#43), templates, hints,
-records, programmes, runs and export.
+The rest timer is rebuilt (#43, ADR 0011): one owner keeps the rest when the workout is minimised or
+the app is killed, and on both phones a notification says when it is over. Not yet run on a phone.
+Not yet: the rest's Live Activity (#97), templates, hints, records, programmes, runs and export.
 Home, Plan and You remain placeholders. Plan leads to the library, and You to History, backup,
 restore and its undo. Run still opens a placeholder.
 CI checks every pull request (#32). The design is prototyped in `docs/design/`.

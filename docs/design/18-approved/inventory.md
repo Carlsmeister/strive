@@ -131,7 +131,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   why, then the system dialog; a denied state with a way to Settings.
 - **States:** before asking; system dialog; granted; denied.
 - **Source:** #25 ("asks for permissions only when they are needed"), #43, #5, #52.
-- **Built:** not built.
+- **Built:** partly, notifications only: `workout/Resting.kt` (when to ask), `ui/Dialogs.kt` (PromptSheet),
+  `workout/Rest.kt` (RestAlertsOff). Not yet run on a phone. Not built: location, Apple Health.
 
 ### Strength workout
 
@@ -252,7 +253,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   seconds; ended (buzz, card leaves); hidden while the keypad is open; Reduce Motion (only the digits
   change).
 - **Source:** #16 Q7 (T5 in glass, K2); #17 Q10, Q17; #43.
-- **Built:** `workout/Rest.kt` (RestCard).
+- **Built:** `workout/Rest.kt` (RestCard), `workout/RestLook.kt` (its colours, ring and motion), `workout/WorkoutScreen.kt`
+  (RestOverlay: its way in and out), `workout/Resting.kt` (the rest's owner, ADR 0011).
 
 **WO-07 · Free rest menu**
 - **Purpose:** start a rest that no set started.
@@ -260,7 +262,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   "Custom time…", which opens a prompt ("Minutes and seconds, such as 1:30").
 - **States:** menu open; custom-time prompt; a rest already running (the choice replaces it).
 - **Source:** #17 Q17, choice 5.
-- **Built:** `workout/Rest.kt` (RestButton), `ui/Dialogs.kt` (TextPrompt).
+- **Built:** `workout/Rest.kt` (RestButton), `ui/Menus.kt` (GlassMenu), `ui/Dialogs.kt` (TextPrompt): the three states.
 
 **WO-08 · Workout menu**
 - **Purpose:** the workout's own settings.
@@ -362,7 +364,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   A tap opens the workout.
 - **States:** lock screen; banner while another app is open.
 - **Source:** #17 Q10; #43.
-- **Built:** not built.
+- **Built:** `workout/RestAlerts.kt` (its words), and in `shared/src/iosMain` and `androidMain` `workout/IosRestAlerts.kt` and
+  `workout/AndroidRestAlerts.kt`. Android also counts the rest down in a silent notification. Not yet run on a phone.
 
 **WO-19 · Live Activity: lock screen**
 - **Purpose:** the rest countdown on the lock screen, like the Clock app's timer.
@@ -370,14 +373,14 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   elapsed time.
 - **States:** counting; ended; workout open without rest (if the spike allows; else the activity
   ends with the rest); not available with a free Apple ID (the notification stands alone).
-- **Source:** #17 Q10, decision 33; #43 (a spike decides).
+- **Source:** #17 Q10, decision 33; #97 (a spike decides), split from #43.
 - **Built:** not built.
 
 **WO-20 · Live Activity: Dynamic Island**
 - **Purpose:** the same countdown in the Dynamic Island.
 - **Shows / actions:** compact (ring + "1:43"), minimal (ring), expanded (name, countdown, next set).
 - **States:** compact; minimal; expanded; ended.
-- **Source:** decision 33; #43.
+- **Source:** decision 33; #97, split from #43.
 - **Built:** not built.
 
 **WO-21 · Workout summary**
@@ -1116,7 +1119,7 @@ them. How far designs 2 and 3 may move the navigation is O-26.
   Carl scrolls, with − and +, and Skip set apart from them; a free rest from presets 0:30, 1:00,
   2:00, 3:00 or a custom time; no pause or reset; it ends with a sound and a buzz (Q17, #16 Q7).
 - A notification when rest ends with the phone locked; a Live Activity on the lock screen and in the
-  Dynamic Island, after a spike (Q10, decision 33, #43). Reduce Motion: only the digits change (#43).
+  Dynamic Island, after a spike (Q10, decision 33, #97). Reduce Motion: only the digits change (#43).
 
 **Summary, session detail, history**
 - Summary and session detail are one screen; from history Edit replaces Done (Q29).
