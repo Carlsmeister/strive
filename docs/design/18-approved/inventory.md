@@ -398,9 +398,9 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   Done returns to where the workout started.
 - **Source:** #17 Q28, Q29, choice 7 (U1 top + U3 exercises), decision 32 (no volume tile); #42, #46.
 - **Built:** partly: `workout/SummaryScreen.kt` (headline, tiles, RPE, note, folded exercises with their best set against last
-  time, editable start and end, the ISO week), `App.kt` (the push in). Not yet run on a phone or in a simulator. Not built:
-  records (shows "–", #46), the goal under Avg RIR, "Nailed it.", Save as template and Done → WO-22 (#44), week · block from
-  the programme (#47), the name in the headline (#63).
+  time, editable start and end, the ISO week), `App.kt` (the push in). Its flow and shot tests ran in the simulator on
+  2026-12-25. Not yet run on a phone. Not built: records (shows "–", #46), the goal under Avg RIR, "Nailed it.", Save as
+  template and Done → WO-22 (#44), week · block from the programme (#47), the name in the headline (#63).
 
 **WO-22 · Update template alert**
 - **Purpose:** carry a changed structure back into the template.
@@ -425,8 +425,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   every set as logged with badge, weight × reps @RIR, record stars and that day's exercise note.
 - **States:** strength workout; a run opens RU-05 instead; with records; with a note.
 - **Source:** #17 Q29, Q30; #14 inventory.
-- **Built:** partly: `workout/SummaryScreen.kt` (after = false), with Edit. Not yet run on a phone or in a simulator. Not
-  built: records (#46), the goal under Avg RIR (#44), week · block (#47), runs (#67).
+- **Built:** partly: `workout/SummaryScreen.kt` (after = false), with Edit. Its flow and shot tests ran in the simulator on
+  2026-12-25. Not yet run on a phone. Not built: records (#46), the goal under Avg RIR (#44), week · block (#47), runs (#67).
 
 **WO-25 · Session detail, editing**
 - **Purpose:** correct a past workout.
@@ -437,7 +437,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** editing; delete alert; unsaved changes on Cancel.
 - **Source:** #17 Q30.
 - **Built:** partly: `workout/EditScreen.kt`, over a copy of the workout until Done (ADR 0012), with the workout's own rows and
-  `workout/Dock.kt`. Not yet run on a phone or in a simulator. Not built: Save as template (#44), week · block (#47).
+  `workout/Dock.kt`. Its flow and shot tests ran in the simulator on 2026-12-25. Not yet run on a phone. Not built: Save as
+  template (#44), week · block (#47).
 
 **WO-26 · History**
 - **Purpose:** what Carl did, by week, like a diary.
@@ -451,8 +452,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   with an extra workout; long list.
 - **Source:** #17 Q44, Q47, choice 14 (H3, volume stays); #14 inventory; #18 (run rows).
 - **Built:** partly: `workout/HistoryScreen.kt` (segments, strength rows, weeks with their sums, first use).
-  Not yet run on a phone or in a simulator. Not built: runs and km (#67; Running says "No runs yet"), record stars (#46),
-  Extra (#47).
+  Its flow and shot tests ran in the simulator on 2026-12-25. Not yet run on a phone. Not built: runs and km (#67; Running
+  says "No runs yet"), record stars (#46), Extra (#47).
 
 ### Plan
 
