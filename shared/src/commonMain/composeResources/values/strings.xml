@@ -155,6 +155,15 @@
     <string name="started">Started</string>
     <string name="ended">Ended</string>
     <string name="week">Week %1$d</string>
+    <string name="week_row">Week</string>
+    <string name="change_end">Change end time</string>
+    <string name="nailed_it">Nailed it.</string>
+    <string name="off_script">Off-script.</string>
+    <string name="exercises_title">Exercises</string>
+    <string name="best_set">Best %1$s</string>
+    <string name="same_as_last">same as last</string>
+    <string name="vs_last">%1$s vs last</string>
+    <plurals name="delta_reps"><item quantity="one">%1$s rep</item><item quantity="other">%1$s reps</item></plurals>
     <string name="all_activities">All activities</string>
     <string name="start_a_workout">Start a workout</string>
     <string name="back_to_workout">Back to the workout</string>

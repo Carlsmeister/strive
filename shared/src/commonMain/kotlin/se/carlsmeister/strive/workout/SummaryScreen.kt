@@ -1,11 +1,16 @@
 package se.carlsmeister.strive.workout
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,30 +18,46 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -44,33 +65,67 @@ import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.data.SessionExercise
+import se.carlsmeister.strive.data.SetKind
+import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.Workout
+import se.carlsmeister.strive.data.WorkoutSet
+import se.carlsmeister.strive.data.defaultUnit
+import se.carlsmeister.strive.data.unitIn
 import se.carlsmeister.strive.library.kilos
+import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.Motion
-import se.carlsmeister.strive.theme.settle
+import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
-import se.carlsmeister.strive.ui.BackLabel
-import se.carlsmeister.strive.ui.CentredBar
+import se.carlsmeister.strive.theme.TextSizeUpTo
+import se.carlsmeister.strive.theme.calm
+import se.carlsmeister.strive.theme.win
+import se.carlsmeister.strive.ui.BarButton
+import se.carlsmeister.strive.ui.InputField
+import se.carlsmeister.strive.ui.ListBlock
+import se.carlsmeister.strive.ui.ListGroup
+import se.carlsmeister.strive.ui.ListRow
+import se.carlsmeister.strive.ui.NavBar
+import se.carlsmeister.strive.ui.NavText
 import se.carlsmeister.strive.ui.Segments
+import se.carlsmeister.strive.ui.Stat
+import se.carlsmeister.strive.ui.StatTiles
+import se.carlsmeister.strive.ui.listRow
 import strive.shared.generated.resources.Res
+import strive.shared.generated.resources.best_set
+import strive.shared.generated.resources.change_end
+import strive.shared.generated.resources.change_start
+import strive.shared.generated.resources.collapse
+import strive.shared.generated.resources.delta_reps
 import strive.shared.generated.resources.done
+import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.ended
+import strive.shared.generated.resources.exercises_title
+import strive.shared.generated.resources.expand
 import strive.shared.generated.resources.min_unit
 import strive.shared.generated.resources.months
+import strive.shared.generated.resources.nailed_it
+import strive.shared.generated.resources.note
+import strive.shared.generated.resources.off_script
 import strive.shared.generated.resources.rir_of
 import strive.shared.generated.resources.rpe_question
+import strive.shared.generated.resources.same_as_last
 import strive.shared.generated.resources.session_note
+import strive.shared.generated.resources.set_failure
 import strive.shared.generated.resources.started
 import strive.shared.generated.resources.tile_records
 import strive.shared.generated.resources.tile_rir
 import strive.shared.generated.resources.tile_sets
 import strive.shared.generated.resources.tile_time
+import strive.shared.generated.resources.vs_last
 import strive.shared.generated.resources.week
+import strive.shared.generated.resources.week_row
 import strive.shared.generated.resources.weekdays
+import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlin.time.Instant
 
@@ -84,95 +139,164 @@ internal fun dayHeading(t: LocalDateTime) =
     "${stringArrayResource(Res.array.weekdays)[t.dayOfWeek.isoDayNumber - 1]} ${t.day} ${stringArrayResource(Res.array.months)[t.month.number - 1]}"
 
 /**
- * The summary after a workout and the session detail from History, one screen (Q29; #17 choice 7, U1's top with U3's exercises):
- * the date, four tiles, RPE and the note, then the exercises folded to their best set, then the times. After a workout it ends in
- * Klar; from History, back names [parent]. Redigera comes when there is something to edit a past workout with.
+ * The summary after a workout (WO-21) and the session detail from History (WO-24), one screen: a headline, four tiles, RPE and the note,
+ * the exercises folded to their best set against last time's, then the times. [after] a workout it ends in Done and the times can be
+ * corrected; from History, back names [parent] and [onEdit] opens the edit. [fromTemplate] is a workout started from a template, which no
+ * workout is until #44.
  */
 @Composable
-internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, parent: String?, onClose: () -> Unit) {
+internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, parent: String?, onClose: () -> Unit, onEdit: () -> Unit = {},
+                           fromTemplate: Boolean = false) {
     val sessions = LocalAppGraph.current.sessions
     val workout by remember(id) { sessions.workout(id) }.collectAsState(null)
+    // Null until read, and nothing is drawn before it is: a comparison that came in late would move the rows.
+    val previous by remember(id) { sessions.previous(id) }.collectAsState(null)
+    val scope = rememberCoroutineScope()
     val space = StriveTheme.spacing
-    Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-        // The sides keep their size and the name takes what is left, so a long name cannot squeeze out back or Done.
-        CentredBar(
-            space.s8, Modifier.fillMaxWidth().padding(horizontal = space.s8).heightIn(min = StriveTheme.sizes.touch),
-            start = { Box { parent?.let { BackLabel(it, onClose) } } },
-            middle = { Text(workout?.name ?: "", style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            end = { Box { if (after) Button(onClose) { Text(stringResource(Res.string.done)) } } },
-        )
+    val scroll = rememberScrollState()
+    val scrolled by remember { derivedStateOf { scroll.value > 0 } }
+    // The time being corrected, by its prompt's title.
+    var correcting by remember { mutableStateOf<StringResource?>(null) }
+    // After a workout there is no shell whose glass source this screen is in, so it is its own, for the prompt's glass.
+    val haze = rememberHazeState()
+    val source = if (after) Modifier.hazeSource(haze).background(MaterialTheme.colorScheme.background) else Modifier
+    Column(Modifier.fillMaxSize().then(source).padding(top = padding.calculateTopPadding())) {
+        NavBar(if (after || scrolled) workout?.name.orEmpty() else "", back = parent, onBack = onClose, glassed = scrolled) {
+            if (after) BarButton(stringResource(Res.string.done), onClose, filled = true) else NavText(stringResource(Res.string.edit), onEdit)
+        }
         val w = workout ?: return@Column
+        val last = previous ?: return@Column
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = space.s16)
-                .padding(top = space.s8, bottom = padding.calculateBottomPadding() + space.s24),
-            verticalArrangement = Arrangement.spacedBy(space.s24),
-        ) { Summary(w) }
+            Modifier.verticalScroll(scroll).padding(horizontal = space.s16).padding(top = space.s8, bottom = padding.calculateBottomPadding() + space.s24),
+            verticalArrangement = Arrangement.spacedBy(space.s16),
+        ) { Summary(w, last, after, fromTemplate, onCorrect = { correcting = it }) }
+    }
+    val w = workout ?: return
+    val end = w.endedAt ?: return
+    correcting?.let { title ->
+        val start = title == Res.string.change_start
+        val at = if (start) w.startedAt else end
+        CompositionLocalProvider(LocalGlassSource provides haze) {
+            TimePrompt(stringResource(title), dayHeading(local(at)), at, onSave = { h, m ->
+                correcting = null
+                val zone = TimeZone.currentSystemDefault()
+                scope.launch {
+                    if (start) sessions.setStart(w.id, startAt(at, end, h, m, zone)) else sessions.setEnd(w.id, endAt(w.startedAt, h, m, zone, now()))
+                }
+            }, onDismiss = { correcting = null })
+        }
     }
 }
 
 @Composable
-private fun Summary(w: Workout) {
-    val sessions = LocalAppGraph.current.sessions
+private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, after: Boolean, fromTemplate: Boolean, onCorrect: (StringResource) -> Unit) {
+    val graph = LocalAppGraph.current
+    val sessions = graph.sessions
     val scope = rememberCoroutineScope()
     val space = StriveTheme.spacing
     val swedish = Locale.current.language == "sv"
+    val unit by remember { graph.settings.defaultUnit() }.collectAsState(WeightUnit.Kg)
     val start = local(w.startedAt)
-    val end = w.endedAt?.let(::local)
     val s = summary(w, now())
-    val week = stringResource(Res.string.week, isoWeek(start.date).second)
+    val moves = rememberEntrance(after)
 
-    Column(verticalArrangement = Arrangement.spacedBy(space.s4)) {
-        Text(dayHeading(start), style = MaterialTheme.typography.headlineSmall)
-        Text("${hhmm(start)}–${end?.let(::hhmm) ?: ""} · $week", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(
+        Modifier.padding(top = space.s4).graphicsLayer { alpha = moves[0].value; translationY = (1f - moves[0].value) * 8.dp.toPx() },
+        verticalArrangement = Arrangement.spacedBy(space.s4),
+    ) {
+        val headline = if (!after) dayHeading(start) else stringResource(if (fromTemplate) Res.string.nailed_it else Res.string.off_script)
+        // `.whead .name`: 700 28/34.
+        Text(headline, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium.board(), fontWeight = FontWeight.Bold)
+        DateLine(w, dateFirst = after)
     }
 
     // Snitt-RIR replaces volume (decision 32); with RIR on only some sets it says how many (#17 choice 7).
-    Row(horizontalArrangement = Arrangement.spacedBy(space.s8)) {
-        Tile(Res.string.tile_time, "${s.minutes}", unit = stringResource(Res.string.min_unit))
-        Tile(Res.string.tile_rir, s.rir?.let { kilos((it * 10).roundToLong() / 10.0, swedish) } ?: "–",
-            sub = if (s.rir != null && s.rirSets < s.sets) stringResource(Res.string.rir_of, s.rirSets, s.sets) else null)
-        Tile(Res.string.tile_sets, "${s.sets}")
-        Tile(Res.string.tile_records, "–") // records arrive with #46
-    }
+    StatTiles(
+        listOf(
+            Stat(stringResource(Res.string.tile_time), "${s.minutes}", unit = stringResource(Res.string.min_unit)),
+            Stat(stringResource(Res.string.tile_rir), s.rir?.let { kilos((it * 10).roundToLong() / 10.0, swedish) } ?: "–",
+                sub = if (s.rir != null && s.rirSets < s.sets) stringResource(Res.string.rir_of, s.rirSets, s.sets) else null),
+            Stat(stringResource(Res.string.tile_sets), "${s.sets}"),
+            Stat(stringResource(Res.string.tile_records), "–"), // records arrive with #46
+        ),
+        weights = listOf(1f, 1.3f, .8f, 1f),
+        // `m-pop` starts at .6 and unseen.
+        tile = { i -> Modifier.graphicsLayer { val p = moves[i + 1].value; alpha = p.coerceIn(0f, 1f); scaleX = .6f + .4f * p; scaleY = scaleX } },
+    )
 
-    Column(verticalArrangement = Arrangement.spacedBy(space.s8)) {
-        Text(stringResource(Res.string.rpe_question), style = MaterialTheme.typography.titleSmall)
-        Segments((1..10).map { "$it" }, w.rpe?.minus(1), onSelect = { i -> scope.launch { sessions.setRpe(w.id, i?.plus(1)) } })
+    ListGroup(stringResource(Res.string.rpe_question)) {
+        // Ten segments leave "10" room for half again its size.
+        TextSizeUpTo(1.5f) {
+            Segments((1..10).map { "$it" }, w.rpe?.minus(1), onSelect = { i -> scope.launch { sessions.setRpe(w.id, i?.plus(1)) } })
+        }
         var note by remember(w.id) { mutableStateOf(w.note) }
-        OutlinedTextField(
-            note, { note = it; scope.launch { sessions.setNote(w.id, it) } }, Modifier.fillMaxWidth(), minLines = 2,
-            placeholder = { Text(stringResource(Res.string.session_note)) },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        InputField(
+            note, { note = it; scope.launch { sessions.setNote(w.id, it) } }, Modifier.fillMaxWidth(), stringResource(Res.string.session_note),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), singleLine = false, areaHeight = 64.dp,
         )
     }
 
-    Block {
-        w.exercises.forEachIndexed { i, e ->
-            if (i > 0) Hairline()
-            ExerciseRow(e, swedish)
+    ListGroup(stringResource(Res.string.exercises_title)) {
+        val tags = tags(w.exercises)
+        ListBlock(w.exercises.map { e -> { ExerciseRow(e, tags[e.id], bestLine(e, last[e.exerciseId], e.unitIn(unit), swedish), swedish) } })
+    }
+
+    ListGroup(stringResource(Res.string.tile_time)) {
+        ListBlock(listOfNotNull(
+            { TimeRow(stringResource(Res.string.started), w.startedAt, if (after) ({ onCorrect(Res.string.change_start) }) else null) },
+            w.endedAt?.let { end -> { TimeRow(stringResource(Res.string.ended), end, if (after) ({ onCorrect(Res.string.change_end) }) else null) } },
+            { ListRow(stringResource(Res.string.week_row), Modifier.semantics(mergeDescendants = true) {}, value = "${isoWeek(start.date).second}") },
+        ))
+    }
+}
+
+/**
+ * MO-finish: how far in the headline (first) and the four tiles are, 0 to 1, and the success haptic as the first tile comes. It plays once,
+ * [after] a workout; otherwise, and under Reduce Motion, all is in place at once. Reduce Motion keeps the haptic.
+ */
+@Composable
+private fun rememberEntrance(after: Boolean): List<Animatable<Float, AnimationVector1D>> {
+    var played by rememberSaveable { mutableStateOf(!after) }
+    val reduceMotion = StriveTheme.reduceMotion
+    val haptics = LocalHapticFeedback.current
+    val moves = remember { List(5) { Animatable(if (played || reduceMotion) 1f else 0f) } }
+    LaunchedEffect(Unit) {
+        if (played) return@LaunchedEffect
+        played = true
+        launch { delay(100); moves[0].animateTo(1f, Motion.fade()) }
+        for (i in 1..4) launch { delay(250L + 50 * i); moves[i].animateTo(1f, Motion.win()) }
+        delay(300)
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+    }
+    return moves
+}
+
+/**
+ * `.whead .meta`: when the workout was. With [dateFirst] the day, then the clock times; else, under a headline that is the day, the times,
+ * then the ISO week.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun DateLine(w: Workout, dateFirst: Boolean) {
+    val start = local(w.startedAt)
+    val times = "${hhmm(start)}–${w.endedAt?.let { hhmm(local(it)) } ?: ""}"
+    val day = if (dateFirst) dayHeading(start) else stringResource(Res.string.week, isoWeek(start.date).second)
+    val parts = listOf(Glyph.Calendar to day, Glyph.Clock to times)
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        for ((glyph, text) in if (dateFirst) parts else parts.reversed()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                Glyph(glyph, 16.dp, color = grey, stroke = 1.8f)
+                Text(text, style = MaterialTheme.typography.bodyMedium.board(), color = grey)
+            }
         }
     }
-
-    Block {
-        InfoRow(stringResource(Res.string.started), hhmm(start))
-        Hairline()
-        InfoRow(stringResource(Res.string.ended), end?.let(::hhmm) ?: "–")
-    }
 }
 
+/** A start or end time: with an [onClick] a chip that opens its prompt, else plain text. A screen reader reads the row as one. */
 @Composable
-private fun androidx.compose.foundation.layout.RowScope.Tile(label: StringResource, value: String, unit: String? = null, sub: String? = null) = Column(
-    Modifier.weight(1f).background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large).padding(StriveTheme.spacing.s8),
-    verticalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s4),
-) {
-    Text(stringResource(label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-    // The value large, its unit small (#16 D1), so a long value wraps rather than losing the unit.
-    Text(buildAnnotatedString {
-        append(value)
-        unit?.let { withStyle(MaterialTheme.typography.labelMedium.toSpanStyle()) { append(" $it") } }
-    }, style = MaterialTheme.typography.titleLarge, maxLines = 2)
-    sub?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-}
+internal fun TimeRow(label: String, time: Long, onClick: (() -> Unit)?) =
+    ListRow(label, Modifier.semantics(mergeDescendants = true) {}, value = hhmm(local(time)), chip = onClick != null, onClick = onClick)
 
 @Composable
 internal fun Block(content: @Composable () -> Unit) =
@@ -181,49 +305,77 @@ internal fun Block(content: @Composable () -> Unit) =
 @Composable
 internal fun Hairline() = HorizontalDivider(Modifier.padding(start = StriveTheme.spacing.s16), StriveTheme.borders.hairline, MaterialTheme.colorScheme.outlineVariant)
 
+/** "Best 82.5 × 8 · ↑ +2.5 kg vs last", without its RIR; the best set alone when there is no last time, null without a best set. */
 @Composable
-private fun InfoRow(label: String, value: String) = Row(
-    Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch).padding(horizontal = StriveTheme.spacing.s16),
-    verticalAlignment = Alignment.CenterVertically,
-) {
-    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    Text(value, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun bestLine(e: SessionExercise, last: List<WorkoutSet>?, unit: WeightUnit, swedish: Boolean): String? {
+    val set = bestSet(e.sets, e.type) ?: return null
+    val best = stringResource(Res.string.best_set, setText(set.copy(rir = null), e.type, swedish))
+    val versus = versusLast(e.sets, last, e.type) ?: return best
+    val change = versus.change(swedish)
+    val by = when (versus.measure) {
+        null -> return "$best · ${stringResource(Res.string.same_as_last)}"
+        Measure.Weight -> "$change ${stringResource(unit.label)}"
+        Measure.Reps -> pluralStringResource(Res.plurals.delta_reps, abs(versus.by).toInt(), change)
+        Measure.Metres -> "$change m"
+        Measure.Seconds -> change
+    }
+    return "$best · ${stringResource(Res.string.vs_last, by)}"
 }
 
-/** One row per exercise with its best set, folded; a tap shows every set as logged (U3). */
+/** One row per exercise with its [best] line and its superset's [letter], folded; a tap shows every set as logged and the day's note. */
 @Composable
-private fun ExerciseRow(e: SessionExercise, swedish: Boolean) {
-    var open by remember(e.id) { mutableStateOf(false) }
+private fun ExerciseRow(e: SessionExercise, letter: String?, best: String?, swedish: Boolean) {
+    var open by rememberSaveable(e.id) { mutableStateOf(false) }
     val space = StriveTheme.spacing
-    Column(Modifier.animateContentSize(if (StriveTheme.reduceMotion) Motion.fade() else Motion.settle())) {
+    val type = MaterialTheme.typography
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(Modifier.animateContentSize(if (StriveTheme.reduceMotion) snap() else Motion.calm(IntSize.VisibilityThreshold))) {
         Row(
-            Modifier.fillMaxWidth().clickable { open = !open }.heightIn(min = StriveTheme.sizes.touch)
-                .padding(horizontal = space.s16, vertical = space.s8),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(space.s8),
+            Modifier.listRow({ open = !open }, label = stringResource(if (open) Res.string.collapse else Res.string.expand, e.name)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(e.name, style = MaterialTheme.typography.bodyLarge)
-                bestSet(e.sets, e.type)?.let { Text(setText(it, e.type, swedish), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            }
-            Chevron(down = open, color = MaterialTheme.colorScheme.onSurfaceVariant, size = androidx.compose.ui.unit.Dp(12f))
-        }
-        if (open) {
-            e.sets.forEachIndexed { i, set ->
-                Row(
-                    Modifier.fillMaxWidth().padding(start = space.s32, end = space.s16, bottom = space.s8),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12),
-                ) {
-                    Box(Modifier.size(space.s24).background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape), contentAlignment = Alignment.Center) {
-                        Text("${i + 1}", style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
-                    }
-                    Text(setText(set, e.type, swedish), style = MaterialTheme.typography.bodyMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    letter?.let { Tag(it, Modifier.padding(end = 6.dp)) }
+                    Text(e.name, style = type.bodyLarge.board())
                 }
+                best?.let { Text(it, style = type.bodySmall.board(), color = grey) }
             }
-            if (e.note.isNotEmpty()) {
-                Text(e.note, Modifier.padding(start = space.s32, end = space.s16, bottom = space.s8), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Icon(if (open) StriveIcons.Down else StriveIcons.ChevR, contentDescription = null, Modifier.size(16.dp), tint = grey)
         }
+        if (open) Column(Modifier.padding(start = space.s32, end = space.s16, bottom = space.s12), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val badges = badges(e.sets)
+            e.sets.forEachIndexed { i, set -> SetLine(set, badges[i], setText(set.copy(rir = null), e.type, swedish)) }
+            if (e.note.isNotEmpty()) ExerciseNote(stringResource(Res.string.note), e.note, Modifier.padding(start = 38.dp, top = space.s4))
+        }
+    }
+}
+
+/** `.hset`: a set as logged, its [badge] in its kind's colour, its [values], and its RIR in grey. */
+@Composable
+private fun SetLine(set: WorkoutSet, badge: String, values: String) {
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val rir = set.rir?.let { " @$it" }.orEmpty()
+    // A badge's letter and colour say nothing to a screen reader, so the line names the kind.
+    val spoken = when (set.kind) {
+        SetKind.Normal -> null
+        SetKind.Failure -> stringResource(Res.string.set_failure, badge)
+        else -> stringResource(set.kind.label)
+    }?.let { "$it, $values$rir" }
+    Row(
+        Modifier.heightIn(min = 26.dp).semantics(mergeDescendants = true) { spoken?.let { contentDescription = it } },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8),
+    ) {
+        Box(Modifier.widthIn(min = 30.dp)) {
+            Box(
+                Modifier.sizeIn(minWidth = 26.dp, minHeight = 22.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(7.dp)),
+                contentAlignment = Alignment.Center,
+            ) { Text(badge, style = type.bodySmall.board(), fontWeight = FontWeight.SemiBold, color = set.kind.tint) }
+        }
+        Text(buildAnnotatedString {
+            append(values)
+            withStyle(SpanStyle(color = colors.onSurfaceVariant)) { append(rir) }
+        }, style = type.bodyMedium.board())
     }
 }

@@ -98,6 +98,16 @@ internal fun versus(best: WorkoutSet, last: WorkoutSet, type: ExerciseType): Ver
         ?: Versus(null, 0.0, better = false)
 }
 
+/** The best of [sets] against the best of [last] time's; null when either has none, as for an exercise done for the first time. */
+internal fun versusLast(sets: List<WorkoutSet>, last: List<WorkoutSet>?, type: ExerciseType): Versus? {
+    return versus(bestSet(sets, type) ?: return null, bestSet(last.orEmpty(), type) ?: return null, type)
+}
+
+/** "↑ +2.5", "↓ −1", or "↑ −0:05" for a faster carry: the arrow says better or worse, the sign more or less. */
+internal fun Versus.change(swedish: Boolean): String =
+    (if (better) "↑ " else "↓ ") + (if (by > 0) "+" else "−") +
+        if (measure == Measure.Seconds) clock(abs(by).toLong()) else kilos(abs(by), swedish)
+
 /**
  * How a value differs from last time's, as a planned weight does ("upp 2,5 kg"), null when they are equal or either is missing. Until the
  * progression rule (#45) has template rep ranges to judge by, this is only the difference.

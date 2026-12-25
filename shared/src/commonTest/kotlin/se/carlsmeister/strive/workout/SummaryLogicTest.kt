@@ -62,6 +62,23 @@ class SummaryLogicTest {
     }
 
     @Test
+    fun anExerciseDoneForTheFirstTimeHasNothingToCompareWith() {
+        fun lifted(last: List<WorkoutSet>?) = versusLast(listOf(set(80.0, 8)), last, ExerciseType.WeightReps)
+        assertNull(lifted(null))
+        assertNull(lifted(listOf(set(40.0, 10, kind = SetKind.Warmup))))
+        assertEquals(Versus(Measure.Weight, 2.5, true), lifted(listOf(set(77.5, 8), set(70.0, 8))))
+    }
+
+    @Test
+    fun theArrowSaysBetterOrWorseAndTheSignMoreOrLess() {
+        assertEquals("↑ +2.5", Versus(Measure.Weight, 2.5, better = true).change(swedish = false))
+        assertEquals("↑ +2,5", Versus(Measure.Weight, 2.5, better = true).change(swedish = true))
+        assertEquals("↓ −1", Versus(Measure.Reps, -1.0, better = false).change(swedish = false))
+        assertEquals("↑ −0:05", Versus(Measure.Seconds, -5.0, better = true).change(swedish = false))
+        assertEquals("↓ −20", Versus(Measure.Metres, -20.0, better = false).change(swedish = false))
+    }
+
+    @Test
     fun noSetsGiveNoBestSet() = assertNull(bestSet(emptyList(), ExerciseType.WeightReps))
 
     @Test

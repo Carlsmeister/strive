@@ -43,7 +43,6 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import androidx.compose.material3.ButtonDefaults
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -231,7 +230,12 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import strive.shared.generated.resources.best_set
+import strive.shared.generated.resources.change_end
+import strive.shared.generated.resources.ended
+import strive.shared.generated.resources.week_row
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 import kotlin.test.Test
@@ -1019,12 +1023,45 @@ class FlowTest {
         shot("05-summary")
         tapSegment("7") // RPE
         waitUntilTrue { graph.sessions.history().first().single().rpe == 7 }
+        see(s(Res.string.best_set, "80 × 8")) // done for the first time: its best set alone, no comparison
+        gone(hasText("80 × 8"))
         tap("Bench Press BB") // the folded exercise opens to its sets
-        test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasText("80 × 8")).fetchSemanticsNodes().size >= 2 }
+        see("80 × 8")
         shot("05b-summary-open")
         tap(s(Res.string.done))
         seeDesc(s(Res.string.tab_start))
         assertNull(graph.sessions.open().first())
+    }
+
+    @Test
+    fun theSummaryComparesWithLastTime() = inEnglish {
+        flow {
+            for (weight in listOf("80", "82.5")) {
+                startWorkout()
+                addExercises("Bench Press BB")
+                logFirstSet(weight, "8")
+                tap(s(Res.string.finish))
+                see(s(Res.string.done))
+                if (weight == "82.5") see("Best 82.5 × 8 · ↑ +2.5 kg vs last") else tap(s(Res.string.done))
+            }
+            shot("05c-summary-compared")
+        }
+    }
+
+    @Test
+    fun theEndTimeCanBeCorrected() = startedAt(12, 0) {
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        graph.sessions.setStart(open().id, onTheDay(11, 0))
+        tap(s(Res.string.finish))
+        see("60") // the Time tile's minutes
+        tap(s(Res.string.ended))
+        see(s(Res.string.change_end))
+        shot("05d-end-time")
+        pickTime("11", "30")
+        gone(hasText(s(Res.string.change_end))) // the sheet's wheels hold a "30" of their own
+        waitUntilTrue { graph.sessions.history().first().single().endedAt == onTheDay(11, 30) }
+        see("30")
     }
 
     @Test
@@ -1934,7 +1971,7 @@ class FlowTest {
         tap(s(Res.string.log_next))
         waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 9 && it.weight == 10.0 } }
         tap(s(Res.string.finish))
-        see("+10 × 9")
+        see(s(Res.string.best_set, "+10 × 9"))
     }
 
     /** A carry's three values, walked with Next and read on the summary and in History (#93). */
@@ -1953,12 +1990,12 @@ class FlowTest {
         tap(s(Res.string.log_next))
         waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.weight == 28.0 && it.metres == 40.0 && it.seconds == 45 } }
         tap(s(Res.string.finish))
-        see("28 × 40 m · 0:45")
+        see(s(Res.string.best_set, "28 × 40 m · 0:45"))
         tap(s(Res.string.done))
         tap(s(Res.string.tab_you))
         tap(s(Res.string.all_activities))
         tap(s(Res.string.workout))
-        see("28 × 40 m · 0:45")
+        see(s(Res.string.best_set, "28 × 40 m · 0:45"))
     }
 
     @Test
@@ -2230,9 +2267,11 @@ class FlowTest {
         waitUntilTrue { open().startedAt == onTheDay(17, 26) }
     }
 
-    /** A workout started with [wallClock] standing at 17:26 on Monday 9 November, in the simulator's zone. */
-    private fun startedAt1726(block: suspend Flow.() -> Unit) = flow {
-        val now = Instant.fromEpochMilliseconds(onTheDay(17, 26))
+    private fun startedAt1726(block: suspend Flow.() -> Unit) = startedAt(17, 26, block)
+
+    /** A workout started with [wallClock] standing at [hour]:[minute] on Monday 9 November, in the simulator's zone. */
+    private fun startedAt(hour: Int, minute: Int, block: suspend Flow.() -> Unit) = flow {
+        val now = Instant.fromEpochMilliseconds(onTheDay(hour, minute))
         wallClock = object : Clock {
             override fun now() = now
         }
@@ -2247,11 +2286,16 @@ class FlowTest {
     private fun onTheDay(hour: Int, minute: Int) =
         LocalDateTime(2026, 11, 9, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
 
-    /** Change start time from the workout's menu: the hour and minute rows tapped on their wheels, then Save. */
+    /** Change start time from the workout's menu. */
     private suspend fun Flow.changeStart(hour: String, minute: String) {
         tap(s(Res.string.workout))
         tap(s(Res.string.change_start))
         shot("17-start-time")
+        pickTime(hour, minute)
+    }
+
+    /** The open time sheet's hour and minute rows tapped on their wheels, then Save. */
+    private suspend fun Flow.pickTime(hour: String, minute: String) {
         for ((column, value) in listOf(s(Res.string.hour) to hour, s(Res.string.minute) to minute)) {
             val row = wheelRow(column, value)
             // A row off the wheel's five is scrolled into view first; a row in view is only tapped.
@@ -2712,10 +2756,8 @@ class FlowTest {
         see(s(Res.string.done))
         shot("25-long-name-summary")
         val touch = with(test.density) { 44.dp.toPx() }
-        // Done is a Material button: never squeezed below its own size, which Material pads out to a 48 dp touch.
-        val (minWidth, minHeight) = with(test.density) { ButtonDefaults.MinWidth.toPx() to ButtonDefaults.MinHeight.toPx() }
         val done = test.onNode(hasText(s(Res.string.done)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        assertTrue(done.width >= minWidth && done.height >= minHeight, "Done at its full size: $done")
+        assertTrue(done.width >= touch && done.height >= touch, "Done a full touch in size: $done")
         tap(s(Res.string.done))
         seeDesc(s(Res.string.tab_start))
         tap(s(Res.string.tab_you))
@@ -2734,13 +2776,15 @@ class FlowTest {
         startWorkout()
         addExercises("Bench Press BB")
         logFirstSet("80", "8")
+        val id = open().id
+        graph.sessions.setNote(id, LONG_NOTE)
         tap(s(Res.string.finish))
         tap(s(Res.string.done))
         tap(s(Res.string.tab_you))
         tap(s(Res.string.all_activities))
         tap(s(Res.string.workout))
         backReads(s(Res.string.all_activities))
-        val id = graph.sessions.history().first().single().id
+        scrollTheDetail()
         // Each name has room between the back label and the bar's end, so none is cut to the room a centred title would have.
         val drawn = listOf("Workout", "Överkropp A", "Överkropp tung A").associateWith { name ->
             graph.sessions.rename(id, name)
@@ -2761,6 +2805,7 @@ class FlowTest {
         logFirstSet("80", "8")
         val name = "Push A, heavy upper body"
         graph.sessions.rename(open().id, name)
+        graph.sessions.setNote(open().id, LONG_NOTE)
         tap(s(Res.string.finish))
         tap(s(Res.string.done))
         tap(s(Res.string.tab_you))
@@ -2768,6 +2813,9 @@ class FlowTest {
         tap(name)
         val parent = s(Res.string.all_activities)
         backReads(parent)
+        gone(hasText(name)) // the date is the headline; the name joins the bar once scrolled
+        scrollTheDetail()
+        see(name)
         shot("24-long-name-detail")
         val text = test.onNode(hasText(parent) and hasAnyAncestor(hasTestTag("back")), useUnmergedTree = true).fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
@@ -2817,6 +2865,9 @@ class FlowTest {
 
 private const val TIMEOUT = 10_000L
 private const val IDLE_TIMEOUT = 60_000L
+
+/** Forty lines, so a workout of one exercise scrolls on the tests' tall screen. */
+private val LONG_NOTE = "Sov 7 h.\n".repeat(40)
 
 /**
  * A one-line text's drawn width and the width it was allowed. A text cut short fills its allowance exactly; one drawn whole is
@@ -2987,6 +3038,12 @@ private class Flow(
     }
 
     fun tapBack() = tapLast(hasTestTag("back"))
+
+    /** Scrolls a session detail to its Week row; the workout needs [LONG_NOTE] to be taller than the screen. */
+    suspend fun scrollTheDetail() {
+        test.onNode(hasText(s(Res.string.week_row))).performScrollTo()
+        idle()
+    }
 
     /** The tab bar's tab labelled [label]. */
     fun tab(label: String) = test.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))

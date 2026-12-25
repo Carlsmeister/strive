@@ -857,9 +857,9 @@ private fun ExerciseHeader(
 
 /** `.exnote` with its bold label: "Plan Skulderbladen ihop.", "Previous Kändes stark idag." */
 @Composable
-private fun ExerciseNote(label: String, text: String) {
+internal fun ExerciseNote(label: String, text: String, modifier: Modifier = Modifier) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val style = MaterialTheme.typography.bodySmall.board()
         Text(label, Modifier.alignByBaseline(), style = style.sized(12.sp, 16.sp), fontWeight = FontWeight.SemiBold, color = grey)
         Text(text, Modifier.alignByBaseline(), style = style, color = grey)

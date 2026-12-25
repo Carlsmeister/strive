@@ -5,6 +5,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -30,6 +31,7 @@ import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.name_time
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.theme.Motion
+import se.carlsmeister.strive.theme.calm
 import se.carlsmeister.strive.theme.settle
 import se.carlsmeister.strive.workout.HistoryScreen
 import se.carlsmeister.strive.workout.BarState
@@ -71,6 +73,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
@@ -149,6 +152,12 @@ private fun rise(reduceMotion: Boolean): Map<String, Any> {
     return NavDisplay.transitionSpec { enter togetherWith ExitTransition.KeepUntilTransitionsFinished } +
         NavDisplay.popTransitionSpec { EnterTransition.None togetherWith exit } +
         NavDisplay.predictivePopTransitionSpec { EnterTransition.None togetherWith exit }
+}
+
+/** MO-finish: the summary pushes in from the right over the workout, and fades in under Reduce Motion. */
+private fun pushIn(reduceMotion: Boolean): Map<String, Any> {
+    val enter = if (reduceMotion) fadeIn(Motion.fade()) else slideInHorizontally(Motion.calm(IntOffset.VisibilityThreshold)) { it }
+    return NavDisplay.transitionSpec { enter togetherWith ExitTransition.KeepUntilTransitionsFinished }
 }
 
 // removeAt, not removeLast: on Android below 15 removeLast binds to a Java method that does not exist.
@@ -278,7 +287,13 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 pick = { swap(it.single()) })
                         }
                     }
-                    is Finished -> NavEntry(route) { Page { SummaryScreen(route.id, safe, after = true, parent = null, onClose = { root.pop() }) } }
+                    is Finished -> NavEntry(route, metadata = pushIn(reduceMotion)) {
+                        // The calm spring overshoots by a tenth: the page reaches that far past its right edge, so the workout never shows there.
+                        val background = MaterialTheme.colorScheme.background
+                        Box(Modifier.drawBehind { drawRect(background, size = size.copy(width = size.width * 1.1f)) }) {
+                            Page { SummaryScreen(route.id, safe, after = true, parent = null, onClose = { root.pop() }) }
+                        }
+                    }
                 }
             },
         )
