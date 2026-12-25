@@ -320,8 +320,8 @@ internal fun WorkoutMenu(w: Workout, large: Boolean, nowMs: Long) {
             prompt = null
             scope.launch { sessions.setNote(w.id, n) }
         }, onDismiss = { prompt = null })
-        "start" -> TimePrompt(stringResource(Res.string.change_start), stringResource(Res.string.start_caption, dayHeading(local(w.startedAt))),
-            w.startedAt, onSave = { h, m ->
+        "start" -> TimePrompt(stringResource(Res.string.change_start),
+            caption = { _, _ -> stringResource(Res.string.start_caption, dayHeading(local(w.startedAt))) }, w.startedAt, onSave = { h, m ->
             prompt = null
             scope.launch { sessions.setStart(w.id, withTime(w.startedAt, h, m, TimeZone.currentSystemDefault(), nowMs)) }
         }, onDismiss = { prompt = null })
@@ -330,16 +330,16 @@ internal fun WorkoutMenu(w: Workout, large: Boolean, nowMs: Long) {
 
 /**
  * WO-08-time: a workout's start or end as an hour and a minute on two wheels, opened on [at]. Which day the picked time falls on is the
- * caller's: `withTime`, `startAt` or `endAt`.
+ * caller's: `withTime`, `startAt` or `endAt`; [caption] is given the hour and minute on the wheels, so it can name that day before Save.
  */
 @Composable
-internal fun TimePrompt(title: String, caption: String?, at: Long, onSave: (Int, Int) -> Unit, onDismiss: () -> Unit) {
+internal fun TimePrompt(title: String, caption: @Composable (Int, Int) -> String, at: Long, onSave: (Int, Int) -> Unit, onDismiss: () -> Unit) {
     val time = local(at)
     var hour by remember { mutableStateOf(time.hour) }
     var minute by remember { mutableStateOf(time.minute) }
     HeaderSheet(title, onDismiss, cancel = stringResource(Res.string.cancel), done = stringResource(Res.string.save),
         onDone = { onSave(hour, minute) }) {
-        if (caption != null) Text(caption, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall.board(),
+        Text(caption(hour, minute), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall.board(),
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Row(Modifier.padding(top = 8.dp, bottom = 12.dp)) {
             Wheel(Hours, hour, { hour = it }, stringResource(Res.string.hour), alignEnd = true, Modifier.weight(1f))

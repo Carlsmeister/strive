@@ -149,7 +149,7 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
                            fromTemplate: Boolean = false) {
     val sessions = LocalAppGraph.current.sessions
     val workout by remember(id) { sessions.workout(id) }.collectAsState(null)
-    // Null until read, and nothing is drawn before it is: a comparison that came in late would move the rows.
+    // Null until read, and nothing under the bar is drawn before it is: a comparison that came in late would move the rows.
     val previous by remember(id) { sessions.previous(id) }.collectAsState(null)
     val scope = rememberCoroutineScope()
     val space = StriveTheme.spacing
@@ -176,13 +176,12 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
     correcting?.let { title ->
         val start = title == Res.string.change_start
         val at = if (start) w.startedAt else end
+        val zone = TimeZone.currentSystemDefault()
+        fun picked(h: Int, m: Int) = if (start) startAt(at, end, h, m, zone) else endAt(w.startedAt, h, m, zone, now())
         CompositionLocalProvider(LocalGlassSource provides haze) {
-            TimePrompt(stringResource(title), dayHeading(local(at)), at, onSave = { h, m ->
+            TimePrompt(stringResource(title), caption = { h, m -> dayHeading(local(picked(h, m))) }, at, onSave = { h, m ->
                 correcting = null
-                val zone = TimeZone.currentSystemDefault()
-                scope.launch {
-                    if (start) sessions.setStart(w.id, startAt(at, end, h, m, zone)) else sessions.setEnd(w.id, endAt(w.startedAt, h, m, zone, now()))
-                }
+                scope.launch { if (start) sessions.setStart(w.id, picked(h, m)) else sessions.setEnd(w.id, picked(h, m)) }
             }, onDismiss = { correcting = null })
         }
     }
@@ -214,10 +213,10 @@ private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, after: Boolea
     StatTiles(
         listOf(
             Stat(stringResource(Res.string.tile_time), "${s.minutes}", unit = stringResource(Res.string.min_unit)),
-            Stat(stringResource(Res.string.tile_rir), s.rir?.let { kilos((it * 10).roundToLong() / 10.0, swedish) } ?: "–",
+            Stat(stringResource(Res.string.tile_rir), s.rir?.let { kilos((it * 10).roundToLong() / 10.0, swedish) },
                 sub = if (s.rir != null && s.rirSets < s.sets) stringResource(Res.string.rir_of, s.rirSets, s.sets) else null),
             Stat(stringResource(Res.string.tile_sets), "${s.sets}"),
-            Stat(stringResource(Res.string.tile_records), "–"), // records arrive with #46
+            Stat(stringResource(Res.string.tile_records), null), // records arrive with #46
         ),
         weights = listOf(1f, 1.3f, .8f, 1f),
         // `m-pop` starts at .6 and unseen.

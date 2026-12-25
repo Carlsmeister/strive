@@ -235,6 +235,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import strive.shared.generated.resources.best_set
 import strive.shared.generated.resources.change_end
 import strive.shared.generated.resources.ended
+import strive.shared.generated.resources.started
 import strive.shared.generated.resources.week_row
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -1062,6 +1063,58 @@ class FlowTest {
         gone(hasText(s(Res.string.change_end))) // the sheet's wheels hold a "30" of their own
         waitUntilTrue { graph.sessions.history().first().single().endedAt == onTheDay(11, 30) }
         see("30")
+    }
+
+    @Test
+    fun aStartCorrectedFromTheSummaryLeavesTheEnd() = startedAt(12, 0) {
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        graph.sessions.setStart(open().id, onTheDay(11, 0))
+        tap(s(Res.string.finish))
+        tap(s(Res.string.started))
+        see(s(Res.string.change_start))
+        pickTime("10", "30")
+        waitUntilTrue { graph.sessions.history().first().single().startedAt == onTheDay(10, 30) }
+        assertEquals(onTheDay(12, 0), graph.sessions.history().first().single().endedAt)
+    }
+
+    /** From History the times are changed through Edit. */
+    @Test
+    fun theTimesFromHistoryCannotBeTapped() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        tap(s(Res.string.finish))
+        tap(s(Res.string.done))
+        tap(s(Res.string.tab_you))
+        tap(s(Res.string.all_activities))
+        tap(s(Res.string.workout))
+        backReads(s(Res.string.all_activities))
+        for (time in listOf(s(Res.string.started), s(Res.string.ended))) {
+            see(time)
+            assertTrue(test.onAllNodes(hasText(time) and hasClickAction()).fetchSemanticsNodes().isEmpty(), "'$time' is plain text")
+        }
+    }
+
+    /** An end picked past midnight is saved on the next day, and the sheet says so before Save. */
+    @Test
+    fun theTimeSheetNamesTheDayItSaves() = inEnglish {
+        startedAt(0, 30, day = 10) {
+            addExercises("Bench Press BB")
+            logFirstSet("80", "8")
+            graph.sessions.setStart(open().id, onTheDay(23, 0))
+            tap(s(Res.string.finish))
+            see(s(Res.string.done))
+            graph.sessions.setEnd(graph.sessions.history().first().single().id, onTheDay(23, 50))
+            see("23:50")
+            tap(s(Res.string.ended))
+            see(s(Res.string.change_end))
+            gone(hasText("Tuesday 10 November"))
+            turnWheels("00", "20")
+            see("Tuesday 10 November")
+            tap(s(Res.string.save))
+            waitUntilTrue { graph.sessions.history().first().single().endedAt == onTheDay(0, 20, day = 10) }
+        }
     }
 
     @Test
@@ -2267,11 +2320,11 @@ class FlowTest {
         waitUntilTrue { open().startedAt == onTheDay(17, 26) }
     }
 
-    private fun startedAt1726(block: suspend Flow.() -> Unit) = startedAt(17, 26, block)
+    private fun startedAt1726(block: suspend Flow.() -> Unit) = startedAt(17, 26, block = block)
 
-    /** A workout started with [wallClock] standing at [hour]:[minute] on Monday 9 November, in the simulator's zone. */
-    private fun startedAt(hour: Int, minute: Int, block: suspend Flow.() -> Unit) = flow {
-        val now = Instant.fromEpochMilliseconds(onTheDay(hour, minute))
+    /** A workout started with [wallClock] standing at [hour]:[minute] on [day] November, Monday the 9th unless said, in the simulator's zone. */
+    private fun startedAt(hour: Int, minute: Int, day: Int = 9, block: suspend Flow.() -> Unit) = flow {
+        val now = Instant.fromEpochMilliseconds(onTheDay(hour, minute, day))
         wallClock = object : Clock {
             override fun now() = now
         }
@@ -2283,8 +2336,8 @@ class FlowTest {
         }
     }
 
-    private fun onTheDay(hour: Int, minute: Int) =
-        LocalDateTime(2026, 11, 9, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+    private fun onTheDay(hour: Int, minute: Int, day: Int = 9) =
+        LocalDateTime(2026, 11, day, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
 
     /** Change start time from the workout's menu. */
     private suspend fun Flow.changeStart(hour: String, minute: String) {
@@ -2294,8 +2347,14 @@ class FlowTest {
         pickTime(hour, minute)
     }
 
-    /** The open time sheet's hour and minute rows tapped on their wheels, then Save. */
+    /** The open time sheet's wheels turned, then Save. */
     private suspend fun Flow.pickTime(hour: String, minute: String) {
+        turnWheels(hour, minute)
+        tap(s(Res.string.save))
+    }
+
+    /** The open time sheet's hour and minute rows tapped on their wheels. */
+    private suspend fun Flow.turnWheels(hour: String, minute: String) {
         for ((column, value) in listOf(s(Res.string.hour) to hour, s(Res.string.minute) to minute)) {
             val row = wheelRow(column, value)
             // A row off the wheel's five is scrolled into view first; a row in view is only tapped.
@@ -2305,7 +2364,6 @@ class FlowTest {
             test.waitForIdle()
             test.onNode(row).assertIsSelected()
         }
-        tap(s(Res.string.save))
     }
 
     /** [value]'s row on the wheel labelled [column]: the hour and minute wheels share "00" to "23". */

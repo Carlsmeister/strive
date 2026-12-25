@@ -54,8 +54,8 @@ internal fun SurfaceCard(
     }
 }
 
-/** A stat tile's number: [key] over [value] with a grey [unit], and a [sub] line. Numbers are never teal. */
-internal data class Stat(val key: String, val value: String, val unit: String? = null, val sub: String? = null)
+/** A stat tile's number: [key] over [value] with a grey [unit], and a [sub] line; no value is a grey dash. Numbers are never teal. */
+internal data class Stat(val key: String, val value: String?, val unit: String? = null, val sub: String? = null)
 
 // shortcut: only .stats.four, the style the card draws; add .stats and .three when a screen draws them.
 /**
@@ -87,7 +87,8 @@ internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, weights
                     Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) {
                         // 600 22/28
                         val value = type.headlineSmall.copy(fontWeight = FontWeight(600), fontFeatureSettings = null)
-                        Text(stat.value, Modifier.alignByBaseline(), color = colors.onSurface, style = value, softWrap = false)
+                        Text(stat.value ?: "–", Modifier.alignByBaseline(), color = if (stat.value == null) colors.onSurfaceVariant else colors.onSurface,
+                            style = value, softWrap = false)
                         if (stat.unit != null) Text(
                             stat.unit, Modifier.padding(start = if (weights != null) 2.dp else space.s4).alignByBaseline(), color = colors.onSurfaceVariant,
                             style = (if (weights != null) type.bodySmall else type.titleMedium).copy(fontFeatureSettings = null), softWrap = false,
