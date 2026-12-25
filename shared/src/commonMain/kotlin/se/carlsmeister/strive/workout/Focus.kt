@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -100,6 +101,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
@@ -351,12 +353,15 @@ internal fun TimePrompt(title: String, caption: @Composable (Int, Int) -> String
 private val Hours = List(24) { "$it".padStart(2, '0') }
 private val Minutes = List(60) { "$it".padStart(2, '0') }
 
+/** "Mån 2 nov". */
+@Composable
+internal fun shortDay(t: LocalDateTime) =
+    "${stringArrayResource(Res.array.weekdays_short)[t.dayOfWeek.isoDayNumber - 1]} ${t.day} ${stringArrayResource(Res.array.months_short)[t.month.number - 1]}"
+
 /** B's large title (decision 40), as D draws it: the name with ⋯, then the day, the time and the sets done, each with its glyph. */
 @Composable
 internal fun LargeHeader(w: Workout, now: Long) {
-    val start = local(w.startedAt)
-    val day = "${stringArrayResource(Res.array.weekdays_short)[start.dayOfWeek.isoDayNumber - 1]} ${start.day} ${
-        stringArrayResource(Res.array.months_short)[start.month.number - 1]}" // "Mån 2 nov", as D draws it
+    val day = shortDay(local(w.startedAt))
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     val style = MaterialTheme.typography.bodyMedium.board()
     Column(Modifier.padding(top = StriveTheme.spacing.s4), verticalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s4)) {
@@ -563,15 +568,20 @@ internal fun FocusStrip(e: SessionExercise, unit: WeightUnit, set: WorkoutSet, b
     }
 }
 
-/** A's column labels: Set · Förra · the values · ✓. */
+/**
+ * A's column labels: Set · Förra · the values · ✓. A [past] workout has nothing under Förra, and in a superset its Set is wider, over the
+ * [letters] its rows start with (WO-25-edit).
+ */
 @Composable
-internal fun ColumnLabels(type: ExerciseType, unit: WeightUnit, perSide: Boolean = false) {
+internal fun ColumnLabels(type: ExerciseType, unit: WeightUnit, perSide: Boolean = false, past: Boolean = false, letters: Boolean = false) {
     val cols = columns(type, perSide, unit)
     val style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold).board()
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
-        Text(stringResource(Res.string.col_set), Modifier.width(SetColumn), style = style, color = grey, textAlign = TextAlign.Center)
-        Text(stringResource(Res.string.col_previous), Modifier.weight(1f), style = style, color = grey)
+        // A letter is 20 wide and stands 8 before the badge.
+        val set = if (past && letters) SetColumn + 28.dp else SetColumn
+        Text(stringResource(Res.string.col_set), Modifier.width(set), style = style, color = grey, textAlign = TextAlign.Center)
+        if (past) Spacer(Modifier.weight(1f)) else Text(stringResource(Res.string.col_previous), Modifier.weight(1f), style = style, color = grey)
         cols.forEachIndexed { i, c -> Text(stringResource(c), Modifier.width(cellWidth(cols.size, i)), style = style, color = grey, textAlign = TextAlign.Center) }
         Text("✓", Modifier.width(CheckColumn), style = style, color = grey, textAlign = TextAlign.Center)
     }
@@ -580,12 +590,13 @@ internal fun ColumnLabels(type: ExerciseType, unit: WeightUnit, perSide: Boolean
 /**
  * A's set row as D draws it: the badge (a tap changes the set's type, Q21), Förra, the values in fields that open the dock on that
  * field, and the set's own ✓. The next set is tinted. Its background is opaque under the tint, so the red of a swipe never shows
- * through before the row moves.
+ * through before the row moves. In a [past] workout Förra is left empty and a superset's letter leads the row (WO-25-edit).
  */
 @Composable
 internal fun SetRow(
     tag: String, badge: String, set: WorkoutSet, type: ExerciseType, unit: WeightUnit, current: Boolean, prev: WorkoutSet?, number: Int,
     onKind: (SetKind) -> Unit, onOpen: (Int?) -> Unit, onCheck: () -> Unit, guard: (() -> Unit) -> Unit = { it() }, letter: String? = null,
+    past: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val sv = swedish
@@ -640,6 +651,7 @@ internal fun SetRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8),
     ) {
+        if (past) letter?.let { Tag(it) }
         Box {
             val label = stringResource(Res.string.set_type, badge)
             // VoiceOver reads a failure set's number with its type, since the colour alone says nothing: "Set 2, till failure".
@@ -668,7 +680,7 @@ internal fun SetRow(
                 }
             }
         }
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+        if (past) Spacer(Modifier.weight(1f)) else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             letter?.let { Tag(it, Modifier.padding(end = 8.dp)) }
             // A distance set's three values wrap beside its three cells rather than lose the time.
             Text(prev?.let { setText(it, type, sv) } ?: "–", style = MaterialTheme.typography.bodyMedium.board(),

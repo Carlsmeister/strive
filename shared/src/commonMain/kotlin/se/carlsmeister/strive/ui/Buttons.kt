@@ -6,8 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
@@ -49,7 +51,8 @@ internal enum class ActionKind { Filled, Tinted, Danger, Text }
 
 /**
  * `.btn` (#16 B3): rounded and wide, a capsule when [small]. It never sets its own width: a caller fills the row, as `.btn`'s
- * 100 % does, or sets it in a [ButtonRow], as `.btnrow` does. Disabled is `.btn.dis`: faded and not tappable.
+ * 100 % does, or sets it in a [ButtonRow], as `.btnrow` does. Disabled is `.btn.dis`: faded and not tappable. [icon] is an `.ic.s20`
+ * before the text.
  */
 @Composable
 internal fun ActionButton(
@@ -59,6 +62,7 @@ internal fun ActionButton(
     kind: ActionKind = ActionKind.Tinted,
     small: Boolean = false,
     enabled: Boolean = true,
+    icon: ImageVector? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -81,9 +85,12 @@ internal fun ActionButton(
         contentAlignment = Alignment.Center,
     ) {
         val style = if (bare) type.bodyLarge else if (small) type.titleSmall else type.labelLarge
-        // `.btn`, `.btn.small` and `.btn.text` set `font:`, which resets `.strive`'s tabular-nums.
-        Text(text, color = content, style = style.copy(fontFeatureSettings = null),
-            textAlign = TextAlign.Center, softWrap = !small)
+        Row(horizontalArrangement = Arrangement.spacedBy(space.s8), verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = content)
+            // `.btn`, `.btn.small` and `.btn.text` set `font:`, which resets `.strive`'s tabular-nums.
+            Text(text, color = content, style = style.copy(fontFeatureSettings = null),
+                textAlign = TextAlign.Center, softWrap = !small)
+        }
     }
 }
 

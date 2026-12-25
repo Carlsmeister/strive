@@ -130,6 +130,15 @@
     <string name="save">Save</string>
     <string name="keep_going">Continue workout</string>
     <string name="delete">Delete</string>
+    <string name="do_again">Do it again</string>
+    <string name="delete_workout">Delete workout</string>
+    <string name="delete_workout_question">Delete this workout?</string>
+    <string name="delete_workout_body">%1$s, %2$s. It leaves History and Progress.</string>
+    <string name="unsaved_question">Discard your changes?</string>
+    <string name="discard_changes">Discard changes</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="already_open">A workout is already open</string>
+    <string name="already_open_body">Finish or discard %1$s first.</string>
     <string name="log">Log</string>
     <string name="log_next">Log ›</string>
     <string name="save_change">Save change</string>

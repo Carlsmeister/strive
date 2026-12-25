@@ -45,13 +45,14 @@ import strive.shared.generated.resources.workout_options
 /**
  * `.nav`, a pushed screen's bar: [back] (a teal chevron and the parent's name) on the left, the title centred on the bar, [actions]
  * ([NavText], a [BarButton] or plain [RoundButton]s) on the right, 4 dp apart. [glassed], once content runs under it: thick glass over
- * a hairline.
+ * a hairline. An edit has [cancel] in back's place (WO-25).
  */
 @Composable
 internal fun NavBar(
     title: String,
     modifier: Modifier = Modifier,
     back: String? = null,
+    cancel: String? = null,
     onBack: () -> Unit = {},
     glassed: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
@@ -65,6 +66,7 @@ internal fun NavBar(
             start = {
                 Row(horizontalArrangement = Arrangement.spacedBy(space.s4), verticalAlignment = Alignment.CenterVertically) {
                     if (back != null) BackLabel(back, onBack)
+                    if (cancel != null) NavText(cancel, onBack)
                 }
             },
             middle = {

@@ -240,6 +240,14 @@ import strive.shared.generated.resources.name_time
 import strive.shared.generated.resources.no_runs
 import strive.shared.generated.resources.segment_running
 import strive.shared.generated.resources.segment_strength
+import strive.shared.generated.resources.already_open
+import strive.shared.generated.resources.already_open_body
+import strive.shared.generated.resources.delete_workout
+import strive.shared.generated.resources.delete_workout_question
+import strive.shared.generated.resources.discard_changes
+import strive.shared.generated.resources.do_again
+import strive.shared.generated.resources.keep_editing
+import strive.shared.generated.resources.unsaved_question
 import strive.shared.generated.resources.week_count
 import strive.shared.generated.resources.week_row
 import kotlin.time.Duration.Companion.milliseconds
@@ -1099,6 +1107,161 @@ class FlowTest {
             see(time)
             assertTrue(test.onAllNodes(hasText(time) and hasClickAction()).fetchSemanticsNodes().isEmpty(), "'$time' is plain text")
         }
+    }
+
+    /** One finished 80 × 8 of Bench Press BB, with History open on it. */
+    private suspend fun Flow.pastSet() {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        tap(s(Res.string.finish))
+        tap(s(Res.string.done))
+        tap(s(Res.string.tab_you))
+        tap(s(Res.string.all_activities))
+        see(s(Res.string.workout))
+    }
+
+    private suspend fun Flow.past(): Workout = graph.sessions.history().first().single()
+
+    private fun loads(w: Workout) = w.exercises.flatMap { e -> e.sets.map { it.weight to it.reps } }
+
+    /** The copy the edit of the one past workout works on; null when none is being edited. */
+    private suspend fun Flow.copy(): Workout? = graph.sessions.workout(-past().id).first()
+
+    /** Edit, from the detail; the edit's first set row is there once it returns. */
+    private suspend fun Flow.openTheEdit() {
+        tap(s(Res.string.edit))
+        seeTag("set Bench Press BB 1 cell 1")
+    }
+
+    /** Changes the past set's reps through its cell and the dock's keypad. */
+    private suspend fun Flow.changeReps(reps: String) {
+        test.onNodeWithTag("set Bench Press BB 1 cell 1").performClick()
+        idle()
+        keys(reps)
+        tap(s(Res.string.save_change))
+        waitUntilTrue { copy()?.let(::loads) == listOf<Pair<Double?, Int?>>(80.0 to reps.toInt()) }
+    }
+
+    /** From History the row, Edit and the reps cell reach the field, and Save change ends the walk there: a past set has no rest (WO-25-dock). */
+    @Test
+    fun aPastSetIsThreeTapsFromHistory() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        test.onNodeWithTag("set Bench Press BB 1 cell 1").performClick()
+        idle()
+        see(s(Res.string.dock_set, "Bench Press BB", 1), substring = true)
+        gone(hasContentDescription(s(Res.string.rest)))
+        keys("9")
+        val field = hasContentDescription(s(Res.string.field_reps)) and hasText("9")
+        wait("the reps to read 9") { test.onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
+        shot("30-edit-dock")
+        tap(s(Res.string.save_change))
+        shot("31-edit")
+        tap(s(Res.string.done))
+        see(s(Res.string.best_set, "80 × 9"))
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 9), loads(past()))
+        assertNull(copy(), "the edit's copy is gone")
+    }
+
+    @Test
+    fun cancelAsksOnlyWithUnsavedChanges() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.cancel))
+        backReads(s(Res.string.all_activities))
+        gone(hasText(s(Res.string.unsaved_question)))
+        openTheEdit()
+        changeReps("9")
+        tap(s(Res.string.cancel))
+        see(s(Res.string.unsaved_question))
+        tap(s(Res.string.keep_editing))
+        gone(hasText(s(Res.string.unsaved_question)))
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 9), loads(copy()!!))
+        back()
+        see(s(Res.string.unsaved_question))
+        tap(s(Res.string.discard_changes))
+        backReads(s(Res.string.all_activities))
+        see(s(Res.string.best_set, "80 × 8"))
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 8), loads(past()))
+        assertNull(copy(), "the edit's copy is gone")
+    }
+
+    @Test
+    fun doneAsksAboutSetsNotLogged() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tapContaining(s(Res.string.add_set))
+        waitUntilTrue { copy()?.sets == 2 }
+        tap(s(Res.string.done))
+        see(getPluralString(Res.plurals.unlogged, 1, 1))
+        tap(getPluralString(Res.plurals.save_without, 1))
+        backReads(s(Res.string.all_activities))
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 8), loads(past()))
+    }
+
+    @Test
+    fun deletingAPastWorkoutAsksFirst() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.delete_workout))
+        see(s(Res.string.delete_workout_question))
+        shot("32-edit-delete")
+        tap(s(Res.string.cancel))
+        gone(hasText(s(Res.string.delete_workout_question)))
+        tap(s(Res.string.cancel))
+        backReads(s(Res.string.all_activities))
+        tapBack()
+        backReads(s(Res.string.tab_you))
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.delete_workout))
+        tap(s(Res.string.delete))
+        see(s(Res.string.no_workouts))
+        assertTrue(graph.sessions.history().first().isEmpty(), "the workout is deleted")
+    }
+
+    @Test
+    fun doItAgainOpensTheSameWorkout() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.do_again))
+        see(s(Res.string.finish))
+        see("80"); see("8")
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 8), loads(open()))
+        assertEquals(0, open().logged)
+        tapDesc(s(Res.string.minimise))
+        bar()
+        tap(s(Res.string.do_again))
+        see(s(Res.string.already_open))
+        see(s(Res.string.already_open_body, s(Res.string.workout)))
+        tap(s(Res.string.keep_going))
+        see(s(Res.string.finish))
+        assertEquals(1, graph.sessions.history().first().size)
+    }
+
+    /** The picker opened from an edit adds to its copy; the workout has the exercise once Done saves it. */
+    @Test
+    fun anExerciseAddedInAnEditIsSavedByDone() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.add_exercises))
+        search("Chest Dips")
+        tap("Chest Dips")
+        tap(s(Res.string.add_count, 1))
+        waitUntilTrue { copy()?.exercises?.size == 2 }
+        assertEquals(1, past().exercises.size)
+        val dip = copy()!!.exercises.last().sets.single()
+        graph.sessions.saveSet(dip.copy(reps = 9, done = true))
+        tap(s(Res.string.done))
+        backReads(s(Res.string.all_activities))
+        assertEquals(listOf(80.0 to 8, null to 9), loads(past()))
     }
 
     /** An end picked past midnight is saved on the next day, and the sheet says so before Save. */

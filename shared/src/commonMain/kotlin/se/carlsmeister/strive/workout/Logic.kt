@@ -9,10 +9,12 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.toInstant
 import se.carlsmeister.strive.data.ExerciseType
+import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.SessionExercise
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.convert
+import se.carlsmeister.strive.data.loggable
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WorkoutSet
 import se.carlsmeister.strive.library.kilos
@@ -162,13 +164,22 @@ internal enum class FinishTap { Save, Ask, Discard }
 
 /**
  * What a tap on Finish does (#92): ask while working sets are left, else save what is logged, in a skipped exercise too; the discard
- * alert only with nothing logged.
+ * alert only with nothing logged. Done in an edit goes by it too, its alert being the delete alert (#59).
  */
 internal val Workout.finishTap: FinishTap get() = when {
     countedLogged < countedSets -> FinishTap.Ask
     exercises.any { e -> e.sets.any { it.done } } -> FinishTap.Save
     else -> FinishTap.Discard
 }
+
+/** Whether saving as [how] leaves a logged set: an edit that would leave none is asked about as a deletion (#59). */
+internal fun Workout.keepsASet(how: Finish) = exercises.any { e ->
+    e.sets.any { it.done || how == Finish.LogAsTheyStand && !e.skipped && it.kind != SetKind.Warmup && it.loggable(e.type) }
+}
+
+/** The exercise that has set [id], and the set's index in it. */
+internal fun Workout.setAt(id: Long): Pair<SessionExercise, Int>? =
+    exercises.firstNotNullOfOrNull { e -> e.sets.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { e to it } }
 
 /** Whether an edit's copy [after] differs from its workout [before] in anything but the ids of the workout, its exercises and its sets. */
 internal fun changed(before: Workout, after: Workout): Boolean {

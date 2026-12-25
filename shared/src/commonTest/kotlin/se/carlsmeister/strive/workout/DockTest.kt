@@ -156,6 +156,18 @@ class DockTest {
         assertEquals(3723, seconds(WorkoutSet(1, seconds = 3723), ""))
     }
 
+    /** A past set has no rest to take, so its dock ends on its last value, also under the keypad (WO-25-dock). */
+    @Test
+    fun aPastSetsDockHasNoRestField() {
+        for (type in ExerciseType.entries) {
+            val rest = restField(type)
+            val all = (0..rest).toList()
+            for (keypad in listOf(true, false)) assertEquals(all - rest, dockFieldsShown(type, keypad, past = true), "$type, keypad $keypad")
+            assertEquals(all, dockFieldsShown(type, keypad = true, past = false), "$type")
+            assertEquals(if (type.hasRir()) all - rest else all, dockFieldsShown(type, keypad = false, past = false), "$type")
+        }
+    }
+
     /** A rest of 0 is a rest, not a missing one, and only an optional value of 0 is dropped. */
     @Test
     fun zeroIsKeptWhereItMeansSomething() {

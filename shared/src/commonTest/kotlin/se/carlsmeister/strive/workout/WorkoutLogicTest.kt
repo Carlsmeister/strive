@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import se.carlsmeister.strive.data.ExerciseType
+import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.SessionExercise
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WorkoutSet
@@ -587,6 +588,23 @@ class FinishTapTest {
         assertEquals(FinishTap.Discard, workout().finishTap)
         assertEquals(FinishTap.Discard, workout(warmup).finishTap)
         assertEquals(FinishTap.Discard, workout(WorkoutSet(1), skipped = true).finishTap)
+    }
+
+    /** Else Save without them would store a past workout with nothing in it (#59). */
+    @Test
+    fun anEditWithNothingLoggedKeepsNoSetWithoutThem() {
+        assertFalse(workout(WorkoutSet(1, weight = 80.0, reps = 8)).keepsASet(Finish.WithoutThem))
+        assertTrue(workout(WorkoutSet(1, done = true), WorkoutSet(2)).keepsASet(Finish.WithoutThem))
+        assertTrue(workout(WorkoutSet(1, done = true), skipped = true).keepsASet(Finish.WithoutThem))
+    }
+
+    @Test
+    fun loggingAsTheyStandKeepsOnlyTheSetsThatCanBeLogged() {
+        val ready = WorkoutSet(1, weight = 80.0, reps = 8)
+        assertTrue(workout(ready).keepsASet(Finish.LogAsTheyStand))
+        assertFalse(workout(WorkoutSet(1)).keepsASet(Finish.LogAsTheyStand))
+        assertFalse(workout(ready.copy(kind = SetKind.Warmup)).keepsASet(Finish.LogAsTheyStand))
+        assertFalse(workout(ready, skipped = true).keepsASet(Finish.LogAsTheyStand))
     }
 }
 

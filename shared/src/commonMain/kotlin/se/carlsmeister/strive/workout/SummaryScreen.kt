@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
@@ -171,19 +172,25 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
         ) { Summary(w, last, after, fromTemplate, onCorrect = { correcting = it }) }
     }
     val w = workout ?: return
+    correcting?.let { CompositionLocalProvider(LocalGlassSource provides haze) { CorrectTime(w, it, scope) { correcting = null } } }
+}
+
+/**
+ * The sheet that corrects the start or the end of [w], a finished workout or its edit's copy, by its [title]: `change_start` or
+ * `change_end`. It names the day it will save. The write runs in the screen's [scope]: the sheet's own ends as it closes, before the write.
+ */
+@Composable
+internal fun CorrectTime(w: Workout, title: StringResource, scope: CoroutineScope, onClose: () -> Unit) {
+    val sessions = LocalAppGraph.current.sessions
     val end = w.endedAt ?: return
-    correcting?.let { title ->
-        val start = title == Res.string.change_start
-        val at = if (start) w.startedAt else end
-        val zone = TimeZone.currentSystemDefault()
-        fun picked(h: Int, m: Int) = if (start) startAt(at, end, h, m, zone) else endAt(w.startedAt, h, m, zone, now())
-        CompositionLocalProvider(LocalGlassSource provides haze) {
-            TimePrompt(stringResource(title), caption = { h, m -> dayHeading(local(picked(h, m))) }, at, onSave = { h, m ->
-                correcting = null
-                scope.launch { if (start) sessions.setStart(w.id, picked(h, m)) else sessions.setEnd(w.id, picked(h, m)) }
-            }, onDismiss = { correcting = null })
-        }
-    }
+    val start = title == Res.string.change_start
+    val at = if (start) w.startedAt else end
+    val zone = TimeZone.currentSystemDefault()
+    fun picked(h: Int, m: Int) = if (start) startAt(at, end, h, m, zone) else endAt(w.startedAt, h, m, zone, now())
+    TimePrompt(stringResource(title), caption = { h, m -> dayHeading(local(picked(h, m))) }, at, onSave = { h, m ->
+        scope.launch { if (start) sessions.setStart(w.id, picked(h, m)) else sessions.setEnd(w.id, picked(h, m)) }
+        onClose()
+    }, onDismiss = onClose)
 }
 
 @Composable

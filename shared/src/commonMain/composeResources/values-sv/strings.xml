@@ -130,6 +130,15 @@
     <string name="save">Spara</string>
     <string name="keep_going">Fortsätt passet</string>
     <string name="delete">Ta bort</string>
+    <string name="do_again">Gör om passet</string>
+    <string name="delete_workout">Ta bort passet</string>
+    <string name="delete_workout_question">Ta bort passet?</string>
+    <string name="delete_workout_body">%1$s, %2$s. Det försvinner från historiken och framstegen.</string>
+    <string name="unsaved_question">Kasta ändringarna?</string>
+    <string name="discard_changes">Kasta ändringarna</string>
+    <string name="keep_editing">Fortsätt redigera</string>
+    <string name="already_open">Ett pass är redan igång</string>
+    <string name="already_open_body">Avsluta eller kasta %1$s först.</string>
     <string name="log">Logga</string>
     <string name="log_next">Logga ›</string>
     <string name="save_change">Spara ändring</string>

@@ -29,10 +29,12 @@ import strive.shared.generated.resources.bubble_continue
 import strive.shared.generated.resources.bubble_empty
 import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.name_time
+import se.carlsmeister.strive.data.SessionExercise
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.calm
 import se.carlsmeister.strive.theme.settle
+import se.carlsmeister.strive.workout.EditScreen
 import se.carlsmeister.strive.workout.HistoryScreen
 import se.carlsmeister.strive.workout.BarState
 import se.carlsmeister.strive.workout.barState
@@ -134,7 +136,8 @@ private data object Tabs : Route
 /** A run, still a placeholder until #5. */
 private data class Session(val title: StringResource) : Route
 private data object ActiveWorkout : Route
-private data object PickExercises : Route
+/** The library as a picker for a workout, or for an edit's copy. */
+private data class PickExercises(val sessionId: Long) : Route
 private data class SwapExercise(val sessionExerciseId: Long, val exerciseId: Long) : Route
 private data class Finished(val id: Long) : Route
 private sealed interface Screen
@@ -143,6 +146,8 @@ private data object Library : Screen
 private data class ExerciseDetail(val id: Long) : Screen
 private data object History : Screen
 private data class SessionDetail(val id: Long) : Screen
+/** The edit of a past workout, always over its [SessionDetail]. */
+private data class EditSession(val id: Long) : Screen
 
 /** The workout rises from the bottom and sinks back to the bar it minimises to, the way Music's player does (Q19). */
 private fun rise(reduceMotion: Boolean): Map<String, Any> {
@@ -160,6 +165,11 @@ private fun pushIn(reduceMotion: Boolean): Map<String, Any> {
     return NavDisplay.transitionSpec { enter togetherWith ExitTransition.KeepUntilTransitionsFinished }
 }
 
+/** The edit is its detail with the rows open to change, so the two cross-fade in place. */
+private fun crossFade(): Map<String, Any> =
+    NavDisplay.transitionSpec { fadeIn(Motion.fade()) togetherWith fadeOut(Motion.fade()) } +
+        NavDisplay.popTransitionSpec { fadeIn(Motion.fade()) togetherWith fadeOut(Motion.fade()) }
+
 // removeAt, not removeLast: on Android below 15 removeLast binds to a Java method that does not exist.
 internal fun <T> MutableList<T>.pop() {
     if (size > 1) removeAt(lastIndex)
@@ -167,9 +177,9 @@ internal fun <T> MutableList<T>.pop() {
 
 // shortcut: back stacks are plain lists, so Android loses them when it recreates the activity (rotation,
 // a language change) or kills the process; switch to rememberNavBackStack with serializable keys when a
-// feature has state worth restoring. Known case: leftOpen and started are plain remember too, so after a recreation a
+// feature has state worth restoring. Known cases: leftOpen and started are plain remember too, so after a recreation a
 // workout the user had minimised reads as left open; rememberSaveable fixes that, but a restore after process death must
-// still show it as left open.
+// still show it as left open. And an edit's unsaved changes are lost with its screen, as prepare() drops the copy (ADR 0012).
 /** The app over [graph]. [opening] asks for the open workout, from wherever the app is; [onOpened] answers, also when none is open. */
 @Composable
 fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = CompositionLocalProvider(LocalAppGraph provides graph) {
@@ -230,6 +240,10 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                 }
             }
         }
+        // Nothing starts, and nothing is pushed, when a workout has opened meanwhile.
+        fun startAgain(id: Long) {
+            scope.launch { starting.withLock { if (sessions.again(id, now()) != null) showWorkout() } }
+        }
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val reduceMotion = StriveTheme.reduceMotion
         NavDisplay(
@@ -239,7 +253,10 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                 when (route) {
                     Tabs -> NavEntry(route) {
                         TabsScreen(stacks, selected, open, leftOpen = leftOpen != null && leftOpen == open?.id, onSelect = { selected = it },
-                            onStartWorkout = ::startWorkout, onStartRun = { root += Session(Res.string.start_run) }, onRestore = ::showWorkout)
+                            onStartWorkout = ::startWorkout, onStartRun = { root += Session(Res.string.start_run) }, onRestore = ::showWorkout,
+                            // From an edit, pushed once as from the open workout below.
+                            onAddExercises = { id -> if (root.last() == Tabs) root += PickExercises(id) },
+                            onSwap = { e -> if (root.last() == Tabs) root += SwapExercise(e.id, e.exerciseId) }, onAgain = ::startAgain)
                     }
                     is Session -> NavEntry(route) {
                         Page { Placeholder(stringResource(route.title), Modifier.safeContentPadding(), close = { root.pop() }) }
@@ -250,24 +267,22 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                             WorkoutScreen(
                                 onMinimise = { root.pop() },
                                 // Pushed once, however fast the taps come: a second picker would stay open under the first (#92).
-                                onAddExercises = { if (root.last() == ActiveWorkout) root += PickExercises },
+                                onAddExercises = { id -> if (root.last() == ActiveWorkout) root += PickExercises(id) },
                                 onSwap = { e -> if (root.last() == ActiveWorkout) root += SwapExercise(e.id, e.exerciseId) },
                                 onFinished = { id -> root[root.lastIndex] = Finished(id) },
                             )
                         }
                     }
-                    PickExercises -> NavEntry(route, metadata = rise(reduceMotion)) {
+                    is PickExercises -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
                             fun add(ids: List<Long>, superset: Boolean) {
                                 // Closed before the write, so a second tap finds the picker gone: it would add twice and close the workout too (#92).
-                                if (root.last() != PickExercises) return
+                                if (root.last() != route) return
                                 root.pop()
-                                scope.launch {
-                                    // Picked exercises come with last time's sets, so each first set logs in one tap (P14).
-                                    open?.let { sessions.add(it.id, ids, superset, lastTime = true) }
-                                }
+                                // Picked exercises come with last time's sets, so each first set logs in one tap (P14).
+                                scope.launch { sessions.add(route.sessionId, ids, superset, lastTime = true) }
                             }
-                            LibraryScreen(safe, null, onOpen = {}, onBack = { if (root.last() == PickExercises) root.pop() },
+                            LibraryScreen(safe, null, onOpen = {}, onBack = { if (root.last() == route) root.pop() },
                                 pick = { add(it, false) }, onSuperset = { add(it, true) })
                         }
                     }
@@ -278,8 +293,7 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 root.pop()
                                 scope.launch {
                                     val swapped = sessions.swap(route.sessionExerciseId, exerciseId)
-                                    if (swapped) sessions.open().first()?.exercises?.firstOrNull { it.id == route.sessionExerciseId }
-                                        ?.let { graph.toasts.show(WorkoutToast.Swapped(it.name)) }
+                                    if (swapped) graph.exercises.byId(exerciseId).first()?.let { graph.toasts.show(WorkoutToast.Swapped(it.name)) }
                                     else graph.toasts.show(WorkoutToast.SwapRefused)
                                 }
                             }
@@ -310,9 +324,16 @@ private fun TabsScreen(
     onStartWorkout: () -> Unit,
     onStartRun: () -> Unit,
     onRestore: () -> Unit,
+    onAddExercises: (Long) -> Unit,
+    onSwap: (SessionExercise) -> Unit,
+    onAgain: (Long) -> Unit,
 ) {
+    val sessions = LocalAppGraph.current.sessions
+    val scope = rememberCoroutineScope()
     // Open, Start shows its bubbles over the screen.
     var startOpen by remember { mutableStateOf(false) }
+    // An edit's dock covers the screen's foot, where the bottom stack would lie over it.
+    var dockOpen by remember { mutableStateOf(false) }
     val tabState = rememberSaveableStateHolder()
     val haze = rememberHazeState()
     val density = LocalDensity.current
@@ -338,7 +359,7 @@ private fun TabsScreen(
                     modifier = Modifier.fillMaxSize().hazeSource(haze),
                     onBack = { stack.pop() },
                     entryProvider = { screen ->
-                        NavEntry(screen) { Page {
+                        NavEntry(screen, metadata = if (screen is EditSession) crossFade() else emptyMap()) { Page {
                             when (screen) {
                                 Stub(Tab.Food, 1) -> FoodScreen(padding)
                                 is Stub -> {
@@ -358,15 +379,28 @@ private fun TabsScreen(
                                 Library -> LibraryScreen(padding, stringResource(Res.string.tab_plan), onOpen = { stack += ExerciseDetail(it) }, onBack = { stack.pop() })
                                 is ExerciseDetail -> ExerciseScreen(screen.id, padding, stringResource(Res.string.library), onBack = { stack.pop() })
                                 History -> HistoryScreen(padding, stringResource(Res.string.tab_you), onOpen = { stack += SessionDetail(it) }, onBack = { stack.pop() }, onStart = onStartWorkout)
-                                is SessionDetail -> SummaryScreen(screen.id, padding, after = false, parent = stringResource(Res.string.all_activities), onClose = { stack.pop() })
+                                is SessionDetail -> SummaryScreen(screen.id, padding, after = false, parent = stringResource(Res.string.all_activities), onClose = { stack.pop() },
+                                    // Pushed once the copy is there, and only over this detail: a second tap, or one after back, pushes nothing.
+                                    onEdit = {
+                                        scope.launch {
+                                            if (stack.last() != screen) return@launch
+                                            sessions.edit(screen.id)
+                                            if (stack.last() == screen) stack += EditSession(screen.id)
+                                        }
+                                    })
+                                // Each way out checks that the edit is still on top, so a double tap leaves once.
+                                is EditSession -> EditScreen(screen.id, padding, onAddExercises, onSwap, onDock = { dockOpen = it },
+                                    onClose = { if (stack.last() == screen) stack.pop() },
+                                    onDeleted = { if (stack.last() == screen) { stack.pop(); stack.pop() } },
+                                    onAgain = onAgain, onOpenWorkout = onRestore)
                             }
                         } }
                     },
                 )
             }
         }
-        // Back closes Start before it reaches the tab's stack; added after the tab's display, so it is asked first.
-        NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = startOpen, onBackCompleted = { startOpen = false })
+        // Back closes Start before it reaches the tab's stack or an edit's own back; added as Start opens, so it is asked first.
+        if (startOpen) NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true, onBackCompleted = { startOpen = false })
         val items = startChoices(open != null).map { choice ->
             when (choice) {
                 StartChoice.Continue -> {
@@ -385,7 +419,8 @@ private fun TabsScreen(
         // Under the bottom stack, as the board's panel (z 4) is under the tab bar (z 5); the arc rises over the workout bar.
         StartBubbles(startOpen, items, startAbove = gap + tabBarHeight / 2, lift = if (open != null) stackHeight - tabBarHeight else 0.dp,
             closeLabel = stringResource(Res.string.close_start), onDismiss = { startOpen = false })
-        Column(
+        // Gone, not only unseen, under a dock, or it would take the dock's taps. The height it had keeps the screens' padding still.
+        if (!dockOpen) Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = gap)
                 .onSizeChanged { stackHeight = with(density) { it.height.toDp() } },
             verticalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8),

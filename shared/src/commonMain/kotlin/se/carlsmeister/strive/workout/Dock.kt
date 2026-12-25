@@ -99,6 +99,7 @@ import strive.shared.generated.resources.field_weight_step
 import strive.shared.generated.resources.hide
 import strive.shared.generated.resources.log
 import strive.shared.generated.resources.log_next
+import strive.shared.generated.resources.name_time
 import strive.shared.generated.resources.next
 import strive.shared.generated.resources.rir
 import strive.shared.generated.resources.rest
@@ -128,6 +129,13 @@ internal fun values(type: ExerciseType): List<Value> = when (type) {
 
 /** The rest field's place in the dock, last after the values (Q16, Q17). */
 internal fun restField(type: ExerciseType) = values(type).lastIndex
+
+/**
+ * The fields the dock draws in its rows, by their place in [values]. With the [keypad] open rest is the last of them, where Nästa goes;
+ * closed, it shares a row with RIR (#17, addition to choice 2), or sits among the fields on a type without RIR. A [past] set has none.
+ */
+internal fun dockFieldsShown(type: ExerciseType, keypad: Boolean, past: Boolean): List<Int> =
+    values(type).indices.filter { it != restField(type) || !past && (keypad || !type.hasRir()) }
 
 internal fun ExerciseType.hasRir() = this == ExerciseType.WeightReps || this == ExerciseType.BodyweightReps || this == ExerciseType.Reps
 
@@ -185,13 +193,14 @@ internal fun missing(type: ExerciseType, texts: List<Field>): Int? =
 /**
  * The logging dock (#17 S3, D3, K3): closed until a set is tapped, closed again by its grabber, a tap outside or Back. The fields show
  * − and + until one is tapped; then the keypad takes over and Nästa walks the fields, becoming Logga › on the last (Q16). A type without
- * RIR has Rest among its fields (#93). Opened from a rest line it changes without logging: [logs] false, and its button says Spara. With a
+ * RIR has Rest among its fields (#93). Opened from a rest line it changes without logging: [logs] false, and its button says Spara. On a
+ * past workout's set [day] ends the title, there is no Rest, and the button says Spara ändring, on the keypad too (WO-25-dock). With a
  * bar, the bar line loads the weight field from the gym's [plates] and its menu changes the bar through [onBar] (#48, WO-04-new). Its text grows to
  * twice its size at most, so that four fields, the keypad and Log fit a portrait iPhone from 812 pt tall; an iPhone SE is too short (#93).
  */
 @Composable
 internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, defaultRest: Int, haze: HazeState, onSave: (WorkoutSet) -> Unit, onClose: () -> Unit,
-                  plates: List<Double>, onBar: (Double?) -> Unit, field: Int? = null, logs: Boolean = true) = TextSizeUpTo(2f) {
+                  plates: List<Double>, onBar: (Double?) -> Unit, field: Int? = null, logs: Boolean = true, day: String? = null) = TextSizeUpTo(2f) {
     val space = StriveTheme.spacing
     val swedish = Locale.current.language == "sv"
     val separator = if (swedish) ',' else '.'
@@ -296,16 +305,14 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
                 else -> stringResource(Res.string.dock_set, exercise.name, n)
             }
             Text(
-                title, Modifier.fillMaxWidth(),
+                if (day != null) stringResource(Res.string.name_time, title, day) else title, Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.labelMedium.board(), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
             )
         }
 
         val f = focus
-        val rest = fields.lastIndex
-        // The keypad open: rest is the last field, where Nästa goes. Closed: rest shares a row with RIR (#17, addition to choice 2), or sits
-        // among the fields on a type without RIR. Four fields stand two by two.
-        val shown = fields.indices.filter { f != null || it != rest || !exercise.type.hasRir() }
+        val shown = dockFieldsShown(exercise.type, keypad = f != null, past = day != null)
+        // Four fields stand two by two.
         for (row in shown.chunked(if (shown.size == 4) 2 else shown.size)) {
             // From the bottom, so a label that wraps does not push its field below its neighbour's.
             Row(horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.Bottom) {
@@ -328,15 +335,15 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
             if (exercise.type.hasRir()) Row(horizontalArrangement = Arrangement.spacedBy(space.s8), verticalAlignment = Alignment.Bottom) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space.s4)) {
                     Text(stringResource(Res.string.rir), style = MaterialTheme.typography.labelMedium.board(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    // The board's inline `height: 52px`, level with the rest field beside it.
+                    // The board's inline `height: 52px`, level with the rest field beside it; a past set's row, without one, has it too.
                     RirSegments(rir, more, onRir = { rir = it }, onMore = { more = it }, Modifier.height(52.dp))
                 }
-                field(rest, Modifier.weight(1f), steppers = true)
+                if (day == null) field(fields.lastIndex, Modifier.weight(1f), steppers = true)
             }
             // The 4 to 10 row stays open on the value picked (WO-04-rir4); 4+ closes it.
             if (more) RirMore(rir, onRir = { rir = it }, onMore = {})
             Button(::log, Modifier.fillMaxWidth().heightIn(min = ButtonHeight), shape = MaterialTheme.shapes.large) {
-                Text(stringResource(if (!logs) Res.string.save else if (set.done) Res.string.save_change else Res.string.log))
+                Text(stringResource(if (!logs) Res.string.save else if (set.done || day != null) Res.string.save_change else Res.string.log))
             }
         } else {
             val v = fields[f]
@@ -363,11 +370,18 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
                 onStep = { by -> step(f, by); if (keyed != null && plateBar != null) keyed = seed(plateBar) },
                 onHide = { focus = null },
             )
-            val last = f == fields.lastIndex
+            val last = f == shown.last()
             Button(
                 { if (last) log() else focus = f + 1 }, Modifier.fillMaxWidth().heightIn(min = ButtonHeight),
                 shape = MaterialTheme.shapes.large,
-            ) { Text(stringResource(if (!last) Res.string.next else if (logs) Res.string.log_next else Res.string.save)) }
+            ) {
+                Text(stringResource(when {
+                    !last -> Res.string.next
+                    !logs -> Res.string.save
+                    day != null -> Res.string.save_change
+                    else -> Res.string.log_next
+                }))
+            }
         }
     }
 }
