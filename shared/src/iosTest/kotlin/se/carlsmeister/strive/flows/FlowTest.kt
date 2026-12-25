@@ -141,6 +141,8 @@ import se.carlsmeister.strive.boards.inSwedish
 import se.carlsmeister.strive.boards.clearLeftOverLanguage
 import strive.shared.generated.resources.next_screen
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.navigationevent.DirectNavigationEventInput
 import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import strive.shared.generated.resources.tab_home
@@ -250,6 +252,7 @@ class FlowTest {
         try {
             runSkikoComposeUiTest(Size(1284f, 2778f), Density(3f)) {
                 val back = DirectNavigationEventInput()
+                val opening = mutableStateOf(false)
                 setContent {
                     // The system's back, as a gesture or button sends it, through the host's own dispatcher.
                     val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
@@ -258,10 +261,10 @@ class FlowTest {
                         onDispose { dispatcher.removeInput(back) }
                     }
                     CompositionLocalProvider(LocalDarkTheme provides dark, LocalHighContrast provides highContrast, LocalReduceMotionSetting provides reduceMotion) {
-                        App(graph)
+                        App(graph, opening.value, onOpened = { opening.value = false })
                     }
                 }
-                Flow(this, graph, back).block()
+                Flow(this, graph, back, opening).block()
             }
         } finally {
             runBlocking { graph.stop() } // the toasts' timers and the rest's writes run on the graph's scope (P5, #43)
@@ -387,6 +390,21 @@ class FlowTest {
         waitUntilTrue { open().exercises.isNotEmpty() }
         assertEquals(1, open().exercises.size)
         seeDesc(s(Res.string.minimise)) // the workout, not a second picker
+    }
+
+    /** The picker closes and the workout under it shows, not a second one on top: one Back reaches the tabs (#43). */
+    @Test
+    fun aTapOnTheNotificationClosesThePickerOverTheWorkout() = flow {
+        startWorkout()
+        tap(s(Res.string.add_exercises))
+        see(s(Res.string.cancel))
+        gone(hasText(s(Res.string.finish)))
+        opening.value = true
+        see(s(Res.string.finish))
+        gone(hasText(s(Res.string.cancel)))
+        assertEquals(false, opening.value)
+        back()
+        bar()
     }
 
     @Test
@@ -2821,7 +2839,13 @@ private fun descContains(text: String) = SemanticsMatcher("description contains 
 
 /** The steps a person takes and what they check, in the words of the app. */
 @OptIn(ExperimentalTestApi::class)
-private class Flow(val test: SkikoComposeUiTest, val graph: AppGraph, private val backInput: DirectNavigationEventInput) {
+private class Flow(
+    val test: SkikoComposeUiTest,
+    val graph: AppGraph,
+    private val backInput: DirectNavigationEventInput,
+    /** True asks for the workout, as a tap on the phone's notification does; the app clears it. */
+    val opening: MutableState<Boolean>,
+) {
     /** The system's back: a completed back gesture. */
     fun back() {
         test.runOnIdle { backInput.backCompleted() }

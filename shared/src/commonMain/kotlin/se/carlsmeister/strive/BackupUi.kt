@@ -76,7 +76,7 @@ internal fun App(host: AppHost, files: FileExchange) = Box(Modifier.fillMaxSize(
             undo = if (host.kept) ({ scope.launch { host.undo() } }) else null,
         )
         // Keyed: a stopped activity can miss the moment without a graph, and must not show the new log with the old one's screens.
-        CompositionLocalProvider(LocalBackup provides actions) { key(graph) { App(graph) } }
+        CompositionLocalProvider(LocalBackup provides actions) { key(graph) { App(graph, host.opening, onOpened = { host.opening = false }) } }
     }
     StriveTheme {
         when (host.asking) {

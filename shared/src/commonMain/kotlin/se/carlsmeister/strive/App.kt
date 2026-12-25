@@ -161,8 +161,9 @@ internal fun <T> MutableList<T>.pop() {
 // feature has state worth restoring. Known case: leftOpen and started are plain remember too, so after a recreation a
 // workout the user had minimised reads as left open; rememberSaveable fixes that, but a restore after process death must
 // still show it as left open.
+/** The app over [graph]. [opening] asks for the open workout, from wherever the app is; [onOpened] answers, also when none is open. */
 @Composable
-fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph) {
+fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = CompositionLocalProvider(LocalAppGraph provides graph) {
     LaunchedEffect(graph) { graph.prepare() }
     LifecycleStartEffect(graph) {
         graph.resting.visible = true
@@ -190,14 +191,22 @@ fun App(graph: AppGraph) = CompositionLocalProvider(LocalAppGraph provides graph
                 }
             }
         }.collectAsState(null)
-        // Pushed once, however many taps reach it (the bar, Continue, Start).
+        // Pushed once, however many taps reach it (the bar, Continue, Start). A tap on the notification can come while the picker or
+        // the swap covers the workout: they close, so the workout never lies in the stack twice.
         fun showWorkout() {
             // The workout that was open when the app was killed, or when a restore or undo reopened the log, comes back with every
             // logged set, and says so once (WO-17-killed → WO-02-s16).
             if (leftOpen != null && leftOpen == open?.id) graph.toasts.show(WorkoutToast.Restored)
             started = true
             leftOpen = null
-            if (root.last() != ActiveWorkout) root += ActiveWorkout
+            if (ActiveWorkout in root) while (root.last() != ActiveWorkout) root.pop() else root += ActiveWorkout
+        }
+        // Before the first read an open workout looks like none.
+        LaunchedEffect(opening, started) {
+            if (opening && started) {
+                if (open != null) showWorkout()
+                onOpened()
+            }
         }
         val scope = rememberCoroutineScope()
         val name = stringResource(Res.string.workout)

@@ -63,6 +63,9 @@ class AppHost internal constructor(private val files: DatabaseFiles, private val
         private set
     internal var notice by mutableStateOf<Notice?>(null)
 
+    /** Set by a tap on the phone's notification, which asks for the workout; the app clears it once it has answered. */
+    internal var opening by mutableStateOf(false)
+
     /** Set while a checked copy waits for the answer. */
     internal var asking by mutableStateOf<Question?>(null)
         private set
