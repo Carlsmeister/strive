@@ -80,34 +80,108 @@ internal object SampleData {
         return id
     }
 
-    /**
-     * Push A started at [startedAt]: Bench Press BB, then Incline Press DB and Lateral Raise DB as one superset, then the triceps, each
-     * with its [sets] in order; every set logged if [done].
-     */
-    private suspend fun pushA(graph: AppGraph, startedAt: Long, vararg sets: List<WorkoutSet>, done: Boolean = false): Long {
+    /** Adds the other finished workouts of weeks 45 and 44 to what [load] wrote (inventory section 5, History). */
+    suspend fun history(graph: AppGraph) {
+        val pushdown = listOf(set(30.0, 11, 2), set(30.0, 10, 1), set(20.0, 12, kind = SetKind.Drop))
+        suspend fun finished(name: String, startedAt: Long, endedAt: Long, vararg exercises: Pair<String, List<WorkoutSet>>) =
+            graph.sessions.finish(workout(graph, name, startedAt, exercises.toList(), done = true), Finish.WithoutThem, endedAt)
+
+        finished(
+            "Push B", at(7, 11, 0), at(7, 11, 55),
+            "Overhead Press BB" to sets(50.0, 8, 8, 8), "Incline Press BB" to sets(70.0, 10, 10, 9), "Fly Cable" to sets(15.0, 12, 12, 10),
+            "Tricep Pushdown" to pushdown,
+        )
+        finished(
+            "Pull A", at(5, 18, 10), at(5, 19, 7),
+            "Deadlift BB" to sets(125.0, 5, 5, 5), "Lat Pulldown Cable" to sets(60.0, 10, 10, 8), "Seated Row Cable" to sets(65.0, 12, 11, 10),
+            "Curl DB" to sets(16.0, 12, 12, 11, 10),
+        )
+        finished(
+            "Ben A", at(3, 17, 30), at(3, 18, 35),
+            "Squat BB" to sets(107.5, 6, 6, 6), "Romanian Deadlift DB" to sets(32.0, 10, 10, 10, 10), "Leg Press" to sets(100.0, 12, 12, 11),
+            "Standing Calf Raise Machine" to sets(25.0, 13, 12, 12, 12),
+        )
+        finished(
+            "Push B", at(31, 11, 0, month = 10), at(31, 11, 54, month = 10),
+            "Overhead Press BB" to sets(50.0, 8, 8, 8), "Incline Press BB" to sets(70.0, 10, 10, 8), "Fly Cable" to sets(15.0, 10, 10, 10),
+            "Tricep Pushdown" to pushdown,
+        )
+        finished(
+            "Armar", at(28, 18, 0, month = 10), at(28, 18, 28, month = 10),
+            "Curl DB" to sets(14.0, 13, 13, 12), "Hammer Curl DB" to sets(16.0, 12, 11, 10), "Tricep Pushdown" to pushdown,
+        )
+        finished(
+            "Ben A", at(27, 17, 30, month = 10), at(27, 18, 33, month = 10),
+            "Squat BB" to sets(105.0, 6, 6, 6), "Romanian Deadlift DB" to sets(32.0, 10, 10, 10, 10), "Leg Press" to sets(100.0, 12, 12, 10),
+            "Standing Calf Raise Machine" to sets(25.0, 14, 12, 12, 12),
+        )
+        val pushA = pushA(
+            graph, at(26, 17, 5, month = 10),
+            listOf(set(40.0, 10, kind = SetKind.Warmup)) + sets(80.0, 8, 8, 7),
+            sets(26.0, 9, 8, 8),
+            sets(10.0, 12, 12, 11),
+            sets(10.0, 8, 8),
+            pushdown,
+            done = true,
+        )
+        graph.sessions.finish(pushA, Finish.WithoutThem, at(26, 18, 2, month = 10))
+    }
+
+    /** Logs the rest of today's Push A, the workout [load] returned as [id], and finishes it at 18:06 as the app does. */
+    suspend fun finishToday(graph: AppGraph, id: Long) {
         val s = graph.sessions
-        val id = s.start("Push A", startedAt)
-        s.add(id, listOf(graph.id("Bench Press BB")))
-        s.add(id, listOf(graph.id("Incline Press DB"), graph.id("Lateral Raise DB")), superset = true)
-        s.add(id, listOf(graph.id("Tricep Dips"), graph.id("Tricep Pushdown")))
-        val rests = listOf(120, 90, 90, 90, 90)
+        val logged = listOf(
+            listOf(set(40.0, 10), set(80.0, 8, 2), set(82.5, 8, 2), set(82.5, 7, 1)),
+            listOf(set(26.0, 10, 2), set(26.0, 10, 2), set(26.0, 9, 1)),
+            listOf(set(10.0, 14, 2), set(10.0, 13, 1), set(10.0, 12, 1)),
+            listOf(set(10.0, 10, 2), set(10.0, 9, 0)),
+            listOf(set(30.0, 12, 2), set(30.0, 11, 1), set(20.0, 12)),
+        )
+        s.workout(id).first()!!.exercises.flatMap { it.sets }.zip(logged.flatten()) { planned, set ->
+            s.saveSet(planned.copy(weight = set.weight, reps = set.reps, rir = set.rir, done = true))
+        }
+        s.finish(id, Finish.WithoutThem, at(9, 18, 6))
+        s.setRpe(id, 8)
+        s.setNote(id, "Sov 7 h. Axeln okej.")
+    }
+
+    /** Push A started at [startedAt], Incline Press DB and Lateral Raise DB as one superset; [sets] in the exercises' order. */
+    private suspend fun pushA(graph: AppGraph, startedAt: Long, vararg sets: List<WorkoutSet>, done: Boolean = false): Long {
+        val names = listOf("Bench Press BB", "Incline Press DB", "Lateral Raise DB", "Tricep Dips", "Tricep Pushdown")
+        val id = workout(graph, "Push A", startedAt, names.zip(sets), done)
+        val (_, incline, lateral) = graph.sessions.workout(id).first()!!.exercises
+        graph.sessions.superset(incline.id, lateral.id)
+        return id
+    }
+
+    /** A workout with [exercises] and their sets in order, every set logged if [done]; rest 2:00 on the first exercise, 1:30 on the others. */
+    private suspend fun workout(
+        graph: AppGraph, name: String, startedAt: Long, exercises: List<Pair<String, List<WorkoutSet>>>, done: Boolean,
+    ): Long {
+        val s = graph.sessions
+        val id = s.start(name, startedAt)
+        s.add(id, exercises.map { graph.id(it.first) })
         s.workout(id).first()!!.exercises.forEachIndexed { i, e ->
-            repeat(sets[i].size - 1) { s.addSet(e.id) }
+            val sets = exercises[i].second
+            repeat(sets.size - 1) { s.addSet(e.id) }
             val ids = s.workout(id).first()!!.exercises[i].sets.map { it.id }
-            sets[i].zip(ids) { set, setId ->
+            sets.zip(ids) { set, setId ->
                 s.saveSet(set.copy(id = setId, done = done || set.done))
                 if (set.kind != SetKind.Normal) s.setKind(setId, set.kind)
             }
-            s.setRestAll(e.id, rests[i])
+            s.setRestAll(e.id, if (i == 0) 120 else 90)
         }
         return id
     }
 
+    private fun sets(weight: Double, vararg reps: Int) = reps.map { set(weight, it) }
+
     private fun set(weight: Double, reps: Int, rir: Int? = null, kind: SetKind = SetKind.Normal, done: Boolean = false) =
         WorkoutSet(0, weight, reps, rir = rir, done = done, kind = kind)
 
-    /** November [day] 2026 at [hour]:[minute] in [zone], in epoch milliseconds. */
-    private fun at(day: Int, hour: Int, minute: Int) = LocalDateTime(2026, 11, day, hour, minute).toInstant(zone).toEpochMilliseconds()
+    /** [day] [month] 2026 at [hour]:[minute] in [zone], in epoch milliseconds. */
+    private fun at(day: Int, hour: Int, minute: Int, month: Int = 11) =
+        LocalDateTime(2026, month, day, hour, minute).toInstant(zone).toEpochMilliseconds()
 
     private suspend fun AppGraph.id(name: String) = exercises.all().first().first { it.name == name }.id
 }
