@@ -694,7 +694,7 @@ private suspend fun ComposeUiTest.noPicks(graph: AppGraph) {
 
 /** Taps Finish in the workout's bar. */
 @OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.tapFinish() {
+internal suspend fun ComposeUiTest.tapFinish() {
     onNode(hasText(getString(Res.string.finish)) and hasClickAction()).performClick()
     waitForIdle()
 }
@@ -772,7 +772,7 @@ private suspend fun ComposeUiTest.benchDock(row: Int) = dock("Bench Press BB", r
 
 /** Opens the dock on [exercise]'s [row] through the row's own action, and waits for its weight field, labelled [weight]. */
 @OptIn(ExperimentalTestApi::class)
-private fun ComposeUiTest.dock(exercise: String, row: Int, weight: String) {
+internal fun ComposeUiTest.dock(exercise: String, row: Int, weight: String) {
     onNode(hasTestTag("set $exercise $row")).performSemanticsAction(SemanticsActions.OnClick)
     waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(weight)).fetchSemanticsNodes().isNotEmpty() }
 }
@@ -807,7 +807,7 @@ private suspend fun ComposeUiTest.openWorkoutMenu(row: StringResource? = null) {
     if (row != null) { onNode(hasText(getString(row))).performClick(); waitForIdle() }
 }
 
-private suspend fun exerciseId(graph: AppGraph, name: String) = graph.exercises.all().first().first { it.name == name }.id
+internal suspend fun exerciseId(graph: AppGraph, name: String) = graph.exercises.all().first().first { it.name == name }.id
 
 /**
  * Puts the workout's clock at [at] seconds and waits for the screen to show it, in the header or the scrolled bar. The screen reads the
@@ -827,7 +827,7 @@ private suspend fun ComposeUiTest.logAll(graph: AppGraph, at: Int, vararg names:
     setClock(graph, at)
 }
 
-private suspend fun today(graph: AppGraph) = graph.sessions.open().first()!!
+internal suspend fun today(graph: AppGraph) = graph.sessions.open().first()!!
 
 /** Logs Bench Press BB's sets 2 and 3 as they stand and puts the workout's clock at [at] seconds. */
 @OptIn(ExperimentalTestApi::class)
@@ -882,7 +882,7 @@ private suspend fun unmarkAll(graph: AppGraph) =
  * restore toast dismissed, then [arrange].
  */
 @OptIn(ExperimentalTestApi::class)
-private fun emptyWorkoutBoard(id: String, waitFor: String, at: Int, arrange: suspend ComposeUiTest.(AppGraph) -> Unit = {}) =
+internal fun emptyWorkoutBoard(id: String, waitFor: String, at: Int, arrange: suspend ComposeUiTest.(AppGraph) -> Unit = {}) =
     boardShots(id, DarkModes, waitFor, arrange = { g ->
         g.sessions.discard(today(g).id)
         g.sessions.start(getString(Res.string.workout), now() - at * 1_000L)
