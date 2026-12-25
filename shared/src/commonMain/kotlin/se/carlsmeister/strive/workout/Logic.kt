@@ -300,7 +300,7 @@ private fun onDay(at: Long, days: Int, hour: Int, minute: Int, zone: TimeZone): 
     Instant.fromEpochMilliseconds(at).toLocalDateTime(zone).date.plus(days, DateTimeUnit.DAY).atTime(hour, minute)
         .toInstant(zone).toEpochMilliseconds()
 
-private const val TWELVE_HOURS = 12 * 3_600_000L
+private const val HOUR = 3_600_000L
 
 /** Ändra starttid: the same day at [hour]:[minute], never later than [now]. */
 internal fun withTime(at: Long, hour: Int, minute: Int, zone: TimeZone, now: Long): Long = minOf(onDay(at, 0, hour, minute, zone), now)
@@ -312,15 +312,16 @@ internal fun withTime(at: Long, hour: Int, minute: Int, zone: TimeZone, now: Lon
 internal fun endAt(start: Long, hour: Int, minute: Int, zone: TimeZone, now: Long): Long {
     val sameDay = onDay(start, 0, hour, minute, zone)
     val nextDay = onDay(start, 1, hour, minute, zone)
-    return minOf(if (sameDay >= start) sameDay else if (nextDay - start <= TWELVE_HOURS) nextDay else start, now)
+    return minOf(if (sameDay >= start) sameDay else if (nextDay - start <= 12 * HOUR) nextDay else start, now)
 }
 
 /**
- * A picked start: [hour]:[minute] on the old start [at]'s own day, or on the day before or after when that is within 12 hours of [at];
- * of those not after [end], the nearest to [at]. [end] itself when there is none.
+ * A picked start: [hour]:[minute] on the old start [at]'s own day, or on the day before or after when that is within 6 hours of [at], so
+ * a pick later than the end does not become a day-long workout from yesterday; of those not after [end], the nearest to [at]. [end]
+ * itself when there is none.
  */
 internal fun startAt(at: Long, end: Long, hour: Int, minute: Int, zone: TimeZone): Long {
-    val near = listOf(-1, 1).map { onDay(at, it, hour, minute, zone) }.filter { abs(it - at) <= TWELVE_HOURS }
+    val near = listOf(-1, 1).map { onDay(at, it, hour, minute, zone) }.filter { abs(it - at) <= 6 * HOUR }
     return (listOf(onDay(at, 0, hour, minute, zone)) + near).filter { it <= end }.minByOrNull { abs(it - at) } ?: end
 }
 

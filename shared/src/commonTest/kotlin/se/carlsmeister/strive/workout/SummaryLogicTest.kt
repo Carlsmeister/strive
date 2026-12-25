@@ -62,7 +62,7 @@ class SummaryLogicTest {
     }
 
     @Test
-    fun anExerciseWithoutALastTimeHasNoComparison() = assertNull(bestSet(emptyList(), ExerciseType.WeightReps))
+    fun noSetsGiveNoBestSet() = assertNull(bestSet(emptyList(), ExerciseType.WeightReps))
 
     @Test
     fun addedWeightCountsInTheVolume() {
@@ -99,6 +99,8 @@ class SummaryLogicTest {
         assertEquals(at(3, 0, 20), end(at(2, 23, 0), 0, 20))
         assertEquals(at(2, 8, 0), end(at(2, 7, 0), 8, 0))
         assertEquals(at(2, 17, 5), end(at(2, 17, 5), 16, 0))
+        assertEquals(at(3, 5, 0), end(at(2, 17, 0), 5, 0))
+        assertEquals(at(2, 17, 0), end(at(2, 17, 0), 5, 1))
         assertEquals(at(2, 17, 30), end(at(2, 17, 5), 18, 0, now = at(2, 17, 30)))
     }
 
@@ -110,5 +112,8 @@ class SummaryLogicTest {
         assertEquals(at(3, 0, 10), start(at(2, 23, 50), at(3, 1, 0), 0, 10))
         assertEquals(at(2, 18, 3), start(at(2, 17, 5), at(2, 18, 3), 19, 0))
         assertEquals(at(2, 17, 0), start(at(2, 17, 5), at(3, 19, 0), 17, 0))
+        assertEquals(at(2, 21, 0), start(at(2, 10, 0), at(2, 21, 0), 22, 0))
+        assertEquals(at(2, 8, 0), start(at(2, 7, 0), at(2, 8, 0), 19, 0))
+        assertEquals(at(2, 7, 0), start(at(2, 20, 0), at(3, 19, 0), 7, 0))
     }
 }
