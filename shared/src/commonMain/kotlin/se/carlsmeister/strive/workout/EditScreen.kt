@@ -101,8 +101,8 @@ private sealed interface Over {
  * The edit of the past workout [id] (WO-25): the detail's heading, the times, and the active workout's rows with every exercise open, over
  * the workout's copy (ADR 0012), so nothing reaches the workout before Done. What ends the edit runs in [endings], which outlives the
  * screen: cut off by a tab switch after its write, it would leave the edit on the stack without a copy to show. [onDock] says when the
- * dock covers the screen's foot, [onAgain] repeats the copy it gets the id of, or gives the workout already open, and [onOpenWorkout]
- * goes to that one. Save as template arrives with #44.
+ * dock covers the screen's foot, [onAgain] repeats the copy it gets the id of, settling the toast itself once it starts, or gives the
+ * workout already open, and [onOpenWorkout] goes to that one. Save as template arrives with #44.
  */
 @Composable
 internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScope, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit,
@@ -121,7 +121,7 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
     // Read fresh, as the last write may not have reached the screen, and without an exercise waiting on Undo. Null once the edit has ended.
     suspend fun edited() = sessions.workout(-id).first()?.without(toasts.hidden.value)
 
-    // Each of these settles the toast once the choice is made and not before, so Undo outlives a question answered with Keep editing or Cancel.
+    // Save, drop and delete settle the toast once the choice is made and not before, so Undo outlives a question answered with Keep editing or Cancel.
     fun save(how: Finish) = endings.launch {
         // An edit with no logged set left would be stored as an empty workout.
         if (edited()?.keepsASet(how) == false) { over = Over.Delete; return@launch }

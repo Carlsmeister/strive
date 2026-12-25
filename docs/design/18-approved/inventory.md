@@ -146,7 +146,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** quick picks from marks; quick picks from history; no marks and no history (no quick
   picks); after the first quick pick (becomes WO-02 with that exercise in focus).
 - **Source:** decision 40 (canvas C-tomt); #17 Q47; #42.
-- **Built:** `workout/Focus.kt` (StartPrompt, QuickStart), `workout/WorkoutScreen.kt`.
+- **Built:** `workout/Focus.kt` (TimePrompt, QuickStart), `workout/WorkoutScreen.kt`.
 
 **WO-02 · Active workout, exercise in focus**
 - **Purpose:** log the next set in one tap, one-handed, while the workout stays in view.
@@ -271,7 +271,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   opens a time picker.
 - **States:** menu open; rename prompt; note prompt (empty, filled); start-time picker.
 - **Source:** #17 Q11, Q19, choice 4.
-- **Built:** `workout/Focus.kt` (WorkoutMenu, StartPrompt), `ui/Dialogs.kt` (TextPrompt, HeaderSheet), `ui/Wheel.kt`
+- **Built:** `workout/Focus.kt` (WorkoutMenu, TimePrompt), `ui/Dialogs.kt` (TextPrompt, HeaderSheet), `ui/Wheel.kt`
   (Wheel: the start-time picker's two columns).
 
 **WO-09 · Exercise menu**
@@ -397,8 +397,10 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   offering **Save as template** (WO-23); Done → WO-22 when the workout differs from its template;
   Done returns to where the workout started.
 - **Source:** #17 Q28, Q29, choice 7 (U1 top + U3 exercises), decision 32 (no volume tile); #42, #46.
-- **Built:** partly: `workout/SummaryScreen.kt` (tiles, RPE, note, folded exercises, start and end).
-  Not built: records (shows "–"), editable times, week · block from the programme, Save as template.
+- **Built:** partly: `workout/SummaryScreen.kt` (headline, tiles, RPE, note, folded exercises with their best set against last
+  time, editable start and end, the ISO week), `App.kt` (the push in). Not yet run on a phone or in a simulator. Not built:
+  records (shows "–", #46), the goal under Avg RIR, "Nailed it.", Save as template and Done → WO-22 (#44), week · block from
+  the programme (#47), the name in the headline (#63).
 
 **WO-22 · Update template alert**
 - **Purpose:** carry a changed structure back into the template.
@@ -423,7 +425,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   every set as logged with badge, weight × reps @RIR, record stars and that day's exercise note.
 - **States:** strength workout; a run opens RU-05 instead; with records; with a note.
 - **Source:** #17 Q29, Q30; #14 inventory.
-- **Built:** partly: `workout/SummaryScreen.kt` (after = false). Edit not built.
+- **Built:** partly: `workout/SummaryScreen.kt` (after = false), with Edit. Not yet run on a phone or in a simulator. Not
+  built: records (#46), the goal under Avg RIR (#44), week · block (#47), runs (#67).
 
 **WO-25 · Session detail, editing**
 - **Purpose:** correct a past workout.
@@ -433,7 +436,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   red with an alert. Cancel and Done in the bar.
 - **States:** editing; delete alert; unsaved changes on Cancel.
 - **Source:** #17 Q30.
-- **Built:** not built.
+- **Built:** partly: `workout/EditScreen.kt`, over a copy of the workout until Done (ADR 0012), with the workout's own rows and
+  `workout/Dock.kt`. Not yet run on a phone or in a simulator. Not built: Save as template (#44), week · block (#47).
 
 **WO-26 · History**
 - **Purpose:** what Carl did, by week, like a diary.
@@ -446,8 +450,9 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** All; Strength; Running; first use ("No workouts yet" with Start a workout); a week
   with an extra workout; long list.
 - **Source:** #17 Q44, Q47, choice 14 (H3, volume stays); #14 inventory; #18 (run rows).
-- **Built:** partly: `workout/HistoryScreen.kt` (strength rows, weeks, empty state). Not built:
-  segments, runs, record stars.
+- **Built:** partly: `workout/HistoryScreen.kt` (segments, strength rows, weeks with their sums, first use).
+  Not yet run on a phone or in a simulator. Not built: runs and km (#67; Running says "No runs yet"), record stars (#46),
+  Extra (#47).
 
 ### Plan
 
