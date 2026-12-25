@@ -46,10 +46,14 @@ internal object IosRestAlerts : RestAlerts {
 
     override fun clear() = center.removePendingNotificationRequestsWithIdentifiers(listOf(REST))
 
-    override fun ring() = dispatch_async(dispatch_get_main_queue()) {
-        AudioServicesPlaySystemSound(1007u)
-        AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
-        UINotificationFeedbackGenerator().notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
+    /** Clears first, so a phone locked as it rings does not sound twice; at once, so a notice shown after the ring stays. */
+    override fun ring() {
+        clear()
+        dispatch_async(dispatch_get_main_queue()) {
+            AudioServicesPlaySystemSound(1007u)
+            AudioServicesPlaySystemSound(kSystemSoundID_Vibrate)
+            UINotificationFeedbackGenerator().notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
+        }
     }
 
     override suspend fun permission() = suspendCoroutine { answer ->
