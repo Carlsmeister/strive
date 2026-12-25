@@ -21,8 +21,8 @@ The rest timer is rebuilt (#43, ADR 0011): one owner keeps the rest when the wor
 the app is killed, and on both phones a notification says when it is over. Not yet run on a phone.
 The summary, a past workout's page and History are rebuilt to their boards (#59): best sets against
 last time, start and end times that can be corrected, and weeks with segments. A past workout can be
-edited, repeated and deleted; an edit is a copy until Done (ADR 0012). Not yet run on a phone or in a
-simulator.
+edited, repeated and deleted; an edit is a copy until Done (ADR 0012). Its flow and shot tests ran in the
+simulator on 2026-12-25. Not yet run on a phone.
 Not yet: the rest's Live Activity (#97), templates, hints, records, programmes, runs and export.
 Home, Plan and You remain placeholders. Plan leads to the library, and You to History, backup,
 restore and its undo. Run still opens a placeholder.
