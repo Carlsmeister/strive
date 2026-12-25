@@ -127,7 +127,7 @@ internal fun BarButton(label: String, onClick: () -> Unit, filled: Boolean) =
         }
     }
 
-/** `.lt`, a root screen's large title (Home, Plan, You, the workout's name) with [actions] at the end. */
+/** `.lt`, a screen's large title (a tab's root such as Food, or History) with [actions] at the end. */
 @Composable
 internal fun LargeTitle(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) =
     Row(

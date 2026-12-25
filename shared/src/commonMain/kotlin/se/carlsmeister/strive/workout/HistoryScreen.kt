@@ -85,15 +85,17 @@ private val Segments = listOf(Res.string.segment_all, Res.string.segment_strengt
 internal fun HistoryScreen(padding: PaddingValues, parent: String, onOpen: (Long) -> Unit, onBack: () -> Unit, onStart: () -> Unit) {
     val graph = LocalAppGraph.current
     val history by remember { graph.sessions.history() }.collectAsState(null)
-    val unit by remember { graph.settings.defaultUnit() }.collectAsState(WeightUnit.Kg)
+    val default by remember { graph.settings.defaultUnit() }.collectAsState(null)
     var chosen by rememberSaveable { mutableIntStateOf(0) }
     val segment = Segment.entries[chosen]
     val scroll = rememberLazyListState()
     val space = StriveTheme.spacing
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
         NavBar("", back = parent, onBack = onBack, glassed = scroll.canScrollBackward)
-        // The list waits for the workouts: composed without them, it would lose the place it is scrolled to on the way back from one.
+        // The list waits for the workouts: composed without them, it would lose the place it is scrolled to on the way back from one. It waits
+        // for the unit too, or a header's sum would fade from tonnes to pounds.
         val all = history ?: return@Column
+        val unit = default ?: return@Column
         val weeks = remember(all) { weeks(all, TimeZone.currentSystemDefault()) }
         LazyColumn(
             Modifier.fillMaxSize(), scroll,
@@ -140,7 +142,7 @@ private fun WeekHeader(week: Int, sum: WeekSum, unit: WeightUnit, modifier: Modi
             .semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(stringResource(Res.string.week, week), Modifier.alignByBaseline(), style = type.titleSmall.board())
+        Text(stringResource(Res.string.week, week), Modifier.alignByBaseline().padding(end = space.s8), style = type.titleSmall.board())
         AnimatedContent(
             if (volume == null) count else stringResource(Res.string.name_time, count, volume), Modifier.alignByBaseline(),
             transitionSpec = { fadeIn(Motion.fade()) togetherWith fadeOut(Motion.fade()) using null }, contentAlignment = Alignment.TopEnd,
@@ -164,7 +166,8 @@ private fun HistoryRow(w: Workout, unit: WeightUnit, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(space.s8), verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.widthIn(min = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("${start.day}", style = type.titleMedium.board())
+            // `.dnum b` asks for title-medium, but `.drow b` comes later in bundle.css and wins.
+            Text("${start.day}", style = type.bodyLarge.board())
             Text(stringArrayResource(Res.array.weekdays_short)[start.dayOfWeek.isoDayNumber - 1], style = type.labelSmall.board(), color = grey)
         }
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
