@@ -556,11 +556,13 @@ class FlowTest {
         waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 9 } }
     }
 
-    /** A point in the middle of [surface], away from its buttons, at a height where something clickable lies under it. */
+    /** A point in the middle of [surface], away from the rest card's buttons, at a height where something clickable lies under it. */
     private fun Flow.pointOver(surface: Rect): Offset {
-        val under = test.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
+        val onCard = hasAnyAncestor(hasTestTag("rest-card"))
+        val buttons = test.onAllNodes(hasClickAction() and onCard).fetchSemanticsNodes().map { it.boundsInRoot }
+        val under = test.onAllNodes(hasClickAction() and !onCard).fetchSemanticsNodes().map { it.boundsInRoot }
         return generateSequence(surface.top) { it + 3f }.takeWhile { it < surface.bottom }.map { Offset(surface.center.x, it) }
-            .firstOrNull { p -> under.any { p in it } } ?: fail("nothing clickable lies under $surface")
+            .firstOrNull { p -> under.any { p in it } && buttons.none { p in it } } ?: fail("nothing clickable lies under $surface")
     }
 
     /** Taps [surface] over something clickable, and nothing there reacts. */
