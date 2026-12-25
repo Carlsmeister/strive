@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -240,9 +241,14 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                 }
             }
         }
-        // Nothing starts, and nothing is pushed, when a workout has opened meanwhile.
-        fun startAgain(id: Long) {
-            scope.launch { starting.withLock { if (sessions.again(id, now()) != null) showWorkout() } }
+        // The workout that is already open and stops it, else null. A second tap while the first one's workout rises finds the tabs
+        // covered and does nothing; it would call that workout already open.
+        suspend fun startAgain(id: Long): Workout? = starting.withLock {
+            if (root.last() != Tabs) return@withLock null
+            sessions.open().first()?.let { return@withLock it }
+            graph.toasts.settle()
+            if (sessions.again(id, now()) != null) showWorkout()
+            null
         }
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val reduceMotion = StriveTheme.reduceMotion
@@ -252,7 +258,7 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
             entryProvider = { route ->
                 when (route) {
                     Tabs -> NavEntry(route) {
-                        TabsScreen(stacks, selected, open, leftOpen = leftOpen != null && leftOpen == open?.id, onSelect = { selected = it },
+                        TabsScreen(scope, stacks, selected, open, leftOpen = leftOpen != null && leftOpen == open?.id, onSelect = { selected = it },
                             onStartWorkout = ::startWorkout, onStartRun = { root += Session(Res.string.start_run) }, onRestore = ::showWorkout,
                             // From an edit, pushed once as from the open workout below.
                             onAddExercises = { id -> if (root.last() == Tabs) root += PickExercises(id) },
@@ -316,6 +322,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
 
 @Composable
 private fun TabsScreen(
+    /** The app's, for the writes that must reach their pop though the tab is switched or the tabs covered meanwhile. */
+    scope: CoroutineScope,
     stacks: Map<Tab, SnapshotStateList<Screen>>,
     selected: Tab,
     open: Workout?,
@@ -326,10 +334,9 @@ private fun TabsScreen(
     onRestore: () -> Unit,
     onAddExercises: (Long) -> Unit,
     onSwap: (SessionExercise) -> Unit,
-    onAgain: (Long) -> Unit,
+    onAgain: suspend (Long) -> Workout?,
 ) {
     val sessions = LocalAppGraph.current.sessions
-    val scope = rememberCoroutineScope()
     // Open, Start shows its bubbles over the screen.
     var startOpen by remember { mutableStateOf(false) }
     // An edit's dock covers the screen's foot, where the bottom stack would lie over it.
@@ -389,7 +396,7 @@ private fun TabsScreen(
                                         }
                                     })
                                 // Each way out checks that the edit is still on top, so a double tap leaves once.
-                                is EditSession -> EditScreen(screen.id, padding, onAddExercises, onSwap, onDock = { dockOpen = it },
+                                is EditSession -> EditScreen(screen.id, padding, scope, onAddExercises, onSwap, onDock = { dockOpen = it },
                                     onClose = { if (stack.last() == screen) stack.pop() },
                                     onDeleted = { if (stack.last() == screen) { stack.pop(); stack.pop() } },
                                     onAgain = onAgain, onOpenWorkout = onRestore)
@@ -399,7 +406,8 @@ private fun TabsScreen(
                 )
             }
         }
-        // Back closes Start before it reaches the tab's stack or an edit's own back; added as Start opens, so it is asked first.
+        // Back closes Start before it reaches the tab's stack or an edit's own back; added as Start opens, so it is asked first. A
+        // chosen tab closes Start, or the edit on that tab would add its back after this one.
         if (startOpen) NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true, onBackCompleted = { startOpen = false })
         val items = startChoices(open != null).map { choice ->
             when (choice) {
@@ -437,7 +445,7 @@ private fun TabsScreen(
                 }
             }
             @Composable
-            fun item(tab: Tab, icon: ImageVector) = TabItem(icon, stringResource(tab.title), tab == selected) { onSelect(tab) }
+            fun item(tab: Tab, icon: ImageVector) = TabItem(icon, stringResource(tab.title), tab == selected) { startOpen = false; onSelect(tab) }
             TabBar(
                 before = listOf(item(Tab.Home, StriveIcons.Home), item(Tab.Food, StriveIcons.Food)),
                 after = listOf(item(Tab.Plan, StriveIcons.Plan), item(Tab.You, StriveIcons.You)),

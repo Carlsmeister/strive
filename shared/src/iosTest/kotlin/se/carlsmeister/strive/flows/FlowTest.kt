@@ -2090,6 +2090,21 @@ class FlowTest {
         see(second)
     }
 
+    /** Start would otherwise stay open over the edit, whose back is asked before Start's. */
+    @Test
+    fun aChosenTabClosesStartOverAnEdit() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.tab_home))
+        tapDesc(s(Res.string.tab_start)); seeDesc(s(Res.string.bubble_empty_desc))
+        tap(s(Res.string.tab_you))
+        gone(hasContentDescription(s(Res.string.bubble_empty_desc)))
+        seeTag("set Bench Press BB 1 cell 1")
+        back()
+        backReads(s(Res.string.all_activities))
+    }
+
     @Test
     fun historyStartsEmptyAndOffersAWorkout() = flow {
         tap(s(Res.string.tab_you))

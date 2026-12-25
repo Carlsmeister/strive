@@ -147,10 +147,13 @@ internal fun dayHeading(t: LocalDateTime) =
 @Composable
 internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, parent: String?, onClose: () -> Unit, onEdit: () -> Unit = {},
                            fromTemplate: Boolean = false) {
-    val sessions = LocalAppGraph.current.sessions
+    val graph = LocalAppGraph.current
+    val sessions = graph.sessions
     val workout by remember(id) { sessions.workout(id) }.collectAsState(null)
-    // Null until read, and nothing under the bar is drawn before it is: a comparison that came in late would move the rows.
+    // Null until read, and nothing under the bar is drawn before they are: a comparison that came in late would move the rows, and an
+    // exercise without a unit of its own would flash kg to a user with lb.
     val previous by remember(id) { sessions.previous(id) }.collectAsState(null)
+    val defaultUnit by remember { graph.settings.defaultUnit() }.collectAsState(null)
     val scope = rememberCoroutineScope()
     val space = StriveTheme.spacing
     val scroll = rememberScrollState()
@@ -166,10 +169,11 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
         }
         val w = workout ?: return@Column
         val last = previous ?: return@Column
+        val unit = defaultUnit ?: return@Column
         Column(
             Modifier.verticalScroll(scroll).padding(horizontal = space.s16).padding(top = space.s8, bottom = padding.calculateBottomPadding() + space.s24),
             verticalArrangement = Arrangement.spacedBy(space.s16),
-        ) { Summary(w, last, after, fromTemplate, onCorrect = { correcting = it }) }
+        ) { Summary(w, last, unit, after, fromTemplate, onCorrect = { correcting = it }) }
     }
     val w = workout ?: return
     correcting?.let { CompositionLocalProvider(LocalGlassSource provides haze) { CorrectTime(w, it, scope) { correcting = null } } }
@@ -194,13 +198,11 @@ internal fun CorrectTime(w: Workout, title: StringResource, scope: CoroutineScop
 }
 
 @Composable
-private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, after: Boolean, fromTemplate: Boolean, onCorrect: (StringResource) -> Unit) {
-    val graph = LocalAppGraph.current
-    val sessions = graph.sessions
+private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, unit: WeightUnit, after: Boolean, fromTemplate: Boolean, onCorrect: (StringResource) -> Unit) {
+    val sessions = LocalAppGraph.current.sessions
     val scope = rememberCoroutineScope()
     val space = StriveTheme.spacing
     val swedish = Locale.current.language == "sv"
-    val unit by remember { graph.settings.defaultUnit() }.collectAsState(WeightUnit.Kg)
     val start = local(w.startedAt)
     val s = summary(w, now())
     val moves = rememberEntrance(after)

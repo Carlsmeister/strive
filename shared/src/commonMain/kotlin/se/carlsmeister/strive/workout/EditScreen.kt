@@ -35,6 +35,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
@@ -43,7 +44,6 @@ import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.data.SessionExercise
-import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.defaultPlates
 import se.carlsmeister.strive.data.defaultUnit
@@ -99,12 +99,14 @@ private sealed interface Over {
 
 /**
  * The edit of the past workout [id] (WO-25): the detail's heading, the times, and the active workout's rows with every exercise open, over
- * the workout's copy (ADR 0012), so nothing reaches the workout before Done. [onDock] says when the dock covers the screen's foot,
- * [onAgain] gets the copy's id, and [onOpenWorkout] goes to the workout already open. Save as template arrives with #44.
+ * the workout's copy (ADR 0012), so nothing reaches the workout before Done. What ends the edit runs in [endings], which outlives the
+ * screen: cut off by a tab switch after its write, it would leave the edit on the stack without a copy to show. [onDock] says when the
+ * dock covers the screen's foot, [onAgain] repeats the copy it gets the id of, or gives the workout already open, and [onOpenWorkout]
+ * goes to that one. Save as template arrives with #44.
  */
 @Composable
-internal fun EditScreen(id: Long, padding: PaddingValues, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit, onDock: (Boolean) -> Unit,
-                        onClose: () -> Unit, onDeleted: () -> Unit, onAgain: (Long) -> Unit, onOpenWorkout: () -> Unit) {
+internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScope, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit,
+                        onDock: (Boolean) -> Unit, onClose: () -> Unit, onDeleted: () -> Unit, onAgain: suspend (Long) -> Workout?, onOpenWorkout: () -> Unit) {
     val graph = LocalAppGraph.current
     val sessions = graph.sessions
     val toasts = graph.toasts
@@ -120,7 +122,7 @@ internal fun EditScreen(id: Long, padding: PaddingValues, onAddExercises: (Long)
     suspend fun edited() = sessions.workout(-id).first()?.without(toasts.hidden.value)
 
     // Each of these settles the toast once the choice is made and not before, so Undo outlives a question answered with Keep editing or Cancel.
-    fun save(how: Finish) = scope.launch {
+    fun save(how: Finish) = endings.launch {
         // An edit with no logged set left would be stored as an empty workout.
         if (edited()?.keepsASet(how) == false) { over = Over.Delete; return@launch }
         toasts.settle()
@@ -128,41 +130,34 @@ internal fun EditScreen(id: Long, padding: PaddingValues, onAddExercises: (Long)
         onClose()
     }
     fun done() = scope.launch { if (edited()?.finishTap == FinishTap.Ask) over = Over.Unlogged else save(Finish.WithoutThem) }
-    fun drop() = scope.launch { toasts.settle(); sessions.discard(-id); onClose() }
+    fun drop() = endings.launch { toasts.settle(); sessions.discard(-id); onClose() }
     fun cancel() = scope.launch {
         val before = sessions.workout(id).first()
         val after = edited()
         if (before != null && after != null && changed(before, after)) over = Over.Unsaved else drop()
     }
-    fun delete() = scope.launch { toasts.settle(); sessions.discard(id); onDeleted() }
-    // A second tap would find the workout the first one started, and say it is already open while it rises.
-    var repeated by remember { mutableStateOf(false) }
-    fun again() = scope.launch {
-        if (repeated) return@launch
-        val open = sessions.open().first()
-        if (open != null) { over = Over.AlreadyOpen(open.name); return@launch }
-        repeated = true
-        toasts.settle()
-        onAgain(-id)
-    }
+    fun delete() = endings.launch { toasts.settle(); sessions.discard(id); onDeleted() }
+    fun again() = endings.launch { onAgain(-id)?.let { over = Over.AlreadyOpen(it.name) } }
 
     // Back closes the dock, then cancels as the bar does. Added after the navigation's own handlers, so it is asked first.
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true,
         onBackCompleted = { if (editing != null) edit(null) else cancel() })
 
     val copy by remember(id) { sessions.workout(-id) }.collectAsState(null)
+    // Null until read, and waited for: an exercise without a unit of its own would flash kg to a user with lb.
+    val unitSetting by remember { graph.settings.defaultUnit() }.collectAsState(null)
     // The copy is gone once the edit ends, while this screen is still fading away; keep showing the last one.
     val last = remember { mutableStateOf<Workout?>(null) }
     copy?.let { last.value = it }
     val hidden by toasts.hidden.collectAsState()
     val w = (last.value ?: return).without(hidden)
+    val defaultUnit = unitSetting ?: return
     val space = StriveTheme.spacing
     val place = if (StriveTheme.reduceMotion) null else Motion.settle(IntOffset.VisibilityThreshold)
     val haze = rememberHazeState()
     val list = rememberLazyListState()
     val restSetting by remember { graph.settings.get(REST_KEY) }.collectAsState(null)
     val defaultRest = defaultRest(restSetting)
-    val defaultUnit by remember { graph.settings.defaultUnit() }.collectAsState(WeightUnit.Kg)
     val start = local(w.startedAt)
     val tags = tags(w.exercises.filterNot { it.skipped })
     val open = editing?.let(w::setAt)
@@ -201,12 +196,13 @@ internal fun EditScreen(id: Long, padding: PaddingValues, onAddExercises: (Long)
                     val badges = members.associate { it.id to badges(it.sets) }
                     if (superset) item(key = "g${block.first().id}") {
                         val rest = rounds(members).firstOrNull()?.last()?.let { (e, i) -> restOf(e.sets[i], defaultRest) } ?: defaultRest
-                        SupersetLabel(rest, Modifier.animateItem(placementSpec = place).padding(top = space.s24).edge())
+                        SupersetLabel(rest, Modifier.animateItem(placementSpec = place).padding(top = space.s32))
                     }
-                    // The gaps are the open workout's, where they are explained.
-                    members.forEachIndexed { n, e ->
+                    // `.exh`'s own 16, in a superset too: the open workout's board overrides that one inline, WO-25's does not. Alone,
+                    // `.body`'s 16 gap comes over it, as over the superset's label.
+                    members.forEach { e ->
                         item(key = "h${e.id}") {
-                            val top = if (!superset) space.s32 else if (n == 0) 6.dp else 0.dp
+                            val top = if (superset) space.s16 else space.s32
                             ExerciseHeader(w, e, defaultRest, defaultUnit, tags[e.id], onFold = null, onSwap = { onSwap(e) }, onOrder = { over = Over.Order },
                                 Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = place).edge(superset).padding(top = top))
                         }
