@@ -46,7 +46,10 @@ internal object IosRestAlerts : RestAlerts {
 
     override fun clear() = center.removePendingNotificationRequestsWithIdentifiers(listOf(REST))
 
-    /** Clears first, so a phone locked as it rings does not sound twice; at once, so a notice shown after the ring stays. */
+    /**
+     * Clears first: a request still pending could sound too if the phone is locked as it rings. Outside the dispatched block, so a notice
+     * shown after the ring stays.
+     */
     override fun ring() {
         clear()
         dispatch_async(dispatch_get_main_queue()) {
