@@ -113,6 +113,8 @@ import strive.shared.generated.resources.minimise
 import strive.shared.generated.resources.next
 import strive.shared.generated.resources.no_workouts
 import strive.shared.generated.resources.not_now
+import strive.shared.generated.resources.notif_allow
+import strive.shared.generated.resources.notif_off
 import strive.shared.generated.resources.notif_title
 import strive.shared.generated.resources.note
 import strive.shared.generated.resources.exercise_removed
@@ -928,6 +930,25 @@ class FlowTest {
             idle()
             gone(hasText(s(Res.string.notif_title)))
             assertEquals(0, alerts.asked)
+        }
+    }
+
+    /** SH-08-notif-denied: Allow notifications asks the phone, and after a no the line over the rest card opens Settings until its ✕. */
+    @Test
+    fun aNoInTheDialogShowsTheLineThatOpensSettings() {
+        val alerts = FakeRestAlerts(Permission.NotAsked, answer = false)
+        flow(AppGraph(memoryDriver(), alerts)) {
+            benchReady(2)
+            test.onNode(rowsCheck(1)).performClick()
+            tap(s(Res.string.notif_allow))
+            see(s(Res.string.notif_off))
+            assertEquals(1, alerts.asked)
+            tap(s(Res.string.notif_off))
+            assertEquals(1, alerts.settingsOpened)
+            see(s(Res.string.notif_off))
+            tapDesc(s(Res.string.close))
+            gone(hasText(s(Res.string.notif_off)))
+            assertEquals(1, alerts.settingsOpened)
         }
     }
 

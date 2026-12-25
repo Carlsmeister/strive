@@ -63,10 +63,16 @@ internal class Resting(
 
     private val asking = MutableStateFlow<RestPrompt?>(null)
 
-    /** Raised at a workout's first rest unless notifications are allowed, once a workout; null again without an open workout. */
+    /**
+     * Raised at a workout's first rest unless notifications are allowed, and not by its later rests. A no in the system's dialog turns
+     * it to Denied. Null again without an open workout.
+     */
     val prompt: StateFlow<RestPrompt?> = asking.asStateFlow()
 
-    /** Raised when the permission may have changed: [sync] reads it again and, once allowed, hands the phone the same notice again. */
+    /**
+     * Raised when the permission may have changed: if it was not allowed at the workout's first rest, [sync] reads it again and, once
+     * allowed, hands the phone the same notice again.
+     */
     private val recheck = MutableStateFlow(0)
 
     /** Asks with the system's dialog. The prompt goes at once, so a second tap finds none to answer. */
