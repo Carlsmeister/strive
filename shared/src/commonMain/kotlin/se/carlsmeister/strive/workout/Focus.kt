@@ -332,7 +332,7 @@ internal fun WorkoutMenu(w: Workout, large: Boolean, nowMs: Long) {
 
 /**
  * WO-08-time: a workout's start or end as an hour and a minute on two wheels, opened on [at]. Which day the picked time falls on is the
- * caller's: `withTime`, `startAt` or `endAt`; [caption] is given the hour and minute on the wheels, so it can name that day before Save.
+ * caller's: `withTime`, `startAt` or `endAt`; [caption] is given the hour and minute on the wheels, so it can name what Save will write.
  */
 @Composable
 internal fun TimePrompt(title: String, caption: @Composable (Int, Int) -> String, at: Long, onSave: (Int, Int) -> Unit, onDismiss: () -> Unit) {

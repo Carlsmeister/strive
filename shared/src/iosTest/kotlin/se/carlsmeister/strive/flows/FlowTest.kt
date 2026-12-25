@@ -1363,6 +1363,23 @@ class FlowTest {
         }
     }
 
+    /** A forgotten Finish: the day after, 17:00 is more than 12 hours from the start and before it on its own day, so the start is saved. */
+    @Test
+    fun theTimeSheetNamesTheTimeItSavesWhenTheWheelsShowAnother() = inEnglish {
+        startedAt(17, 0, day = 10) {
+            addExercises("Bench Press BB")
+            logFirstSet("80", "8")
+            graph.sessions.setStart(open().id, onTheDay(18, 0))
+            tap(s(Res.string.finish))
+            see(s(Res.string.done))
+            tap(s(Res.string.ended))
+            see(s(Res.string.change_end))
+            see("Monday 9 November · 18:00")
+            tap(s(Res.string.save))
+            waitUntilTrue { graph.sessions.history().first().single().endedAt == onTheDay(18, 0) }
+        }
+    }
+
     @Test
     fun finishingWithSetsLeftAsksAndLogsThemAsTheyStand() = flow {
         startWorkout()

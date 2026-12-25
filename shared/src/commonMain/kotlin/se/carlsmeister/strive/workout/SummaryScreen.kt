@@ -109,6 +109,7 @@ import strive.shared.generated.resources.expand
 import strive.shared.generated.resources.min_unit
 import strive.shared.generated.resources.months
 import strive.shared.generated.resources.nailed_it
+import strive.shared.generated.resources.name_time
 import strive.shared.generated.resources.note
 import strive.shared.generated.resources.off_script
 import strive.shared.generated.resources.rir_of
@@ -181,7 +182,8 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
 
 /**
  * The sheet that corrects the start or the end of [w], a finished workout or its edit's copy, by its [title]: `change_start` or
- * `change_end`. It names the day it will save. The write runs in the screen's [scope]: the sheet's own ends as it closes, before the write.
+ * `change_end`. It names the day it will save, and the time too when `startAt` or `endAt` moved it off the one on the wheels. The write
+ * runs in the screen's [scope]: the sheet's own ends as it closes, before the write.
  */
 @Composable
 internal fun CorrectTime(w: Workout, title: StringResource, scope: CoroutineScope, onClose: () -> Unit) {
@@ -191,7 +193,10 @@ internal fun CorrectTime(w: Workout, title: StringResource, scope: CoroutineScop
     val at = if (start) w.startedAt else end
     val zone = TimeZone.currentSystemDefault()
     fun picked(h: Int, m: Int) = if (start) startAt(at, end, h, m, zone) else endAt(w.startedAt, h, m, zone, now())
-    TimePrompt(stringResource(title), caption = { h, m -> dayHeading(local(picked(h, m))) }, at, onSave = { h, m ->
+    TimePrompt(stringResource(title), caption = { h, m ->
+        val saved = local(picked(h, m))
+        if (saved.hour == h && saved.minute == m) dayHeading(saved) else stringResource(Res.string.name_time, dayHeading(saved), hhmm(saved))
+    }, at, onSave = { h, m ->
         scope.launch { if (start) sessions.setStart(w.id, picked(h, m)) else sessions.setEnd(w.id, picked(h, m)) }
         onClose()
     }, onDismiss = onClose)
