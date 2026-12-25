@@ -173,9 +173,11 @@ WHERE se.id IN (
 )
 ORDER BY ws.position;
 
+-- Only times with sets count: a skipped exercise stays in its finished workout without any.
 recentExercises:
 SELECT se.exercise_id, e.name FROM session_exercise se JOIN session s ON s.id = se.session_id JOIN exercise e ON e.id = se.exercise_id
 WHERE s.ended_at IS NOT NULL AND s.id > 0
+    AND EXISTS (SELECT 1 FROM workout_set w WHERE w.session_exercise_id = se.id)
 GROUP BY se.exercise_id ORDER BY MAX(s.ended_at) DESC, se.position LIMIT :count;
 
 updateSet:

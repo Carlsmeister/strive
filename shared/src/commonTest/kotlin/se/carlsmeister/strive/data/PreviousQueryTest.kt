@@ -35,6 +35,23 @@ class PreviousQueryTest {
         return id
     }
 
+    /** A finished workout with one logged set of each exercise, in this order. */
+    private suspend fun finishedTogether(from: Long, to: Long, vararg exerciseIds: Long) {
+        val id = sessions.start("Pass", from)
+        sessions.add(id, exerciseIds.toList())
+        for (e in sessions.workout(id).first()!!.exercises) sessions.saveSet(e.sets.single().copy(weight = 80.0, reps = 8, done = true))
+        sessions.finish(id, Finish.WithoutThem, to)
+    }
+
+    /** A finished workout where the exercise was skipped: it stays, without sets. */
+    private suspend fun skipped(exerciseId: Long, from: Long, to: Long): Long {
+        val id = started(exerciseId, from)
+        sessions.skip(sessions.workout(id).first()!!.exercises.single().id, true)
+        sessions.finish(id, Finish.WithoutThem, to)
+        assertEquals(emptyList(), setsOf(id))
+        return id
+    }
+
     private suspend fun setsOf(id: Long) = sessions.workout(id).first()!!.exercises.single().sets
 
     @Test
@@ -66,10 +83,7 @@ class PreviousQueryTest {
     @Test
     fun aTimeWithoutSetsIsPassedOver() = runTest {
         val withSets = finished(bench, 0, 1, 80.0)
-        val skipped = started(bench, 2)
-        sessions.skip(sessions.workout(skipped).first()!!.exercises.single().id, true)
-        sessions.finish(skipped, Finish.WithoutThem, 3)
-        assertEquals(emptyList(), setsOf(skipped))
+        skipped(bench, 2, 3)
         assertEquals(mapOf(bench to setsOf(withSets)), sessions.previous(started(bench, 4)).first())
     }
 
@@ -100,10 +114,17 @@ class PreviousQueryTest {
     @Test
     fun recentExercisesComeNewestFirstOnceEach() = runTest {
         val deadlift = exercise("Deadlift BB")
-        finished(bench, 0, 1, 80.0)
-        finished(squat, 2, 3, 100.0)
-        finished(deadlift, 4, 5, 120.0)
-        finished(bench, 6, 7, 80.0)
+        finishedTogether(0, 1, deadlift, bench)
+        finishedTogether(2, 3, squat)
+        // Within a workout they come in its order, not the older one's.
+        finishedTogether(4, 5, bench, deadlift)
         assertEquals(listOf(bench to "Bench Press BB", deadlift to "Deadlift BB"), sessions.recent(2).first())
+    }
+
+    @Test
+    fun aSkippedExerciseIsNotRecent() = runTest {
+        finished(bench, 0, 1, 80.0)
+        skipped(squat, 2, 3)
+        assertEquals(listOf(bench to "Bench Press BB"), sessions.recent(6).first())
     }
 }

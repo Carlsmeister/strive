@@ -277,7 +277,7 @@ class SwipeTest {
     }
 }
 
-class PreviousTest {
+class ChangeTest {
     @Test
     fun theChangeIsThePlannedWeightAgainstLastTime() {
         assertEquals(2.5, change(82.5, 80.0))
