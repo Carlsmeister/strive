@@ -236,6 +236,11 @@ import strive.shared.generated.resources.best_set
 import strive.shared.generated.resources.change_end
 import strive.shared.generated.resources.ended
 import strive.shared.generated.resources.started
+import strive.shared.generated.resources.name_time
+import strive.shared.generated.resources.no_runs
+import strive.shared.generated.resources.segment_running
+import strive.shared.generated.resources.segment_strength
+import strive.shared.generated.resources.week_count
 import strive.shared.generated.resources.week_row
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
@@ -1957,6 +1962,35 @@ class FlowTest {
         backReads(s(Res.string.tab_you))
         tapBack()
         see(s(Res.string.all_activities))
+    }
+
+    /** Only Strength sums the week's tonnes, Running has nothing until runs exist (#67), and back from a workout the segment is kept. */
+    @Test
+    fun historySwitchesBetweenItsSegments() = inEnglish {
+        flow {
+            startWorkout()
+            addExercises("Bench Press BB")
+            logFirstSet("80", "8")
+            tap(s(Res.string.finish))
+            tap(s(Res.string.done))
+            tap(s(Res.string.tab_you))
+            tap(s(Res.string.all_activities))
+            val count = getPluralString(Res.plurals.week_count, 1, 1)
+            val tonnes = s(Res.string.name_time, count, "0.6 t")
+            see(count)
+            gone(hasText(tonnes))
+            tap(s(Res.string.segment_strength))
+            see(tonnes)
+            tap(s(Res.string.workout))
+            backReads(s(Res.string.all_activities))
+            tapBack()
+            see(tonnes)
+            test.onNode(hasText(s(Res.string.segment_strength))).assertIsSelected()
+            tap(s(Res.string.segment_running))
+            see(s(Res.string.no_runs))
+            gone(hasText(tonnes))
+            gone(hasText(s(Res.string.workout)) and hasClickAction())
+        }
     }
 
     /** An lb exercise is logged in lb, and History's volume converts it into the app default, kg (#58, acceptance 2). */

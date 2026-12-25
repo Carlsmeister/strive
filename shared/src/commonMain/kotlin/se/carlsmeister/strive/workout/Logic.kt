@@ -280,6 +280,13 @@ internal fun weekSum(week: Week, segment: Segment, unit: WeightUnit): WeekSum = 
     Segment.Running -> WeekSum(0, null)
 }
 
+/** A week's [volume] in [unit] as its header reads it: "22.9 t" from kg, "50 455 lb"; null when that would read zero. */
+internal fun weekVolume(volume: Double, unit: WeightUnit, swedish: Boolean): String? {
+    if (unit == WeightUnit.Lb) return volume.roundToLong().takeIf { it > 0 }?.let { "${grouped(it)} ${unit.key}" }
+    val tenths = (volume / 100).roundToLong()
+    return if (tenths == 0L) null else "${tenths / 10}${if (swedish) ',' else '.'}${tenths % 10} t"
+}
+
 /** A set as a line reads it: "82,5 × 8 @2", "12", "1:30", "400 m" or "28 × 40 m · 0:45"; "–" before anything is entered. */
 internal fun setText(s: WorkoutSet, type: ExerciseType, swedish: Boolean): String {
     val main = when (type) {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -97,16 +98,19 @@ internal fun ListRow(
 
 /**
  * `.row`'s box, a button when it has an [onClick]; [label] is what a screen reader says a tap does. A pressed row turns
- * surface-container-highest, with no ripple and no scale (the Lists README).
+ * surface-container-highest, with no ripple and no scale (the Lists README). [padding] is `.row`'s own unless another row's rule sets it.
  */
 @Composable
-internal fun Modifier.listRow(onClick: (() -> Unit)?, label: String? = null): Modifier {
+internal fun Modifier.listRow(
+    onClick: (() -> Unit)?, label: String? = null,
+    padding: PaddingValues = PaddingValues(horizontal = StriveTheme.spacing.s16, vertical = StriveTheme.spacing.s12),
+): Modifier {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     return fillMaxWidth()
         .then(if (onClick != null) Modifier.clickable(source, indication = null, onClickLabel = label, role = Role.Button, onClick = onClick) else Modifier)
         .background(if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
-        .heightIn(min = StriveTheme.sizes.touch).padding(horizontal = StriveTheme.spacing.s16, vertical = StriveTheme.spacing.s12)
+        .heightIn(min = StriveTheme.sizes.touch).padding(padding)
 }
 
 /**

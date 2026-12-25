@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -296,13 +295,6 @@ internal fun DateLine(w: Workout, dateFirst: Boolean) {
 @Composable
 internal fun TimeRow(label: String, time: Long, onClick: (() -> Unit)?) =
     ListRow(label, Modifier.semantics(mergeDescendants = true) {}, value = hhmm(local(time)), chip = onClick != null, onClick = onClick)
-
-@Composable
-internal fun Block(content: @Composable () -> Unit) =
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large)) { content() }
-
-@Composable
-internal fun Hairline() = HorizontalDivider(Modifier.padding(start = StriveTheme.spacing.s16), StriveTheme.borders.hairline, MaterialTheme.colorScheme.outlineVariant)
 
 /** "Best 82.5 × 8 · ↑ +2.5 kg vs last", without its RIR; the best set alone when there is no last time, null without a best set. */
 @Composable

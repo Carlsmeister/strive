@@ -144,7 +144,6 @@
     <string name="time_sets">%1$s · %2$d/%3$d sets</string>
     <string name="log_set">Log set %1$s</string>
     <string name="logged">Logged</string>
-    <string name="minutes">%1$d min</string>
     <string name="min_unit">min</string>
     <string name="tile_time">Time</string>
     <string name="tile_rir">Avg RIR</string>
@@ -170,11 +169,16 @@
     <string name="continue_workout">Continue %1$s · %2$s</string>
     <string name="bar_left_open">%1$s · left open · %2$s</string>
     <string name="tap_to_continue">Tap to continue</string>
-    <string name="history_sets">%1$d sets</string>
+    <string name="segment_all">All</string>
+    <string name="segment_strength">Strength</string>
+    <string name="segment_running">Running</string>
+    <string name="no_workouts_line">Your first one writes page one. Workouts and runs land here, week by week.</string>
+    <string name="no_runs">No runs yet</string>
+    <plurals name="history_line"><item quantity="one">%1$s · %2$d min · %3$d set</item><item quantity="other">%1$s · %2$d min · %3$d sets</item></plurals>
     <plurals name="log_and_save"><item quantity="one">Log it as it is and save</item><item quantity="other">Log them as they are and save</item></plurals>
     <plurals name="save_without"><item quantity="one">Save without it</item><item quantity="other">Save without them</item></plurals>
     <plurals name="unlogged"><item quantity="one">%1$d set not logged</item><item quantity="other">%1$d sets not logged</item></plurals>
-    <plurals name="week_workouts"><item quantity="one">Week %1$d · %2$d workout</item><item quantity="other">Week %1$d · %2$d workouts</item></plurals>
+    <plurals name="week_count"><item quantity="one">%1$d workout</item><item quantity="other">%1$d workouts</item></plurals>
     <string-array name="weekdays"><item>Monday</item><item>Tuesday</item><item>Wednesday</item><item>Thursday</item><item>Friday</item><item>Saturday</item><item>Sunday</item></string-array>
     <string-array name="weekdays_short"><item>Mon</item><item>Tue</item><item>Wed</item><item>Thu</item><item>Fri</item><item>Sat</item><item>Sun</item></string-array>
     <string-array name="months"><item>January</item><item>February</item><item>March</item><item>April</item><item>May</item><item>June</item><item>July</item><item>August</item><item>September</item><item>October</item><item>November</item><item>December</item></string-array>

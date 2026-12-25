@@ -144,7 +144,6 @@
     <string name="time_sets">%1$s · %2$d/%3$d set</string>
     <string name="log_set">Logga set %1$s</string>
     <string name="logged">Loggat</string>
-    <string name="minutes">%1$d min</string>
     <string name="min_unit">min</string>
     <string name="tile_time">Tid</string>
     <string name="tile_rir">Snitt-RIR</string>
@@ -170,11 +169,16 @@
     <string name="continue_workout">Fortsätt %1$s · %2$s</string>
     <string name="bar_left_open">%1$s · lämnat öppet · %2$s</string>
     <string name="tap_to_continue">Tryck för att fortsätta</string>
-    <string name="history_sets">%1$d set</string>
+    <string name="segment_all">Alla</string>
+    <string name="segment_strength">Styrka</string>
+    <string name="segment_running">Löpning</string>
+    <string name="no_workouts_line">Ditt första skriver sida ett. Pass och löpturer hamnar här, vecka för vecka.</string>
+    <string name="no_runs">Inga löpturer än</string>
+    <plurals name="history_line"><item quantity="one">%1$s · %2$d min · %3$d set</item><item quantity="other">%1$s · %2$d min · %3$d set</item></plurals>
     <plurals name="log_and_save"><item quantity="one">Logga det som det står och spara</item><item quantity="other">Logga dem som de står och spara</item></plurals>
     <plurals name="save_without"><item quantity="one">Spara utan det</item><item quantity="other">Spara utan dem</item></plurals>
     <plurals name="unlogged"><item quantity="one">%1$d set är inte loggat</item><item quantity="other">%1$d set är inte loggade</item></plurals>
-    <plurals name="week_workouts"><item quantity="one">Vecka %1$d · %2$d pass</item><item quantity="other">Vecka %1$d · %2$d pass</item></plurals>
+    <plurals name="week_count"><item quantity="one">%1$d pass</item><item quantity="other">%1$d pass</item></plurals>
     <string-array name="weekdays"><item>Måndag</item><item>Tisdag</item><item>Onsdag</item><item>Torsdag</item><item>Fredag</item><item>Lördag</item><item>Söndag</item></string-array>
     <string-array name="weekdays_short"><item>Mån</item><item>Tis</item><item>Ons</item><item>Tor</item><item>Fre</item><item>Lör</item><item>Sön</item></string-array>
     <string-array name="months"><item>januari</item><item>februari</item><item>mars</item><item>april</item><item>maj</item><item>juni</item><item>juli</item><item>augusti</item><item>september</item><item>oktober</item><item>november</item><item>december</item></string-array>

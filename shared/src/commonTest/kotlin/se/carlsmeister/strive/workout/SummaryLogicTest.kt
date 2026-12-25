@@ -106,6 +106,20 @@ class SummaryLogicTest {
         assertEquals(1500 / 0.45359237, weekSum(inKg, Segment.Strength, WeightUnit.Lb).volume!!, 1e-6)
     }
 
+    @Test
+    fun aWeeksVolumeReadsInTonnesOrWholePounds() {
+        assertEquals("22.9 t", weekVolume(22_886.0, WeightUnit.Kg, swedish = false))
+        assertEquals("22,9 t", weekVolume(22_886.0, WeightUnit.Kg, swedish = true))
+        assertEquals("18.0 t", weekVolume(17_980.0, WeightUnit.Kg, swedish = false))
+        assertEquals("50\u00A0455 lb", weekVolume(50_455.2, WeightUnit.Lb, swedish = false))
+    }
+
+    @Test
+    fun aWeekWhoseVolumeRoundsToZeroHasNone() {
+        assertNull(weekVolume(0.0, WeightUnit.Lb, swedish = false))
+        assertNull(weekVolume(49.0, WeightUnit.Kg, swedish = false))
+    }
+
     private val zone = TimeZone.of("Europe/Stockholm")
     private fun at(day: Int, hour: Int, minute: Int) = LocalDateTime(2026, 11, day, hour, minute).toInstant(zone).toEpochMilliseconds()
 
