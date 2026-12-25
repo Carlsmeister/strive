@@ -118,6 +118,9 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
     // The time being corrected, by its prompt's title.
     var correcting by remember { mutableStateOf<StringResource?>(null) }
 
+    // True from the moment save, drop or delete ends the edit.
+    var ending by remember { mutableStateOf(false) }
+
     // Read fresh, as the last write may not have reached the screen, and without an exercise waiting on Undo. Null once the edit has ended.
     suspend fun edited() = sessions.workout(-id).first()?.without(toasts.hidden.value)
 
@@ -125,18 +128,19 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
     fun save(how: Finish) = endings.launch {
         // An edit with no logged set left would be stored as an empty workout.
         if (edited()?.keepsASet(how) == false) { over = Over.Delete; return@launch }
+        ending = true
         toasts.settle()
         sessions.saveEdit(id, how)
         onClose()
     }
     fun done() = scope.launch { if (edited()?.finishTap == FinishTap.Ask) over = Over.Unlogged else save(Finish.WithoutThem) }
-    fun drop() = endings.launch { toasts.settle(); sessions.discard(-id); onClose() }
+    fun drop() = endings.launch { ending = true; toasts.settle(); sessions.discard(-id); onClose() }
     fun cancel() = scope.launch {
         val before = sessions.workout(id).first()
         val after = edited()
         if (before != null && after != null && changed(before, after)) over = Over.Unsaved else drop()
     }
-    fun delete() = endings.launch { toasts.settle(); sessions.discard(id); onDeleted() }
+    fun delete() = endings.launch { ending = true; toasts.settle(); sessions.discard(id); onDeleted() }
     fun again() = endings.launch { onAgain(-id)?.let { over = Over.AlreadyOpen(it.name) } }
 
     // Back closes the dock, then cancels as the bar does. Added after the navigation's own handlers, so it is asked first.
@@ -269,8 +273,9 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
         }
         val toast by toasts.shown.collectAsState()
         ToastOverlay(toast, bottom = padding.calculateBottomPadding() + space.s8, toasts::undo)
-        // The copy's sets are the workout's own once it is saved, so a late tap on the fading screen would change the workout.
-        if (copy == null) Box(Modifier.fillMaxSize().pointerInput(Unit) {})
+        // The copy's sets are the workout's own once it is saved, so a tap from then until the screen has faded would change the workout.
+        // The shield stands from the ending's start, as the screen sees the copy go only after the save.
+        if (ending) Box(Modifier.fillMaxSize().pointerInput(Unit) {})
 
         // In the screen's glass source, so a sheet or an alert blurs the list behind it.
         correcting?.let { CorrectTime(w, it, scope) { correcting = null } }

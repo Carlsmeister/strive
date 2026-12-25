@@ -44,6 +44,10 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlPreparedStatement
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -1377,6 +1381,28 @@ class FlowTest {
             see("Monday 9 November · 18:00")
             tap(s(Res.string.save))
             waitUntilTrue { graph.sessions.history().first().single().endedAt == onTheDay(18, 0) }
+        }
+    }
+
+    /** The copy's sets keep their ids as they become the workout's, so a tap that reaches one while the save runs would write to the workout. */
+    @Test
+    fun aTapOnACheckWhileDoneSavesLeavesTheWorkoutAsSaved() {
+        val driver = HoldingDriver(memoryDriver(), "UPDATE session_exercise SET session_id")
+        flow(AppGraph(driver)) {
+            try {
+                pastSet()
+                tap(s(Res.string.workout))
+                openTheEdit()
+                tap(s(Res.string.done))
+                wait("the save to be under way") { driver.held.isCompleted }
+                idle()
+                test.onNode(hasContentDescription(s(Res.string.logged)) and hasAnyAncestor(hasTestTag("set Bench Press BB 1"))).performClick()
+                idle()
+            } finally {
+                driver.release.complete(Unit)
+            }
+            backReads(s(Res.string.all_activities))
+            assertEquals(1, past().logged)
         }
     }
 
@@ -3230,6 +3256,20 @@ class FlowTest {
 
 private const val TIMEOUT = 10_000L
 private const val IDLE_TIMEOUT = 60_000L
+
+/** [driver], standing still at the statement that starts with [at] until [release]; every query after it waits behind it. */
+private class HoldingDriver(private val driver: SqlDriver, private val at: String) : SqlDriver by driver {
+    val held = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+
+    override fun execute(identifier: Int?, sql: String, parameters: Int, binders: (SqlPreparedStatement.() -> Unit)?): QueryResult<Long> {
+        if (sql.startsWith(at)) {
+            held.complete(Unit)
+            runBlocking { release.await() }
+        }
+        return driver.execute(identifier, sql, parameters, binders)
+    }
+}
 
 /** Forty lines, so a workout of one exercise scrolls on the tests' tall screen. */
 private val LONG_NOTE = "Sov 7 h.\n".repeat(40)
