@@ -21,7 +21,8 @@ internal expect suspend fun exerciseSeed(): String
 
 /**
  * Carl's sample data (`docs/design/18-approved/inventory.md` section 5), the state every board shot loads: Monday 9 November 2026 at
- * 17:26:13, 24:13 into today's Push A, with last Monday's Push A finished behind it. Written through the app's own calls only.
+ * 17:26:13, 24:13 into today's Push A, with last Monday's Push A finished behind it. [history] and [finishToday] add to it for the boards
+ * that need more. Written through the app's own calls only.
  */
 internal object SampleData {
     val zone = TimeZone.of("Europe/Stockholm")
@@ -137,7 +138,9 @@ internal object SampleData {
             listOf(set(10.0, 10, 2), set(10.0, 9, 0)),
             listOf(set(30.0, 12, 2), set(30.0, 11, 1), set(20.0, 12)),
         )
-        s.workout(id).first()!!.exercises.flatMap { it.sets }.zip(logged.flatten()) { planned, set ->
+        val exercises = s.workout(id).first()!!.exercises
+        check(exercises.map { it.sets.size } == logged.map { it.size }) { "today's sets are not the ones load wrote" }
+        exercises.flatMap { it.sets }.zip(logged.flatten()) { planned, set ->
             s.saveSet(planned.copy(weight = set.weight, reps = set.reps, rir = set.rir, done = true))
         }
         s.finish(id, Finish.WithoutThem, at(9, 18, 6))
@@ -148,6 +151,7 @@ internal object SampleData {
     /** Push A started at [startedAt], Incline Press DB and Lateral Raise DB as one superset; [sets] in the exercises' order. */
     private suspend fun pushA(graph: AppGraph, startedAt: Long, vararg sets: List<WorkoutSet>, done: Boolean = false): Long {
         val names = listOf("Bench Press BB", "Incline Press DB", "Lateral Raise DB", "Tricep Dips", "Tricep Pushdown")
+        check(names.size == sets.size) { "Push A has ${names.size} exercises, not ${sets.size}" }
         val id = workout(graph, "Push A", startedAt, names.zip(sets), done)
         val (_, incline, lateral) = graph.sessions.workout(id).first()!!.exercises
         graph.sessions.superset(incline.id, lateral.id)
@@ -165,6 +169,7 @@ internal object SampleData {
             val sets = exercises[i].second
             repeat(sets.size - 1) { s.addSet(e.id) }
             val ids = s.workout(id).first()!!.exercises[i].sets.map { it.id }
+            check(sets.size == ids.size) { "${e.name} has ${ids.size} sets, not ${sets.size}" }
             sets.zip(ids) { set, setId ->
                 s.saveSet(set.copy(id = setId, done = done || set.done))
                 if (set.kind != SetKind.Normal) s.setKind(setId, set.kind)
