@@ -777,7 +777,6 @@ internal fun ExerciseHeader(
     var dialog by remember { mutableStateOf<String?>(null) }
     var noteOpen by remember { mutableStateOf(false) }
     var note by remember(e.id) { mutableStateOf(e.note) }
-    val previousNote by remember(e.exerciseId, w.id) { sessions.previousNote(e.exerciseId, w.id) }.collectAsState(null)
     val fold = stringResource(Res.string.collapse, e.name)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
@@ -837,7 +836,10 @@ internal fun ExerciseHeader(
             }
         }
         plan?.let { ExerciseNote(stringResource(Res.string.note_plan), it) }
-        if (onFold != null) previousNote?.let { ExerciseNote(stringResource(Res.string.note_previous), it) }
+        if (onFold != null) {
+            val previousNote by remember(e.exerciseId, w.id) { sessions.previousNote(e.exerciseId, w.id) }.collectAsState(null)
+            previousNote?.let { ExerciseNote(stringResource(Res.string.note_previous), it) }
+        }
         if (onFold == null && !noteOpen) {
             if (note.isNotEmpty()) ExerciseNote(stringResource(Res.string.note), note)
         } else if (noteOpen || note.isNotEmpty()) {

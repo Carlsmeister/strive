@@ -63,6 +63,7 @@ import se.carlsmeister.strive.theme.LocalReduceMotionSetting
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.theme.Scheme
 import se.carlsmeister.strive.data.AppGraph
+import se.carlsmeister.strive.data.RecordingDriver
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.deleteFileDatabase
 import se.carlsmeister.strive.data.fileDriver
@@ -1403,6 +1404,20 @@ class FlowTest {
             }
             backReads(s(Res.string.all_activities))
             assertEquals(1, past().logged)
+        }
+    }
+
+    /** An edit draws no Previous note, so it does not ask for one. */
+    @Test
+    fun anEditDoesNotReadLastTimesNotes() {
+        val driver = RecordingDriver(memoryDriver())
+        flow(AppGraph(driver)) {
+            pastSet()
+            tap(s(Res.string.workout))
+            driver.clear()
+            openTheEdit()
+            copy() // the database answers in turn, so every query the edit asked for has run
+            assertEquals(emptyList(), driver.queries.filter { it.startsWith("SELECT se.note") })
         }
     }
 
