@@ -21,7 +21,8 @@ Live Activity (#65) goes through #97's.
 
 - **Each place that un-ticks, deletes, skips, finishes or discards** tells the rest. No extra read.
   A new way to end a set has to remember it.
-- **The rest watches the open workout.** One more read of the workout per write while a rest runs.
+- **The rest watches the open workout.** Two more reads of the open workout per write to it,
+  with or without a rest.
 
 **How shared code reaches the phone**
 
@@ -97,10 +98,12 @@ back with Android's backup, and a new install would then say alerts are off with
   publish others. Whether a training app with a rest timer qualifies is not known. If not, the way
   out is `SCHEDULE_EXACT_ALARM` on every version, and asking the user for it from
   Android 14. An app installed outside Play is not affected.
-- **Android can be late.** It holds every app alarm for at least 5 seconds, so with less than that
-  left as the app leaves the screen, "Rest is over" may come up to 5 seconds late, and on Android
-  7 to 10 the countdown may pass zero for as long. On API 31 and 32 with exact alarms turned off it
-  may be up to an hour late, or more in battery saver. Android also drops alarms when the phone
+- **Android can be late.** It holds every app alarm for at least 5 seconds from when it is set, and
+  Strive sets it each time it hands the phone a notice, such as when the rest starts, not when the
+  app leaves the screen. So an alarm set with less than 5 seconds left, as by − 15 s or a changed
+  next set in the rest's last 5 seconds, may bring "Rest is over" up to 5 seconds late, and on
+  Android 7 to 10 the countdown may pass zero for as long. On API 31 and 32 with exact alarms turned
+  off it may be up to an hour late, or more in battery saver. Android also drops alarms when the phone
   restarts, and nothing sets this one again until the app is opened.
 - **Revisit when** Strive goes to Play, when #97 needs more than one place to open, or when the
   5 seconds turn out to matter in a real session.
@@ -123,5 +126,6 @@ back with Android's backup, and a new install would then say alerts are off with
 - **Built, not run:** both apps, with `IosRestAlerts` and `AndroidRestAlerts`, which no automated
   test covers.
 - **Compiled, not run when this was written:** the iOS flow tests and the board shots. The full
-  suite's result is in #43's pull request, and the differences from the boards in
-  `docs/design/18-approved/deviations-43.md`.
+  suite's result is in #43's pull request. The differences from the boards are in
+  `docs/design/18-approved/deviations-43.md`, and what the shots show beyond that list is in the
+  pull request.
