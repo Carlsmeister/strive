@@ -540,6 +540,22 @@ class FlowTest {
         waitUntilTrue { open().exercises.single().sets.single().reps == 9 }
     }
 
+    @Test
+    fun theKeypadOnALoggedSetEndsWithSaveChange() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        tapDesc(s(Res.string.expand, "Bench Press BB"))
+        test.onNodeWithTag("set Bench Press BB 1 cell 1").performClick()
+        idle()
+        keys("9")
+        tap(s(Res.string.next))
+        see(s(Res.string.save_change))
+        gone(hasText(s(Res.string.log_next)))
+        tap(s(Res.string.save_change))
+        waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 9 } }
+    }
+
     /** A point in the middle of [surface], away from its buttons, at a height where something clickable lies under it. */
     private fun Flow.pointOver(surface: Rect): Offset {
         val under = test.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
@@ -2293,7 +2309,7 @@ class FlowTest {
         keys("10")
         tap(s(Res.string.next))
         tap(s(Res.string.next))
-        tap(s(Res.string.log_next))
+        tap(s(Res.string.save_change))
         waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 9 && it.weight == 10.0 } }
         tap(s(Res.string.finish))
         see(s(Res.string.best_set, "+10 × 9"))

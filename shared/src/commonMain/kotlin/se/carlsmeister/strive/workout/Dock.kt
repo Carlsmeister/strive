@@ -194,9 +194,10 @@ internal fun missing(type: ExerciseType, texts: List<Field>): Int? =
  * The logging dock (#17 S3, D3, K3): closed until a set is tapped, closed again by its grabber, a tap outside or Back. The fields show
  * − and + until one is tapped; then the keypad takes over and Nästa walks the fields, becoming Logga › on the last (Q16). A type without
  * RIR has Rest among its fields (#93). Opened from a rest line it changes without logging: [logs] false, and its button says Spara. On a
- * past workout's set [day] ends the title, there is no Rest, and the button says Spara ändring, on the keypad too (WO-25-dock). With a
- * bar, the bar line loads the weight field from the gym's [plates] and its menu changes the bar through [onBar] (#48, WO-04-new). Its text grows to
- * twice its size at most, so that four fields, the keypad and Log fit a portrait iPhone from 812 pt tall; an iPhone SE is too short (#93).
+ * set already logged it says Spara ändring, on the keypad's last field too. A past workout's set says the same (WO-25-dock); there [day]
+ * ends the title and there is no Rest. With a bar, the bar line loads the weight field from the gym's [plates] and its menu changes the
+ * bar through [onBar] (#48, WO-04-new). Its text grows to twice its size at most, so that four fields, the keypad and Log fit a portrait
+ * iPhone from 812 pt tall; an iPhone SE is too short (#93).
  */
 @Composable
 internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, defaultRest: Int, haze: HazeState, onSave: (WorkoutSet) -> Unit, onClose: () -> Unit,
@@ -378,7 +379,7 @@ internal fun Dock(exercise: SessionExercise, unit: WeightUnit, set: WorkoutSet, 
                 Text(stringResource(when {
                     !last -> Res.string.next
                     !logs -> Res.string.save
-                    day != null -> Res.string.save_change
+                    set.done || day != null -> Res.string.save_change
                     else -> Res.string.log_next
                 }))
             }
