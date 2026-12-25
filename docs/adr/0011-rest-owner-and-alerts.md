@@ -127,5 +127,4 @@ back with Android's backup, and a new install would then say alerts are off with
   test covers.
 - **Compiled, not run when this was written:** the iOS flow tests and the board shots. The full
   suite's result is in #43's pull request. The differences from the boards are in
-  `docs/design/18-approved/deviations-43.md`, and what the shots show beyond that list is in the
-  pull request.
+  `docs/design/18-approved/deviations-43.md`, and the count per board is in the pull request.
