@@ -249,7 +249,7 @@ private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, unit: WeightU
     }
 
     ListGroup(stringResource(Res.string.exercises_title)) {
-        val tags = tags(w.exercises)
+        val tags = tags(w.exercises.filterNot { it.skipped })
         ListBlock(w.exercises.map { e -> { ExerciseRow(e, tags[e.id], bestLine(e, last[e.exerciseId], e.unitIn(unit), swedish), swedish) } })
     }
 

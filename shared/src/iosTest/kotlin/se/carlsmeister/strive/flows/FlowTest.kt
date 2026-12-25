@@ -1421,6 +1421,19 @@ class FlowTest {
         }
     }
 
+    /** As the edit and the open workout letter it. */
+    @Test
+    fun theSummaryLettersASupersetWithoutItsSkippedExercise() = flow {
+        startWorkout()
+        addSuperset("Incline Press DB", "Lateral Raise DB", "Squat BB")
+        val (first, middle, last) = open().exercises
+        for (e in listOf(first, last)) graph.sessions.saveSet(e.sets.first().copy(weight = 20.0, reps = 8, done = true))
+        graph.sessions.skip(middle.id, true)
+        tap(s(Res.string.finish))
+        see(s(Res.string.done))
+        wait("Squat BB to be B") { test.onAllNodes(hasText("Squat BB") and hasText("B")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test
     fun finishingWithSetsLeftAsksAndLogsThemAsTheyStand() = flow {
         startWorkout()
