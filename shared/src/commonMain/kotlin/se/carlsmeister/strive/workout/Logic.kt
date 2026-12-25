@@ -160,6 +160,12 @@ internal val Workout.finishTap: FinishTap get() = when {
     else -> FinishTap.Discard
 }
 
+/** Whether an edit's copy [after] differs from its workout [before] in anything but the ids of the workout, its exercises and its sets. */
+internal fun changed(before: Workout, after: Workout): Boolean {
+    fun Workout.withoutIds() = copy(id = 0, exercises = exercises.map { e -> e.copy(id = 0, sets = e.sets.map { it.copy(id = 0) }) })
+    return before.withoutIds() != after.withoutIds()
+}
+
 /** A drag down the title bar minimises once it reaches a third of the screen or flicks at [flick] or faster (#42 P9). */
 internal fun minimises(dragged: Float, height: Float, velocity: Float, flick: Float) = dragged >= height / 3 || velocity >= flick
 
@@ -317,8 +323,8 @@ internal fun endAt(start: Long, hour: Int, minute: Int, zone: TimeZone, now: Lon
 
 /**
  * A picked start: [hour]:[minute] on the old start [at]'s own day, or on the day before or after when that is within 6 hours of [at], so
- * a pick later than the end does not become a day-long workout from yesterday; of those not after [end], the nearest to [at]. [end]
- * itself when there is none.
+ * only a start within 6 hours of midnight can move to another day; of those not after [end], the nearest to [at]. [end] itself when there
+ * is none.
  */
 internal fun startAt(at: Long, end: Long, hour: Int, minute: Int, zone: TimeZone): Long {
     val near = listOf(-1, 1).map { onDay(at, it, hour, minute, zone) }.filter { abs(it - at) <= 6 * HOUR }

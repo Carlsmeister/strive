@@ -53,9 +53,13 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     /** Cancels the graph's timers: before a restore closes the database, and in tests when they are done with a graph. */
     internal fun close() = scope.cancel()
 
-    /** Takes up the rest a killed app left, then brings the exercise library up to the seed shipped with this build; cheap when it already is. */
+    /**
+     * Takes up the rest a killed app left and deletes the edit it left (ADR 0012), then brings the exercise library up to the seed shipped
+     * with this build; cheap when it already is.
+     */
     internal suspend fun prepare() {
         resting.resume() // first, so a slow seed cannot delay it
+        sessions.dropEdits()
         seedExercises(Res.readBytes("files/exercises.json").decodeToString(), EXERCISE_SEED, sqlExercises, settings)
     }
 }

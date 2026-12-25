@@ -181,13 +181,13 @@ internal interface Sessions {
     /**
      * Each exercise joins the end of the workout; as one superset if [superset] (#17 queue item 7). With [lastTime] it comes with the
      * sets of the latest finished workout where it has sets, a skipped time passed over as the hints pass it over, unlogged and without
-     * RIR, or one empty set if it was never done; otherwise with one empty set.
+     * RIR, or one empty set if it was never done; otherwise with one empty set. In an edit only workouts started before it count.
      */
     suspend fun add(sessionId: Long, exerciseIds: List<Long>, superset: Boolean = false, lastTime: Boolean = false)
 
     /**
-     * The exercise's note in the latest finished workout that does it, other than [sessionId]; null when there is none or it is blank,
-     * even when an older one has a note (#42 P2).
+     * The exercise's note in the latest finished workout that does it, other than [sessionId], and for a finished workout or an edit
+     * only those started before it; null when there is none or it is blank, even when an older one has a note (#42 P2).
      */
     fun previousNote(exerciseId: Long, sessionId: Long): Flow<String?>
 
@@ -230,6 +230,8 @@ internal interface Sessions {
 
     suspend fun setStart(id: Long, startedAt: Long)
 
+    suspend fun setEnd(id: Long, endedAt: Long)
+
     suspend fun removeExercise(sessionExerciseId: Long)
 
     suspend fun setExerciseNote(sessionExerciseId: Long, note: String)
@@ -246,8 +248,26 @@ internal interface Sessions {
      */
     suspend fun finish(id: Long, how: Finish, now: Long)
 
-    /** Deletes the workout and everything in it. */
+    /** Deletes the workout and everything in it, and its edit's copy; given a copy's id, only the copy. */
     suspend fun discard(id: Long)
+
+    /**
+     * Starts an edit of a finished workout: a copy of it with the id −[id], which the writes here take as they take a workout (ADR 0012).
+     * An edit left behind is replaced.
+     */
+    suspend fun edit(id: Long): Long
+
+    /** Ends the edit of [id]: its copy, sets not logged handled as [finish] does, becomes the workout. Nothing when there is no copy. */
+    suspend fun saveEdit(id: Long, how: Finish)
+
+    /** Deletes every edit's copy, such as one a killed app left. */
+    suspend fun dropEdits()
+
+    /**
+     * An open workout like [id], which may be an edit's copy: its name, exercises, supersets and sets, unlogged, without RIR or notes, a
+     * skipped exercise as a normal one. Null, with nothing started, while one is open.
+     */
+    suspend fun again(id: Long, now: Long): Long?
 }
 
 internal class SqlSessions(
@@ -272,6 +292,8 @@ internal class SqlSessions(
 
     override fun recent(count: Long) = queries.recentExercises(count, ::Pair).asFlow().mapToList(io)
 
+    private fun stored(id: Long) = workouts(queries.rowsOf(id, ::Row).executeAsList()).firstOrNull()
+
     override suspend fun start(name: String, now: Long) = withContext(io) {
         queries.transactionWithResult {
             queries.insertSession(name, now)
@@ -284,8 +306,8 @@ internal class SqlSessions(
             val added = exerciseIds.map { exerciseId ->
                 queries.insertExercise(sessionId, exerciseId)
                 queries.lastId().executeAsOne().also {
-                    if (lastTime) queries.copyLastTime(session_exercise_id = it, exercise_id = exerciseId)
-                    if (queries.lastSet(it).executeAsOneOrNull() == null) queries.insertSet(it, null, null, null, null, null)
+                    if (lastTime) queries.copyLastTime(session_exercise_id = it, session_id = sessionId, exercise_id = exerciseId)
+                    giveASet(it)
                 }
             }
             if (superset && added.size > 1) {
@@ -294,6 +316,11 @@ internal class SqlSessions(
                 place(slots.map { if (it.id in added) it.copy(group = group) else it })
             }
         }
+    }
+
+    /** One empty set when the exercise has none. */
+    private fun giveASet(sessionExerciseId: Long) {
+        if (queries.lastSet(sessionExerciseId).executeAsOneOrNull() == null) queries.insertSet(sessionExerciseId, null, null, null, null, null)
     }
 
     override fun previousNote(exerciseId: Long, sessionId: Long) =
@@ -385,9 +412,12 @@ internal class SqlSessions(
 
     override suspend fun setStart(id: Long, startedAt: Long) = write { queries.setStartedAt(startedAt, id) }
 
+    override suspend fun setEnd(id: Long, endedAt: Long) = write { queries.finish(endedAt, id) }
+
     override suspend fun removeExercise(sessionExerciseId: Long) = write {
         queries.transaction {
-            val sessionId = sessionOf(sessionExerciseId)
+            // Gone already when its edit was dropped while the Undo toast held the removal.
+            val sessionId = queries.sessionOf(sessionExerciseId).executeAsOneOrNull() ?: return@transaction
             queries.deleteSetsOf(sessionExerciseId)
             queries.deleteExercise(sessionExerciseId)
             place(tidy(slots(sessionId)))
@@ -404,27 +434,86 @@ internal class SqlSessions(
 
     override suspend fun finish(id: Long, how: Finish, now: Long) = write {
         queries.transaction {
-            val workout = workouts(queries.rowsOf(id, ::Row).executeAsList()).single()
-            for (exercise in workout.exercises) {
-                for (set in exercise.sets.filterNot { it.done }) {
-                    if (how == Finish.LogAsTheyStand && !exercise.skipped && set.kind != SetKind.Warmup && set.loggable(exercise.type)) {
-                        queries.updateSet(set.weight, set.reps?.toLong(), set.seconds?.toLong(), set.metres, set.rir?.toLong(), true, set.rest?.toLong(), set.id)
-                    } else {
-                        queries.deleteSet(set.id)
-                    }
-                }
-            }
-            queries.deleteEmptyExercises(id)
-            place(tidy(slots(id)))
+            settle(stored(id)!!, how)
             queries.finish(now, id)
         }
     }
 
+    /** Leaves only logged sets in [workout], as [how] says, and no exercise without a set unless it is skipped. */
+    private fun settle(workout: Workout, how: Finish) {
+        for (exercise in workout.exercises) {
+            for (set in exercise.sets.filterNot { it.done }) {
+                if (how == Finish.LogAsTheyStand && !exercise.skipped && set.kind != SetKind.Warmup && set.loggable(exercise.type)) {
+                    queries.updateSet(set.weight, set.reps?.toLong(), set.seconds?.toLong(), set.metres, set.rir?.toLong(), true, set.rest?.toLong(), set.id)
+                } else {
+                    queries.deleteSet(set.id)
+                }
+            }
+        }
+        queries.deleteEmptyExercises(workout.id)
+        place(tidy(slots(workout.id)))
+    }
+
     override suspend fun discard(id: Long) = write {
         queries.transaction {
+            delete(id)
+            if (id > 0) delete(-id)
+        }
+    }
+
+    private fun delete(id: Long) {
+        queries.deleteSetsOfSession(id)
+        queries.deleteExercisesOfSession(id)
+        queries.deleteSession(id)
+    }
+
+    override suspend fun edit(id: Long) = withContext(io) {
+        queries.transaction {
+            if (stored(id)?.endedAt == null) return@transaction
+            delete(-id)
+            queries.copySession(id)
+            for (slot in slots(id)) {
+                queries.copyExercise(session_id = -id, id = slot.id)
+                queries.copySets(target = queries.lastId().executeAsOne(), source = slot.id)
+            }
+        }
+        -id
+    }
+
+    override suspend fun saveEdit(id: Long, how: Finish) = write {
+        queries.transaction {
+            val copy = stored(-id) ?: return@transaction
+            settle(copy, how)
             queries.deleteSetsOfSession(id)
             queries.deleteExercisesOfSession(id)
-            queries.deleteSession(id)
+            queries.moveExercises(target = id, source = copy.id)
+            queries.rename(copy.name, id)
+            queries.setStartedAt(copy.startedAt, id)
+            queries.finish(copy.endedAt, id)
+            queries.setNote(copy.note, id)
+            queries.setRpe(copy.rpe?.toLong(), id)
+            queries.deleteSession(copy.id)
+        }
+    }
+
+    override suspend fun dropEdits() = write {
+        queries.transaction { queries.editIds().executeAsList().forEach(::delete) }
+    }
+
+    override suspend fun again(id: Long, now: Long) = withContext(io) {
+        queries.transactionWithResult {
+            val from = stored(id)
+            if (from == null || queries.openRows().executeAsList().isNotEmpty()) return@transactionWithResult null
+            queries.insertSession(from.name, now)
+            val again = queries.lastId().executeAsOne()
+            place(from.exercises.map { e ->
+                queries.insertExercise(again, e.exerciseId)
+                val added = queries.lastId().executeAsOne()
+                queries.copyTargets(target = added, source = e.id)
+                giveASet(added)
+                Slot(added, e.superset)
+            })
+            again
         }
     }
 }
