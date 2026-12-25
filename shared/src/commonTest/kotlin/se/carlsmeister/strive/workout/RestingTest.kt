@@ -392,6 +392,17 @@ class RestingTest {
     }
 
     @Test
+    fun skippingTheLastLogsExerciseKeepsTheSecondsItStored() = runTest {
+        val s = restingSetup()
+        s.log(1)
+        s.at(120_000)
+        s.save(s.pull().sets[0].copy(reps = 8, done = true))
+        s.sessions.skip(s.pull().id, true)
+        runCurrent()
+        assertEquals(120, s.actualRest(s.bench().sets[0].id))
+    }
+
+    @Test
     fun finishingKeepsTheSecondsRested() = runTest {
         val s = restingSetup()
         s.log(1)

@@ -201,7 +201,9 @@ internal class Resting(
         val workout = sessions.open().first()
         fun holds(setId: Long?) = workout != null &&
             (setId == null || workout.exercises.any { e -> !e.skipped && e.sets.any { it.id == setId && it.done } })
-        if (!holds(waited.logged)) {
+        // A skipped exercise's sets stay logged, so skipping one takes back no seconds.
+        val logged = workout != null && workout.exercises.any { e -> e.sets.any { it.id == waited.logged && it.done } }
+        if (waited.logged != null && !logged) {
             val before = waited.before?.takeIf { holds(it.setId) }
             // Cleared before it waits again, so a log that finds it waiting writes its seconds after this.
             before?.setId?.let { sessions.setActualRest(it, null) }
