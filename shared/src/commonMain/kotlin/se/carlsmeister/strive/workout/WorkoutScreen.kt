@@ -139,6 +139,7 @@ import strive.shared.generated.resources.swap_refused
 import strive.shared.generated.resources.swapped_for
 import strive.shared.generated.resources.undo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.StringResource
@@ -264,7 +265,6 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     var editRest by remember { mutableStateOf(false) }
     fun edit(id: Long?, field: Int? = null, rest: Boolean = false) { editing = id; editField = field; editRest = rest }
     val list = rememberLazyListState()
-    val history by remember { sessions.history() }.collectAsState(emptyList())
     val restSetting by remember { graph.settings.get(REST_KEY) }.collectAsState(null)
     val defaultRest = defaultRest(restSetting)
     val defaultUnit by remember { graph.settings.defaultUnit() }.collectAsState(WeightUnit.Kg)
@@ -292,8 +292,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     // The set logged from the card or its ✓ within the last LOG_PAUSE_MS.
     var justLogged by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(justLogged) { if (justLogged != null) { delay(LOG_PAUSE_MS); justLogged = null } }
-    val picks = quickPicks()
-    val previous = remember(history, w.exercises.map { it.exerciseId }) { w.exercises.associate { it.exerciseId to previous(history, it.exerciseId) } }
+    // A discarded workout has no last time; the screen keeps the one it had while it slides away.
+    val previous by remember(w.id) { sessions.previous(w.id).filter { it.isNotEmpty() } }.collectAsState(emptyMap())
 
     fun log(set: WorkoutSet) {
         // Q23 and MO-log: a light haptic confirms a log; success is a record's. Compose 1.12.1 sends ToggleOn to iOS's light impact
@@ -396,6 +396,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
                 ) {
                     if (w.exercises.isEmpty()) {
                         item(key = "empty") {
+                            val picks = quickPicks()
                             // A quick pick comes with last time's sets, so its first set logs in one tap (P14).
                             QuickStart(picks.first, picks.second, onAddExercises) { id -> scope.launch { sessions.add(w.id, listOf(id), lastTime = true) } }
                         }
@@ -1058,8 +1059,8 @@ private fun StripOverlay(shown: Boolean, focus: Pair<SessionExercise, Int>?, def
 private fun quickPicks(): Pair<List<Pair<Long, String>>, Boolean> {
     val graph = LocalAppGraph.current
     val all by remember { graph.exercises.all() }.collectAsState(emptyList())
-    val history by remember { graph.sessions.history() }.collectAsState(emptyList())
+    val recent by remember { graph.sessions.recent(6) }.collectAsState(emptyList())
     val marked = all.filter { it.mark == se.carlsmeister.strive.data.Mark.Yes }.map { it.id to it.name }
     if (marked.isNotEmpty()) return marked.take(6) to true
-    return history.flatMap { w -> w.exercises.map { it.exerciseId to it.name } }.distinctBy { it.first }.take(6) to false
+    return recent to false
 }

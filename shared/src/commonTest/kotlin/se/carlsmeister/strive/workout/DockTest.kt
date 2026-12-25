@@ -60,8 +60,9 @@ class DockTest {
 
     /** The previous column's text on the first set when [e] is done again. */
     private suspend fun nextTime(e: SessionExercise): String {
-        sessions.add(sessions.start("Next", 2), listOf(e.exerciseId))
-        val last = previous(sessions.history().first(), e.exerciseId)
+        val id = sessions.start("Next", 2)
+        sessions.add(id, listOf(e.exerciseId))
+        val last = sessions.previous(id).first()[e.exerciseId]
         return setText(previousOf(exercise().sets, 0, last)!!, e.type, swedish = false)
     }
 

@@ -167,6 +167,15 @@ internal interface Sessions {
     /** Finished workouts, newest first. */
     fun history(): Flow<List<Workout>>
 
+    /**
+     * Last time's sets of each exercise in the workout, by exercise id: from the finished workout that ended last among those that have sets of
+     * it, and for a finished workout only those started before it. An exercise never done before is missing.
+     */
+    fun previous(sessionId: Long): Flow<Map<Long, List<WorkoutSet>>>
+
+    /** The exercises done most recently, newest first, at most [count]: id and name. */
+    fun recent(count: Long): Flow<List<Pair<Long, String>>>
+
     suspend fun start(name: String, now: Long): Long
 
     /**
@@ -256,6 +265,12 @@ internal class SqlSessions(
     override fun workout(id: Long) = queries.rowsOf(id, ::Row).asFlow().mapToList(io).map { workouts(it).firstOrNull() }
 
     override fun history() = queries.finishedRows(::Row).asFlow().mapToList(io).map(::workouts)
+
+    override fun previous(sessionId: Long) = queries.previousSets(sessionId) { exerciseId, id, weight, reps, seconds, metres, rir, done, kind, rest ->
+        exerciseId to WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
+    }.asFlow().mapToList(io).map { rows -> rows.groupBy({ it.first }, { it.second }) }
+
+    override fun recent(count: Long) = queries.recentExercises(count, ::Pair).asFlow().mapToList(io)
 
     override suspend fun start(name: String, now: Long) = withContext(io) {
         queries.transactionWithResult {

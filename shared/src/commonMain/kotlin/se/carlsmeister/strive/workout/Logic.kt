@@ -74,11 +74,6 @@ internal fun best(e: SessionExercise): WorkoutSet? = e.sets.filter { it.done }.m
         { if (e.type == ExerciseType.Distance) -(it.seconds ?: Int.MAX_VALUE) else it.seconds ?: 0 }),
 )
 
-/** Last time's sets of an exercise (Q21's Förra): the newest finished workout in [history], newest first, that has it. */
-// shortcut: reads every finished workout; give it its own query once history is long enough to feel.
-internal fun previous(history: List<Workout>, exerciseId: Long): List<WorkoutSet> =
-    history.firstNotNullOfOrNull { w -> w.exercises.firstOrNull { it.exerciseId == exerciseId && it.sets.isNotEmpty() }?.sets }.orEmpty()
-
 /**
  * How the planned weight differs from last time's ("upp 2,5 kg"), null when they are equal or either is missing. Until the progression
  * rule (#45) has template rep ranges to judge by, this is only the difference.

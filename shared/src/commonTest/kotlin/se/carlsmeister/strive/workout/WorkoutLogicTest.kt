@@ -278,23 +278,6 @@ class SwipeTest {
 }
 
 class PreviousTest {
-    private fun ex(exerciseId: Long, vararg sets: WorkoutSet) = SessionExercise(exerciseId * 10, exerciseId, "E$exerciseId", ExerciseType.WeightReps, 2.5, "", sets.toList())
-    private fun w(id: Long, vararg exercises: SessionExercise) = Workout(id, "Pass", id, id + 1, "", null, exercises.toList())
-
-    // History is newest first.
-    private val history = listOf(
-        w(3, ex(2, WorkoutSet(31, weight = 26.0, reps = 10, rir = 2, done = true))),
-        w(2, ex(1, WorkoutSet(21, weight = 80.0, reps = 8, rir = 3, done = true), WorkoutSet(22, weight = 80.0, reps = 7, rir = 2, done = true))),
-        w(1, ex(1, WorkoutSet(11, weight = 75.0, reps = 8, done = true))),
-    )
-
-    @Test
-    fun theSetsComeFromTheNewestFinishedWorkoutWithThatExercise() =
-        assertEquals(listOf(21L, 22L), previous(history, exerciseId = 1).map { it.id })
-
-    @Test
-    fun anExerciseNeverDoneHasNone() = assertEquals(emptyList(), previous(history, exerciseId = 9))
-
     @Test
     fun theChangeIsThePlannedWeightAgainstLastTime() {
         assertEquals(2.5, change(82.5, 80.0))

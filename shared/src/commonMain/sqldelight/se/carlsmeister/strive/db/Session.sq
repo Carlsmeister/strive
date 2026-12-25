@@ -156,6 +156,28 @@ WHERE ws.session_exercise_id = (
     ORDER BY s.ended_at DESC, s.id DESC, se.position LIMIT 1
 );
 
+-- Last time's sets of every exercise in :session_id: each from the finished workout that ended last among those with sets of it, as
+-- copyLastTime picks it. For a finished workout only those started before it count. An edit's copy has its workout's id, negative (#59):
+-- it is never last time, nor is its own workout for it.
+previousSets:
+SELECT se.exercise_id, ws.id, ws.weight, ws.reps, ws.seconds, ws.metres, ws.rir, ws.done, ws.kind, ws.rest_seconds
+FROM workout_set ws JOIN session_exercise se ON se.id = ws.session_exercise_id
+WHERE se.id IN (
+    SELECT (
+        SELECT x.id FROM session_exercise x JOIN session s ON s.id = x.session_id
+        WHERE s.ended_at IS NOT NULL AND s.id > 0 AND s.id != abs(me.id) AND x.exercise_id = mine.exercise_id
+            AND (me.ended_at IS NULL OR s.started_at < me.started_at)
+            AND EXISTS (SELECT 1 FROM workout_set w WHERE w.session_exercise_id = x.id)
+        ORDER BY s.ended_at DESC, s.id DESC, x.position LIMIT 1
+    ) FROM session_exercise mine JOIN session me ON me.id = mine.session_id WHERE me.id = :session_id
+)
+ORDER BY ws.position;
+
+recentExercises:
+SELECT se.exercise_id, e.name FROM session_exercise se JOIN session s ON s.id = se.session_id JOIN exercise e ON e.id = se.exercise_id
+WHERE s.ended_at IS NOT NULL AND s.id > 0
+GROUP BY se.exercise_id ORDER BY MAX(s.ended_at) DESC, se.position LIMIT :count;
+
 updateSet:
 UPDATE workout_set SET weight = ?, reps = ?, seconds = ?, metres = ?, rir = ?, done = ?, rest_seconds = ? WHERE id = ?;
 

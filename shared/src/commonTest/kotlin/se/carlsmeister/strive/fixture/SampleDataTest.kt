@@ -10,7 +10,6 @@ import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.memoryDriver
 import se.carlsmeister.strive.workout.clock
 import se.carlsmeister.strive.workout.now
-import se.carlsmeister.strive.workout.previous
 import se.carlsmeister.strive.workout.wallClock
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -45,18 +44,19 @@ class SampleDataTest {
 
     @Test
     fun theFinishedPushAOfMonday2NovemberIsLastTimesSets() = runTest {
-        SampleData.load(graph)
+        val today = SampleData.load(graph)
         val last = graph.sessions.history().first().single()
         assertEquals(LocalDateTime(2026, 11, 2, 17, 5) to LocalDateTime(2026, 11, 2, 18, 3), last.startedAt.at() to last.endedAt!!.at())
         assertEquals(listOf("Bench Press BB", "Incline Press DB", "Lateral Raise DB", "Tricep Dips", "Tricep Pushdown"), last.exercises.map { it.name })
         assertEquals(last.exercises[1].superset, last.exercises[2].superset)
         assertNotNull(last.exercises[1].superset)
         val bench = graph.exercises.all().first().first { it.name == "Bench Press BB" }
+        val previous = graph.sessions.previous(today).first()[bench.id]!!
         assertEquals(
             listOf(Triple(40.0, 10, null), Triple(77.5, 8, 3), Triple(80.0, 8, 3), Triple(80.0, 7, 2)),
-            previous(listOf(last), bench.id).map { Triple(it.weight, it.reps, it.rir) },
+            previous.map { Triple(it.weight, it.reps, it.rir) },
         )
-        assertEquals(SetKind.Warmup, previous(listOf(last), bench.id).first().kind)
+        assertEquals(SetKind.Warmup, previous.first().kind)
         assertEquals(listOf(SetKind.Normal, SetKind.Failure), last.exercises[3].sets.map { it.kind })
         assertEquals(SetKind.Drop, last.exercises[4].sets.last().kind)
         assertEquals(15 to 15, last.logged to last.sets) // every set logged, the warm-up included (R8)
