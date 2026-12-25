@@ -181,13 +181,15 @@ internal interface Sessions {
     /**
      * Each exercise joins the end of the workout; as one superset if [superset] (#17 queue item 7). With [lastTime] it comes with the
      * sets of the latest finished workout where it has sets, a skipped time passed over as the hints pass it over, unlogged and without
-     * RIR, or one empty set if it was never done; otherwise with one empty set. In an edit only workouts started before it count.
+     * RIR, or one empty set if it was never done; otherwise with one empty set. In an edit only workouts started before it count, and
+     * never the one being edited.
      */
     suspend fun add(sessionId: Long, exerciseIds: List<Long>, superset: Boolean = false, lastTime: Boolean = false)
 
     /**
-     * The exercise's note in the latest finished workout that does it, other than [sessionId], and for a finished workout or an edit
-     * only those started before it; null when there is none or it is blank, even when an older one has a note (#42 P2).
+     * The exercise's note in the latest finished workout that does it, other than [sessionId] or, in an edit, the workout being edited;
+     * for a finished workout or an edit only those started before it. Null when there is none or it is blank, even when an older one has
+     * a note (#42 P2).
      */
     fun previousNote(exerciseId: Long, sessionId: Long): Flow<String?>
 
@@ -416,8 +418,7 @@ internal class SqlSessions(
 
     override suspend fun removeExercise(sessionExerciseId: Long) = write {
         queries.transaction {
-            // Gone already when its edit was dropped while the Undo toast held the removal.
-            val sessionId = queries.sessionOf(sessionExerciseId).executeAsOneOrNull() ?: return@transaction
+            val sessionId = sessionOf(sessionExerciseId)
             queries.deleteSetsOf(sessionExerciseId)
             queries.deleteExercise(sessionExerciseId)
             place(tidy(slots(sessionId)))

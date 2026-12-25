@@ -4,6 +4,7 @@ import app.cash.sqldelight.db.QueryResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import se.carlsmeister.strive.db.StriveDatabase
+import se.carlsmeister.strive.workout.WorkoutToast
 import se.carlsmeister.strive.workout.changed
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -133,15 +134,24 @@ class EditSessionTest {
         assertEquals(before, read(id))
     }
 
-    /** The Undo toast removes an exercise seconds after the tap, and the edit may be dropped by then. */
+    /** A dropped copy's ids go to the next rows, so a removal still held for Undo would take another exercise. */
     @Test
-    fun removingAnExerciseOfADroppedEditDoesNothing() = runTest {
+    fun anExerciseRemovedInADroppedEditIsThereInTheNextOne() = runTest {
         val id = finished()
-        val before = read(id)
-        val removed = read(sessions.edit(id)).of(squat).id
-        sessions.dropEdits()
-        sessions.removeExercise(removed)
-        assertEquals(before, read(id))
+        val graph = AppGraph(driver)
+        val removed = read(sessions.edit(id)).of(squat)
+        graph.toasts.show(WorkoutToast.Removed(removed.name, removed.id))
+
+        // Its last step, the exercise library, reads a file the JVM tests cannot; the edits are dropped before it.
+        runCatching { graph.prepare() }
+
+        assertNull(sessions.workout(-id).first())
+        val copy = sessions.edit(id)
+        assertEquals(removed.id, read(copy).of(squat).id)
+        assertEquals(emptySet(), graph.toasts.hidden.value)
+        graph.toasts.settle()
+        assertFalse(changed(read(id), read(copy)))
+        graph.close()
     }
 
     @Test

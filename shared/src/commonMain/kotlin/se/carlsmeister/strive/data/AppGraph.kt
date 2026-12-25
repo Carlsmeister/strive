@@ -54,11 +54,13 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     internal fun close() = scope.cancel()
 
     /**
-     * Takes up the rest a killed app left and deletes the edit it left (ADR 0012), then brings the exercise library up to the seed shipped
-     * with this build; cheap when it already is.
+     * Takes up the rest a killed app left, writes a removal still held for Undo and deletes the edit left behind (ADR 0012), then brings the
+     * exercise library up to the seed shipped with this build; cheap when it already is.
      */
     internal suspend fun prepare() {
         resting.resume() // first, so a slow seed cannot delay it
+        // Before the drop, since the copy's ids go to the next rows. Only with a removal held: settling clears any other toast too.
+        if (toasts.hidden.value.isNotEmpty()) toasts.settle()
         sessions.dropEdits()
         seedExercises(Res.readBytes("files/exercises.json").decodeToString(), EXERCISE_SEED, sqlExercises, settings)
     }

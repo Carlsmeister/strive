@@ -132,9 +132,9 @@ VALUES (:session_exercise_id, (SELECT COALESCE(MAX(position), -1) + 1 FROM worko
 lastSet:
 SELECT * FROM workout_set WHERE session_exercise_id = ? ORDER BY position DESC LIMIT 1;
 
--- The exercise's note in the most recently ended finished workout that does it, among those previousSets picks from for :session_id; the
--- first non-blank note by position where it is done twice. None when that workout's note is blank: an older note does not count (#42 P2).
--- Blank includes tabs and line breaks, which the note field stores as typed.
+-- The exercise's note in the most recently ended finished workout that does it: never :session_id's own, and for a finished workout or an
+-- edit only those started before it (ADR 0012). The first non-blank note by position where it is done twice. None when that workout's note
+-- is blank: an older note does not count (#42 P2). Blank includes tabs and line breaks, which the note field stores as typed.
 previousNote:
 SELECT se.note FROM session_exercise se
 WHERE se.exercise_id = :exercise_id AND trim(se.note, ' ' || char(9) || char(10) || char(13)) != '' AND se.session_id = (
@@ -147,6 +147,7 @@ ORDER BY se.position LIMIT 1;
 
 -- Copies to :session_exercise_id, in :session_id, unlogged and without RIR, the sets of the exercise's first time with sets in the most
 -- recently ended finished workout where it has any, so a skipped time is passed over as previous() passes it over for the hints (#42 P14).
+-- An edit skips its own workout and any that started later (ADR 0012).
 copyLastTime:
 INSERT INTO workout_set(session_exercise_id, position, kind, weight, reps, seconds, metres, rest_seconds)
 SELECT :session_exercise_id, ws.position, ws.kind, ws.weight, ws.reps, ws.seconds, ws.metres, ws.rest_seconds

@@ -45,7 +45,9 @@ copy's start is moved later.
 **A copy left by a killed app is deleted at the next start,** by `dropEdits` in
 `AppGraph.prepare()`, and not offered again: the logged workout is whole. `prepare()` also runs
 when Android recreates the activity, for a rotation or a language change. The app forgets its open
-screens then, so no edit is on screen to lose its copy.
+screens then, so no edit is on screen to lose its copy. An exercise removed in the edit may still
+be held for Undo there, so `prepare()` writes that removal first. SQLite gives a dropped copy's ids
+to the next rows, and a removal written later would delete another exercise.
 
 **What belongs to the exercise is not in the copy:** its sticky note, step, bar and unit are saved
 at once, in an edit too, and Cancel does not take them back.
@@ -59,9 +61,11 @@ at once, in an edit too, and Cancel does not take them back.
   `copySession`, `copyExercise` or `copySets`, and one on `session` to `saveEdit`, or saving an edit
   loses it.
 - **`saveEdit` gives the exercises and sets new ids.** Nothing may keep one across an edit. The
-  running rest keeps a set's id, but only of the open workout.
+  running rest keeps a set's id, but only of the open workout. The Undo toast keeps a removed
+  exercise's id, so whatever saves, cancels or drops an edit settles the toast first.
 - **A copy never outlives its workout:** `discard(id)` deletes both. SQLite gives a new row the
-  highest id plus one, so with only a copy left the next workout would get a negative id.
-- **A backup made during an edit holds the copy.** The next start after a restore deletes it.
+  highest id plus one, so with only a copy left the next workout would get an id of 0 or below.
+- **A backup made during an edit holds the copy.** It is deleted as soon as the restored
+  log opens.
 - **Revisit when** an edit or the open screens should survive a restart or a rotation, or two copies
   of one workout are needed. Moving to a column costs a migration.
