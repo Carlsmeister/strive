@@ -6,9 +6,10 @@
 
 ## Context
 
-Until #43 the running rest lived in the workout's screens. Correcting a logged set started it
-again, the buzz came only while the card showed, it outlived its set and its workout, and a killed
-app lost it. Nothing told a locked phone that rest was over.
+Until #43 the running rest was a value in memory that the workout's screens started, changed and
+ended. Correcting a logged set started it again, the buzz came only while the card showed, it
+outlived its set and its workout, and a killed app lost it. Nothing told a locked phone that rest
+was over.
 
 A rest has to end at the right second while the app is off screen, asleep or killed, and each
 phone has its own way to say so. The Live Activity (#97) builds on the same rest, and a run's own
@@ -42,8 +43,8 @@ Live Activity (#65) goes through #97's.
 
 **Which permission the alarm uses**
 
-- **`SCHEDULE_EXACT_ALARM` alone.** From Android 13 a new install does not have it, so the user must
-  be sent to Settings.
+- **`SCHEDULE_EXACT_ALARM` alone.** On Android 14 and later a new install does not have it, so the
+  user must be sent to Settings.
 - **`USE_EXACT_ALARM`.** Granted at install from Android 13, and the user cannot revoke it. Google
   Play limits who may declare it.
 
@@ -55,9 +56,10 @@ call its owner.
 
 - **It watches the open workout** and ends the rest when its set is no longer logged there, so a
   new way to end a set needs no rest code.
-- **Every log during a workout goes through `Resting.save`,** which decides in one tested place whether a save is a
-  log or a correction. The set is in the database's queue before `save` returns, so writes keep
-  the order of the taps: a Finish right after a log cannot drop the set.
+- **Every log while the workout goes on passes through `Resting.save`,** which decides in one
+  tested place whether a save is a log or a correction. The set is in the database's queue before
+  `save` returns, so writes keep the order of the taps: a Finish right after a log cannot drop the
+  set.
 - **The rest is stored in Settings,** as `rest_running` and `rest_waiting`. The second is the latest
   rest after a set, kept until the next log stores how long it really was. A broken value reads as
   no rest.
@@ -84,8 +86,8 @@ back with Android's backup, and a new install would then say alerts are off with
 
 - **Easier:** a test hands the owner a fake phone and a clock. #97 can extend the interface and use
   the same way in for its taps.
-- **Every path that logs a set must call `Resting.save`.** One that writes the set itself starts no
-  rest.
+- **Every path that logs a set while the workout goes on must call `Resting.save`.** One that writes
+  the set itself starts no rest, which is right for the finish sheet's "log as they stand".
 - **A test that builds a graph by hand calls `resume()`,** or the owner only holds the rest.
 - **The rest travels with a backup.** Moving it to a table later costs a migration.
 - **While a rest runs,** the app wakes once a second if its process is awake, and Android shows
@@ -93,8 +95,8 @@ back with Android's backup, and a new install would then say alerts are off with
 - **A release on Google Play must settle `USE_EXACT_ALARM` first.** Play allows it only where the
   app's core function needs an exact alarm, names alarm, timer and calendar apps, and refuses to
   publish others. Whether a training app with a rest timer qualifies is not known. If not, the way
-  out is `SCHEDULE_EXACT_ALARM` on every version and asking the user for it. An app installed
-  outside Play is not affected.
+  out is `SCHEDULE_EXACT_ALARM` on every version, and asking the user for it from
+  Android 14. An app installed outside Play is not affected.
 - **Android can be late.** It holds every app alarm for at least 5 seconds, so with less than that
   left as the app leaves the screen, "Rest is over" may come up to 5 seconds late, and on Android
   7 to 10 the countdown may pass zero for as long. On API 31 and 32 with exact alarms turned off it
@@ -116,8 +118,8 @@ back with Android's backup, and a new install would then say alerts are off with
   them: the notifications, their timing, the sound and buzz, the system's dialog, the way to
   Settings, and the tap, from a cold start too.
 - **Tested on the JVM:** the owner on SQLite in memory with a fake phone and a clock the test sets,
-  a restore and a closing graph on real files, how the card looks at each moment, the English words,
-  and what Android's permission answers mean.
+  a restore on real files, a closing graph in memory, which look and exit the card is given at each
+  moment, the English words, and what Android's permission answers mean. No test there draws the card.
 - **Built, not run:** both apps, with `IosRestAlerts` and `AndroidRestAlerts`, which no automated
   test covers.
 - **Compiled, not run when this was written:** the iOS flow tests and the board shots. The full
