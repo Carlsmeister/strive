@@ -211,8 +211,9 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                 }
             }
         }.collectAsState(null)
-        // Pushed once, however many taps reach it (the bar, Continue, Start). A tap on the notification can come while the picker or
-        // the swap covers the workout: they close, so the workout never lies in the stack twice.
+        // Pushed once, however many taps reach it (the bar, Continue, Start). A tap on the notification can come while the workout's own
+        // picker or swap covers it: they close, so the workout never lies in the stack twice. An edit's picker or swap stays, under the
+        // workout.
         fun showWorkout() {
             // The workout that was open when the app was killed, or when a restore or undo reopened the log, comes back with every
             // logged set, and says so once (WO-17-killed → WO-02-s16).

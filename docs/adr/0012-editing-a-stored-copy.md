@@ -6,9 +6,11 @@
 
 ## Context
 
-A finished workout can be edited in every part: sets, exercises, order, times, name and notes.
-Cancel must leave it as it was, and an app killed halfway must not lose or half-change a logged
-workout. Until #59 every write in `Sessions` went straight to the database, which is right for
+A finished workout's edit offers its sets, exercises, their order and notes, and its times. The
+workout's own note and RPE are not part of it: the summary and the detail write them straight to
+the workout, so Cancel does not cover them. Its name cannot be changed once it is finished.
+Cancel must leave the rest as it was, and an app killed halfway must not lose or half-change a
+logged workout. Until #59 every write in `Sessions` went straight to the database, which is right for
 the open workout and wrong for an edit.
 
 ## Options
