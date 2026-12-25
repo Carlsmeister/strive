@@ -64,8 +64,8 @@ internal class Resting(
     private val asking = MutableStateFlow<RestPrompt?>(null)
 
     /**
-     * Raised at a workout's first rest unless notifications are allowed, and not by its later rests. A no in the system's dialog turns
-     * it to Denied. Null again without an open workout.
+     * Raised at a workout's first rest unless notifications are allowed, and not by its later rests until the app restarts. A no in the
+     * system's dialog turns it to Denied. Null again without an open workout.
      */
     val prompt: StateFlow<RestPrompt?> = asking.asStateFlow()
 

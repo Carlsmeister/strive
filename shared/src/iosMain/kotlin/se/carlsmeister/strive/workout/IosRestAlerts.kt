@@ -38,7 +38,7 @@ internal object IosRestAlerts : RestAlerts {
         center.removeDeliveredNotificationsWithIdentifiers(listOf(REST))
         // The clock is read last, since the end may have passed by now; iOS throws on a delay of 0 or less.
         val trigger = UNTimeIntervalNotificationTrigger.triggerWithTimeInterval(maxOf(0.1, (notice.endsAt - now()) / 1_000.0), repeats = false)
-        // Waits until the centre has it, so a clear that follows finds it. Its error is dropped: without permission the phone stays silent.
+        // Waits until the centre has it, so a clear that follows finds it. Any error is dropped, the usual one being no permission.
         suspendCoroutine { added ->
             center.addNotificationRequest(UNNotificationRequest.requestWithIdentifier(REST, content, trigger)) { added.resume(Unit) }
         }
