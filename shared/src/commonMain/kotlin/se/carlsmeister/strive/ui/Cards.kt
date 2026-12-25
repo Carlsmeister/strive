@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.ShapeLargeIncreased
 import se.carlsmeister.strive.theme.StriveTheme
 
@@ -45,10 +44,10 @@ internal fun SurfaceCard(
     ) {
         // `.card .eyebrow`, `.title` and `.meta` set `font:`, which resets `.strive`'s tabular-nums.
         if (eyebrow != null) Text(eyebrow, color = colors.onSurfaceVariant,
-            style = type.labelMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
-        Text(title, color = colors.onSurface, style = titleStyle.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
+            style = type.labelMedium.copy(fontFeatureSettings = null))
+        Text(title, color = colors.onSurface, style = titleStyle.copy(fontFeatureSettings = null))
         if (meta != null) Text(meta, color = colors.onSurfaceVariant,
-            style = type.bodyMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox))
+            style = type.bodyMedium.copy(fontFeatureSettings = null))
         if (action != null) Box(Modifier.padding(top = space.s12)) { action() }
     }
 }
@@ -64,7 +63,7 @@ internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier) {
     val type = MaterialTheme.typography
     val space = StriveTheme.spacing
     // Each `.stat` text's rule sets `font:`, which resets `.strive`'s tabular-nums: the card's figures are proportional.
-    val muted = type.labelMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+    val muted = type.labelMedium.copy(fontFeatureSettings = null)
     Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(space.s8)) {
         stats.forEach { stat ->
             Column(
@@ -76,11 +75,11 @@ internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier) {
                 // `.v` never wraps: "64 min" overhangs its tile's padding, as on the card, rather than breaking.
                 Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) {
                     // 600 22/28
-                    val value = type.headlineSmall.copy(fontWeight = FontWeight(600), fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+                    val value = type.headlineSmall.copy(fontWeight = FontWeight(600), fontFeatureSettings = null)
                     Text(stat.value, Modifier.alignByBaseline(), color = colors.onSurface, style = value, softWrap = false)
                     if (stat.unit != null) Text(
                         stat.unit, Modifier.padding(start = space.s4).alignByBaseline(), color = colors.onSurfaceVariant,
-                        style = type.titleMedium.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox), softWrap = false,
+                        style = type.titleMedium.copy(fontFeatureSettings = null), softWrap = false,
                     )
                 }
                 if (stat.sub != null) Text(stat.sub, color = colors.onSurfaceVariant, style = muted)

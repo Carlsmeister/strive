@@ -31,7 +31,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.withStyle
@@ -170,7 +169,7 @@ private fun androidx.compose.foundation.layout.RowScope.Tile(label: StringResour
     // The value large, its unit small (#16 D1), so a long value wraps rather than losing the unit.
     Text(buildAnnotatedString {
         append(value)
-        unit?.let { withStyle(SpanStyle(fontSize = MaterialTheme.typography.labelMedium.fontSize)) { append(" $it") } }
+        unit?.let { withStyle(MaterialTheme.typography.labelMedium.toSpanStyle()) { append(" $it") } }
     }, style = MaterialTheme.typography.titleLarge, maxLines = 2)
     sub?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }

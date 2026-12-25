@@ -45,7 +45,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.TextStyle
-import se.carlsmeister.strive.theme.CssLineBox
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -118,6 +117,7 @@ import se.carlsmeister.strive.data.loggable
 import se.carlsmeister.strive.library.kilos
 import se.carlsmeister.strive.theme.ShapeLargeIncreased
 import se.carlsmeister.strive.theme.StriveTheme
+import se.carlsmeister.strive.theme.sized
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.add_exercises
 import strive.shared.generated.resources.add_named
@@ -283,8 +283,8 @@ private fun cellWidth(count: Int, i: Int) = when (count) {
 
 private val swedish @Composable get() = androidx.compose.ui.text.intl.Locale.current.language == "sv"
 
-/** Text as a board's CSS `font:` shorthand sets it: the shorthand resets `.strive`'s tabular figures, and the line box is CSS's. */
-internal fun TextStyle.board() = copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+/** Text as a board's CSS `font:` shorthand sets it: the shorthand resets `.strive`'s tabular figures. */
+internal fun TextStyle.board() = copy(fontFeatureSettings = null)
 
 /** The workout's name with ⋯: Rename, Workout note and Change start time, each with its glyph (Q19, WO-08-menu). */
 @Composable
@@ -296,7 +296,7 @@ internal fun WorkoutMenu(w: Workout, large: Boolean, nowMs: Long) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (large) 8.dp else 6.dp)) {
         Text(
             w.name, Modifier.weight(1f, fill = false).clickable(onClickLabel = stringResource(Res.string.workout_options)) { menu = true },
-            // `.whead .name`: 700 28/34, no tracking.
+            // `.whead .name`: 700 28/34, no `letter-spacing` of its own.
             style = if (large) MaterialTheme.typography.headlineMedium.board() else MaterialTheme.typography.titleMedium,
             fontWeight = if (large) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
@@ -467,7 +467,7 @@ internal fun FocusCard(e: SessionExercise, unit: WeightUnit, set: WorkoutSet, ba
                     SetKind.Drop -> stringResource(Res.string.log_drop)
                     else -> stringResource(Res.string.log_set, badge)
                 }
-                Text(log, Modifier.padding(start = 8.dp), style = type.titleMedium, fontWeight = if (ready) FontWeight.Bold else null)
+                Text(log, Modifier.padding(start = 8.dp), style = type.titleMedium.board(), fontWeight = if (ready) FontWeight.Bold else null)
             }
         }
     }
@@ -484,17 +484,17 @@ private fun FocusValues(e: SessionExercise, unit: WeightUnit, set: WorkoutSet, b
     val sv = swedish
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // The board's CSS line boxes: `.now` 13/18, `.fv` 38/44, `.fchange` 13/18 pulled up 8 under the values, `.fmeta` 4 below.
-        Text(nowLabel(e, set, badge, strip = false, tag), style = type.bodySmall.copy(letterSpacing = 0.3.sp).board(), fontWeight = FontWeight.SemiBold,
+        Text(nowLabel(e, set, badge, strip = false, tag), style = type.bodySmall.sized(13.sp, 18.sp, 0.3.sp).board(), fontWeight = FontWeight.SemiBold,
             color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Column {
             // A set too long for one line goes on to the next by whole values, each with its separator and unit.
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val big = type.displaySmall.copy(fontSize = 38.sp, lineHeight = 44.sp, letterSpacing = (-1).sp, fontWeight = FontWeight.Bold).board()
+                val big = type.displaySmall.copy(fontWeight = FontWeight.Bold).sized(38.sp, 44.sp, (-1).sp).board()
                 val units = units(e.type, e.perSide, unit)
                 cardCells(set, e.type, sv).forEachIndexed { n, (i, v) ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val separator = if (values(e.type)[i] == Value.Seconds) "·" else "×"
-                        if (n > 0) Text(separator, Modifier.alignByBaseline(), style = type.headlineMedium.copy(fontSize = 26.sp, lineHeight = 32.sp).board(), color = colors.onSurfaceVariant)
+                        if (n > 0) Text(separator, Modifier.alignByBaseline(), style = type.headlineMedium.sized(26.sp, 32.sp).board(), color = colors.onSurfaceVariant)
                         Text(v ?: "–", Modifier.alignByBaseline(), style = big)
                         units[i]?.let { Text(stringResource(it).lowercase(), Modifier.alignByBaseline(), style = type.bodyMedium.board(), color = colors.onSurfaceVariant) }
                     }
@@ -522,7 +522,7 @@ private fun FocusValues(e: SessionExercise, unit: WeightUnit, set: WorkoutSet, b
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(color = colors.onSurfaceVariant)) { append(stringResource(Res.string.col_previous) + " ") }
-                        withStyle(SpanStyle(color = colors.onSurface, fontSize = 15.sp)) { append(prev?.let { setText(it, e.type, sv) } ?: "–") }
+                        withStyle(type.bodyMedium.board().toSpanStyle().copy(color = colors.onSurface)) { append(prev?.let { setText(it, e.type, sv) } ?: "–") }
                     },
                     // `.fmeta b`'s 15/20 sets the row's line box.
                     Modifier.alignByBaseline(), style = type.bodySmall.copy(lineHeight = 20.sp).board(),
@@ -550,7 +550,7 @@ internal fun FocusStrip(e: SessionExercise, unit: WeightUnit, set: WorkoutSet, b
             .padding(horizontal = 14.dp, vertical = 8.dp).testTag("focus-strip"),
         verticalArrangement = Arrangement.spacedBy(1.dp),
     ) {
-        Text(nowLabel(e, set, badge, strip = true, tag), style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.3.sp).board(),
+        Text(nowLabel(e, set, badge, strip = true, tag), style = MaterialTheme.typography.labelMedium.sized(12.sp, 16.sp, 0.3.sp).board(),
             fontWeight = FontWeight.SemiBold, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         // No RIR drawn on the strip (design-1 item 7), but VoiceOver still hears the one picked on the card, as it did before.
         val spoken = rir?.let { "$main RIR $it" }
@@ -686,13 +686,13 @@ internal fun SetRow(
                     buildAnnotatedString {
                         append(v ?: if (blank != null) "" else "–")
                         if (reps) set.rir?.let {
-                            // A 7 sp space is about 2 pt, `.cell small`'s margin; the text keeps its space so it still reads "8 @2".
-                            withStyle(SpanStyle(fontSize = 7.sp)) { append(" ") }
+                            // A 7 sp space without the reps' tracking is about 2 pt, `.cell small`'s margin; the text keeps its space so it
+                            // still reads "8 @2".
+                            withStyle(SpanStyle(fontSize = 7.sp, letterSpacing = 0.sp)) { append(" ") }
                             // `.cell` is a flex box, so `small` centres on its own 16 pt line box, its baseline about 2 pt above the
                             // reps': 2.0 measured on the 19 boards, where CSS's arithmetic gives about 1.8.
-                            withStyle(SpanStyle(fontSize = 12.sp, color = colors.onSurfaceVariant, baselineShift = BaselineShift(2f / 12))) {
-                                append("@$it")
-                            }
+                            withStyle(MaterialTheme.typography.labelMedium.board().toSpanStyle()
+                                .copy(color = colors.onSurfaceVariant, baselineShift = BaselineShift(2f / 12))) { append("@$it") }
                         }
                     },
                     // The font's own line box: Compose gives the 7 and 12 sp runs the 22 pt line too, which deepens the line and lifts
@@ -781,7 +781,7 @@ internal fun ExerciseOverview(e: SessionExercise, first: Boolean, last: Boolean,
                     // `.nm.skip`: "Tricep Dips · Skipped" in grey 400, with no count (WO-02-s14).
                     val skipped = stringResource(Res.string.skipped)
                     Text(if (e.skipped) "${e.name} · $skipped" else e.name,
-                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 16.sp, lineHeight = 21.sp).board(),
+                        style = MaterialTheme.typography.titleSmall.sized(16.sp, 21.sp).board(),
                         color = if (e.skipped) colors.onSurfaceVariant else colors.onSurface, fontWeight = if (e.skipped) FontWeight.Normal else null)
                 }
                 if (!e.skipped) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -855,7 +855,7 @@ internal fun QuickStart(picks: List<Pair<Long, String>>, fromMarks: Boolean, onL
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text("+", style = MaterialTheme.typography.bodyMedium.board().copy(fontSize = 18.sp, lineHeight = 18.sp), color = colors.primary)
+                            Text("+", style = MaterialTheme.typography.bodyMedium.board().sized(18.sp, 18.sp), color = colors.primary)
                             Text(name, style = MaterialTheme.typography.bodyMedium.board())
                         }
                     }

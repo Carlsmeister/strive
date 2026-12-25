@@ -53,7 +53,6 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.StriveIcons
@@ -76,7 +75,7 @@ internal fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, mo
         val base = MaterialTheme.typography.bodyMedium
         // `.chip` sets `font:`, which resets `.strive`'s tabular-nums.
         val weight = if (selected) FontWeight(600) else base.fontWeight
-        val style = base.copy(fontWeight = weight, fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+        val style = base.copy(fontWeight = weight, fontFeatureSettings = null)
         Text(text, color = if (selected) colors.onPrimary else colors.onSurface, style = style, maxLines = 1, softWrap = false)
     }
 }
@@ -101,7 +100,7 @@ internal fun InputField(
     val ring = StriveTheme.borders.focus
     var focused by remember { mutableStateOf(false) }
     // `.field .in` sets `font:`, which resets `.strive`'s tabular-nums.
-    val style = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface, fontFeatureSettings = null, lineHeightStyle = CssLineBox)
+    val style = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface, fontFeatureSettings = null)
     // A field that takes focus puts the caret after its text, as iOS does; the String overload would start it at 0.
     var edit by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     BasicTextField(
@@ -164,8 +163,7 @@ internal fun ToggleRow(text: String, checked: Boolean, onCheckedChange: (Boolean
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // `.between`'s text inherits `.strive`'s font untouched, so it keeps the theme's tabular figures.
-        val style = MaterialTheme.typography.bodyLarge.copy(lineHeightStyle = CssLineBox)
-        Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = style)
+        Text(text, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
         SwitchTrack(checked)
     }
 }
@@ -215,7 +213,7 @@ internal fun SegmentedTabs(options: List<String>, selected: Int, onSelect: (Int)
             ) {
                 // `.segc > *` sets `font:`, which resets `.strive`'s tabular-nums.
                 val style = MaterialTheme.typography.titleSmall.copy(
-                    fontWeight = FontWeight(if (on) 600 else 500), fontFeatureSettings = null, lineHeightStyle = CssLineBox,
+                    fontWeight = FontWeight(if (on) 600 else 500), fontFeatureSettings = null,
                 )
                 Text(
                     label, Modifier.fillMaxWidth().then(chosen).padding(horizontal = 4.dp, vertical = 7.dp),

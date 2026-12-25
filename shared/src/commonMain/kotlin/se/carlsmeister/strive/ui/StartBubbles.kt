@@ -47,13 +47,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-import se.carlsmeister.strive.theme.CssLineBox
 import se.carlsmeister.strive.theme.FixedTextSize
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.StriveMaterials
 import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.glass
+import se.carlsmeister.strive.theme.sized
 
 internal enum class StartChoice { Continue, Empty, Run }
 
@@ -108,8 +108,8 @@ internal fun Bubble(item: BubbleItem, modifier: Modifier = Modifier) = FixedText
         }
         // The board's three text-shadows in the background colour, as one glow; `font:` resets `.strive`'s tabular-nums.
         val glow = Shadow(colors.background, blurRadius = with(LocalDensity.current) { 6.dp.toPx() })
-        val small = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = null, lineHeightStyle = CssLineBox, shadow = glow)
-        val label = small.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight(600))
+        val small = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = null, shadow = glow)
+        val label = small.copy(fontWeight = FontWeight(600)).sized(12.sp, 16.sp)
         // The label is inside `.bub`'s link, so a tap on it is the bubble's; a pointer handler, not a click, keeps the bubble's one
         // description and action on the circle.
         val onClick by rememberUpdatedState(item.onClick)

@@ -502,7 +502,7 @@ private fun Keypad(
                             val text = kilos(p, swedish)
                             val has = p in gym
                             Key(
-                                text, Modifier.weight(1f), style = type.titleMedium, glass = true, enabled = has,
+                                text, Modifier.weight(1f), style = type.titleMedium.board(), glass = true, enabled = has,
                                 description = stringResource(if (has) Res.string.plate_add else Res.string.plate_missing, text, unit),
                             ) { onPlate(p) }
                         }

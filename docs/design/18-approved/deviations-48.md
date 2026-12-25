@@ -9,30 +9,38 @@ WO-04-new, WO-04-heavy, WO-05-plates, WO-13-warmup) and the two that draw its pl
 dark-HC then dark. A board counts lines, not elements: one for each line below that names it. Lines owned "Not a difference" and
 lines whose board is "None" are not counted. A difference under 1 pt is not listed, except a stroke weight. One line shows in dark alone, the glass's teal
 glow; every other line holds in both modes. Positions are in pt on the 390 × 844 board, read off the renders and shots side by
-side, so within about 1 pt. 40 in all.
+side, so within about 1 pt. 40 in all at #48. #81 closed the text widths, marked "Closed by #81" and no longer counted, which leaves nothing
+of that line on the two WO-03 boards, so 38 remained. The shots of the suite run at 523bee3, with #81 in, were then compared with their
+boards on all 67 WO boards in both modes, these nine included. The widths #81 closed hold but for one, the 123 key's on WO-05-plates, which
+is a line again. The focus card's values are now under 1 pt off on six boards, read as deviations-42's intro says, so those are closed too:
+38 + 1 − 6, so 33 remain.
 
 **What this file leaves to deviations-42.** Six of the nine boards (WO-01-picked, WO-02-s2, WO-03-strip, WO-03-end, WO-04-new,
-WO-13-moved) are #42's too, and every deviations-42 row on them not marked "Closed by #48" still stands there and is counted there
-(WO-04-new's 10, for one). This file repeats a #42 row for them only where it bears on the plates and bar line, or where #48 moved
+WO-13-moved) are #42's too, and every deviations-42 row on them not marked "Closed by #48" or "Closed by #81" still stands there and is
+counted there (WO-04-new's 3, for one). This file repeats a #42 row for them only where it bears on the plates and bar line, or where #48 moved
 its numbers, so the counts below are this file's lines alone. The rows not repeated are the text rows (Finish, the workout's name
 and its pill, the header's meta row, the focus label, values and Edit and Log labels, the exercise names and notes, the set rows'
-text, the dock's field values and button label) and every other open row on those six boards. For the
-three new boards (WO-04-heavy, WO-05-plates, WO-13-warmup) this file is the only list: the same text rows hold on them, element
-for element, and are counted here in the first line below (text widths and placement); every other difference is a line of its own.
+text, the dock's field values and button label), whose widths #81 closed, and every other open row on those six boards. For the
+three new boards (WO-04-heavy, WO-05-plates, WO-13-warmup) this file is the only list: the same text rows held on them, element
+for element, and are in the first four lines below (the text widths, closed by #81 but for the 123 key's, and the values' placement,
+closed on those three); every other difference is a line of its own.
 
 | Boards | Remaining differences |
 |---|---|
-| WO-01, WO-02, WO-03 | 01-picked 3 · 02-s2 3 · 03-strip 3 · 03-end 2 |
-| WO-04, WO-05 | 04-new 4 · 04-heavy 8 · 05-plates 7 |
-| WO-13 | 13-moved 4 · 13-warmup 6 |
+| WO-01, WO-02, WO-03 | 01-picked 2 · 02-s2 2 · 03-strip 2 · 03-end 1 |
+| WO-04, WO-05 | 04-new 3 · 04-heavy 7 · 05-plates 7 |
+| WO-13 | 13-moved 4 · 13-warmup 5 |
 
-The plates line, the dock's bar line, the Plates key and its plate mode, and WO-13-moved's 55 × 3 rung match their boards: the
+But for the lines below, the plates line, the dock's bar line, the Plates key and its plate mode, and WO-13-moved's 55 × 3 rung match their boards: the
 sleeve's plates, sizes and colours (the last keyed plate `primary` on WO-05-plates), "per side", the wrap on WO-04-heavy, the
 "Bar 20" pill, and the greyed 15. What is left is listed here.
 
 | Board | Element | Difference | Reason | Owner |
 |---|---|---|---|---|
-| All 9 | Text widths and placement, the plates' text included | "25 + 5 + 1.25 per side", "4 × 25 + 1.25", "10 per side", "Bar 20" and the plate keys' labels run 1–2 pt wider, and WO-05-plates' "25 + 5 + 1.25" 2.7 pt (inked 93.3 against 90.7), as names and values do (deviations-42's text rows). Up and down, the focus card's values ink 1.0 pt higher at their top (242.0 against 243.0, foot 270.3 against 270.7 on WO-04-heavy, WO-05-plates and WO-13-warmup, dark-HC), as deviations-42 measures on WO-02-s2 | As deviations-42's WO-02-s2: Compose draws SF at its text optical size, the board at the display size; the values' rise is the line placement | #42 |
+| All 9 | Text widths, the plates' text included | **Closed by #81:** the text takes San Francisco's optical size and tracking for its size, as Chrome does, and the plate keys (25 … 1.25) the board's proportional figures. The 123 key's label is the next line. Was: "25 + 5 + 1.25 per side", "4 × 25 + 1.25", "10 per side", "Bar 20" and the plate keys' labels run 1–2 pt wider, and WO-05-plates' "25 + 5 + 1.25" 2.7 pt (inked 93.3 against 90.7), as names and values do (deviations-42's text rows) | As deviations-42's WO-02-s2: Compose drew SF without its tracking, and above 17 pt at the wrong optical size. The plate keys also had tabular figures, which the board resets with `font:` | Closed by #81 |
+| WO-05-plates | The 123 key's label | 1.7 pt wider (20.3 against 18.7, x 146.3–166.7 against 146.7–165.3) in both modes, the same before #81: the 1 starts 0.3 further left, the 2 1.0 further right (153.3 against 152.3) and the 3 ends 1.3 further right | Tabular figures: the key (`digits_key`, `Dock.kt:489`) takes `type.labelMedium` as it is, which carries `tnum`, where the board's `.kk.small` sets `font:`, which resets them. #81 reset them on the plate keys, not here, and San Francisco has no tracking at 12 pt. What closes it: `type.labelMedium.board()` on that key | #48 |
+| WO-01-picked, WO-02-s2, WO-04-new, WO-04-heavy, WO-05-plates, WO-13-warmup | The focus card's values, up and down | **Closed by #81:** the text takes San Francisco's optical size, and the values ink 0.7 pt higher at their top (242.3 against 243.0) and 0.3 at their foot (270.3 against 270.7), in both modes. Was: 1.0 pt higher at their top (242.0 against 243.0, foot 270.3 against 270.7 on WO-04-heavy, WO-05-plates and WO-13-warmup, dark-HC), as deviations-42 measured on WO-02-s2. The two WO-03 boards draw no large values | As deviations-42's WO-02-s2: the line placement | Closed by #81 |
+| WO-13-moved | The focus card's "55", up and down | It inks 1.0 pt higher at its top (242.7 against 243.7) and 0.3 at its foot (270.3 against 270.7), in both modes | As deviations-42's WO-13-moved: the line placement | #42 |
 | WO-01-picked, WO-02-s2, WO-03-strip, WO-04-new, WO-04-heavy, WO-05-plates, WO-13-moved, WO-13-warmup | The sleeve's screen-reader description | The sleeve under a set and in the dock carries a description listing the plates, where the board hides the drawing (`aria-hidden`), so VoiceOver reads the plates twice: once from the sleeve, once from the text beside it | Controller ruling: kept. The plan mandates it and the acceptance test reads it | #48 |
 | WO-02-s2, WO-03-strip, WO-13-moved, WO-13-warmup | Bench Press BB's Plan note | "Plan Skulderbladen ihop." is not drawn, so the rows below it sit 20 pt higher (WO-02-s2's set 2 badge 750.0–778.0 against 769.7–797.7, so its centre 764 against 784; the plates line's text 796.7–808.7 against 816.3–828.3) | No template cue exists in the data, and the sample fixture cannot carry one: `ExerciseHeader`'s `plan` has no caller until #44 (P3) | #44 |
 | WO-03-end | The list's end | The board shows set 2 with its plates line at the top; the shot shows the overview there, 222 pt higher, so the plates line is off screen. WO-03-strip shows it drawn | As deviations-42's WO-03-end: the list keeps 320 pt under "Discard workout" where the board keeps 48 | Carl to settle |

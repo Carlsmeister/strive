@@ -85,12 +85,12 @@ internal fun RestCard(rest: Rest, now: Long, haze: HazeState, onChange: (Rest?) 
             }
             Column {
                 Text(stringResource(Res.string.rest), style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
-                Text(clock(left.toLong()), style = MaterialTheme.typography.displaySmall)
+                Text(clock(left.toLong()), style = MaterialTheme.typography.displaySmall.board())
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
             RoundKey("−", stringResource(Res.string.rest_shorter)) { onChange(rest.copy(seconds = (rest.seconds - 15).coerceAtLeast(0))) }
-            Text("15 s", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            Text("15 s", style = MaterialTheme.typography.labelMedium.board(), color = colors.onSurfaceVariant)
             RoundKey("+", stringResource(Res.string.rest_longer)) { onChange(rest.copy(seconds = rest.seconds + 15)) }
             Spacer(Modifier.weight(1f))
             Btn({ onChange(null) }, Modifier.height(StriveTheme.sizes.touch), container = colors.surfaceContainerHighest, content = colors.primary, shape = ShapeFull) {
