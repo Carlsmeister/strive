@@ -37,7 +37,7 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     internal val exercises: Exercises = sqlExercises
     internal val sessions: Sessions = SqlSessions(database, io)
 
-    /** Timers that outlive the screen, on Default so they run in real time under UI tests too (P5). */
+    /** Timers and the last export's write, which outlive the screen, on Default so they run in real time under UI tests too (P5). */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
@@ -53,7 +53,7 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     /** Runs [block] on the database's driver while no query of the graph's runs. */
     internal suspend fun <T> alone(block: (SqlDriver) -> T): T = withContext(io) { block(driver) }
 
-    /** Cancels the graph's timers: before a restore closes the database, and in tests when they are done with a graph. */
+    /** Cancels the graph's [scope]: before a restore closes the database, and in tests when they are done with a graph. */
     internal fun close() = scope.cancel()
 
     /**

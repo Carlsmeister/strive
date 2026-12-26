@@ -10,8 +10,8 @@ never recorded as done.
 
 **The change of plan:** a new phase 0 comes before step 6. The review found ways to lose or
 corrupt logged sets, and a log with no backup of its own, only the phone's. Both get worse with
-every real session logged. #95's backup is built and ran on Carl's phone on 2026-12-24. Export waits for #70:
-strength in phase 1, the rest in step 23.
+every real session logged. #95's backup is built and ran on Carl's phone on 2026-12-24. Strength export is
+built in #70, part 1; the rest waits for step 23.
 
 Status: ☐ not started · ◐ partly built · ☑ done.
 
@@ -73,7 +73,7 @@ needs another app for gym sessions.
 | ☑ | 6 Rest timer and notification. Built in #43, and not yet run on a phone | #43 | **The rest has one owner**, outside the composables, that starts, changes, ends and stores it (ADR 0011). It fixes four defects: correcting a logged set restarted the rest; the buzz was missed unless the card showed; the rest outlived its set and its workout; a killed app lost it. A release on Google Play has to settle the exact alarm permission first |
 | ◐ | The rest's Live Activity. Part 1 is built: the running rest on the lock screen and in the Dynamic Island. It ran on Carl's phone on 2026-12-26, where the card changed up to 3 minutes after the rest's end; the change at 0:00 is built and has not run there yet | #97 | Split from #43; nothing waits for it (ADR 0013). Part 2, not planned yet: the expanded island's − 15 s, + 15 s and Skip, and the lock screen for a workout open without rest |
 | ☑ | 7 Summary, session detail, History. Built in #59; its flow and shot tests ran in the simulator on 2026-12-25, and nothing has run on a phone | #59 | The previous column has its own query, so a written set no longer rereads all finished workouts. Left to other issues: records and their stars (#46); Save as template, the update alert, the RIR goal and "Nailed it." (#44); runs and km (#67); the programme's week, block and Extra tag (#47); the name in the headline (#63) |
-| ☐ | Strength export for the training log | #70, part 1 | Moved up from step 23. The reader on the other side is not built |
+| ☑ | Strength export for the training log. Built in #70, part 1 (ADR 0014), and not yet run on a phone. The reader on the other side is not built | #70, part 1 | Moved up from step 23 |
 | ◐ | 8 Library and own exercises | #60 | Merging two exercises waits: 0 duplicates among 558 names |
 | ☐ | 9 Templates | #44 | Metres and time as targets: 3 of 6 sessions need them |
 | ☐ | 10 Template editor | #61 | The keypad is private to `workout/Dock.kt` and has to be extracted |
