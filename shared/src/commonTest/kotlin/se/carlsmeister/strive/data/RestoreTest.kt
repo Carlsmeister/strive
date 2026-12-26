@@ -76,10 +76,7 @@ internal suspend fun AppHost.log() = graph!!.settings.get("log").first()
 private fun StriveDatabase.benchPress(muscle: String = "chest", type: String = "weight_reps") =
     exerciseQueries.insertSeed("Bench Press BB", "", muscle, "", "Horisontell press", "Skivstång", type, false, 2.5, 20.0, "strength", "", "", "", "")
 
-/**
- * A version-5 file with one finished workout, "Old", on Bench Press BB: today's schema without the unit and actual-rest columns, so 5.sqm
- * and 6.sqm run on it.
- */
+/** A version-5 file, by [downgradeTo], with one finished workout, "Old", on Bench Press BB. */
 internal suspend fun olderLog(): ByteArray = fileOf { driver ->
     val database = StriveDatabase(driver)
     database.benchPress()
@@ -89,9 +86,7 @@ internal suspend fun olderLog(): ByteArray = fileOf { driver ->
     val set = sessions.workout(id).first()!!.exercises.single().sets.single()
     sessions.saveSet(set.copy(weight = 80.0, reps = 8, done = true))
     sessions.finish(id, Finish.WithoutThem, 1)
-    driver.execute(null, "ALTER TABLE exercise DROP COLUMN unit", 0)
-    driver.execute(null, "ALTER TABLE workout_set DROP COLUMN actual_rest_seconds", 0)
-    driver.execute(null, "PRAGMA user_version = 5", 0)
+    driver.downgradeTo(5)
 }
 
 /**
@@ -235,6 +230,11 @@ class RestoreTest {
     @Test
     fun aFileWithoutAColumnTheAppReadsIsRefused() = runTest {
         refusesUnreadable(fileOf { it.execute(null, "ALTER TABLE session DROP COLUMN rpe", 0) })
+    }
+
+    @Test
+    fun aFileWithoutTheDeletedSeedTableIsRefused() = runTest {
+        refusesUnreadable(fileOf { it.execute(null, "DROP TABLE deleted_seed", 0) })
     }
 
     @Test

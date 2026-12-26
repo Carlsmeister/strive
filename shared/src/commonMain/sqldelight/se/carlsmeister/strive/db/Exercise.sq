@@ -1,7 +1,8 @@
 import kotlin.Boolean;
 
--- One row per exercise, seeded from files/exercises.json (#41). A seed update rewrites an exercise
--- only while edited is false, and never touches mark or note, which are Carl's.
+-- One row per exercise, from the seed, files/exercises.json (#41), or made by Carl (#60, ADR 0015). seed_name is the name
+-- exercises.json has it by, null for one Carl made; alternative_id is the exercise suggested first when this one is swapped.
+-- A seed update rewrites an exercise only while edited is false, and never touches name, mark, note or alternative_id.
 CREATE TABLE exercise (
     id INTEGER NOT NULL PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -23,7 +24,14 @@ CREATE TABLE exercise (
     note TEXT,
     edited INTEGER AS Boolean NOT NULL DEFAULT 0,
     archived INTEGER AS Boolean NOT NULL DEFAULT 0,
-    unit TEXT
+    unit TEXT,
+    seed_name TEXT,
+    alternative_id INTEGER
+);
+
+-- The seed's names of the built-in exercises Carl deleted.
+CREATE TABLE deleted_seed (
+    name TEXT NOT NULL PRIMARY KEY
 );
 
 all:
@@ -32,17 +40,25 @@ SELECT * FROM exercise WHERE archived = 0;
 byId:
 SELECT * FROM exercise WHERE id = ?;
 
+-- The seed's exercises this log has or has deleted: none of them is inserted again.
+seedNames:
+SELECT seed_name FROM exercise WHERE seed_name IS NOT NULL UNION SELECT name FROM deleted_seed;
+
+names:
+SELECT id, name FROM exercise;
+
 -- Two statements, not an upsert: Android's SQLite before API 30 has no ON CONFLICT DO UPDATE.
 insertSeed:
 INSERT OR IGNORE INTO exercise(name, aliases, primary_muscle, secondary_muscles, pattern, equipment, type, per_side, step, bar,
-    category, steps_en, tips_en, steps_sv, tips_sv)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    category, steps_en, tips_en, steps_sv, tips_sv, seed_name)
+VALUES (:name, :aliases, :primary_muscle, :secondary_muscles, :pattern, :equipment, :type, :per_side, :step, :bar,
+    :category, :steps_en, :tips_en, :steps_sv, :tips_sv, :name);
 
 updateSeed:
 UPDATE exercise SET aliases = :aliases, primary_muscle = :primary_muscle, secondary_muscles = :secondary_muscles,
     pattern = :pattern, equipment = :equipment, type = :type, per_side = :per_side, step = :step, bar = :bar,
     category = :category, steps_en = :steps_en, tips_en = :tips_en, steps_sv = :steps_sv, tips_sv = :tips_sv
-WHERE name = :name AND edited = 0;
+WHERE seed_name = :name AND edited = 0;
 
 setMark:
 UPDATE exercise SET mark = ? WHERE id = ?;

@@ -1,0 +1,7 @@
+-- Version 7 to 8: own and edited exercises (#60, ADR 0015). Every exercise so far came from the seed, under the name it has.
+ALTER TABLE exercise ADD COLUMN seed_name TEXT;
+ALTER TABLE exercise ADD COLUMN alternative_id INTEGER;
+UPDATE exercise SET seed_name = name;
+CREATE TABLE deleted_seed (
+    name TEXT NOT NULL PRIMARY KEY
+);

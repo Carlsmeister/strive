@@ -66,6 +66,9 @@ internal data class Exercise(
     val note: String?,
     /** The unit its weights are in; null for the app default. */
     val unit: WeightUnit? = null,
+    /** The exercise suggested first when this one is swapped. */
+    val alternativeId: Long? = null,
+    val archived: Boolean = false,
 )
 
 internal interface Exercises {
@@ -123,10 +126,15 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
 
     suspend fun seed(rows: List<SeedExercise>) = withContext(io) {
         database.transaction {
+            val seeded = queries.seedNames().executeAsList().toSet()
+            val taken = queries.names().executeAsList().map { it.name }
             for (r in rows) {
                 val secondary = r.secondaryMuscles.joinToString(",")
-                queries.insertSeed(r.name, r.aliases, r.primaryMuscle, secondary, r.pattern, r.equipment, r.type, r.perSide, r.step, r.bar,
-                    r.category, r.stepsEn, r.tipsEn, r.stepsSv, r.tipsSv)
+                // UNIQUE tells capitals apart, and the form would refuse to save either of two such names (ADR 0015).
+                if (r.name !in seeded && taken.none { it.equals(r.name, ignoreCase = true) }) {
+                    queries.insertSeed(r.name, r.aliases, r.primaryMuscle, secondary, r.pattern, r.equipment, r.type, r.perSide, r.step,
+                        r.bar, r.category, r.stepsEn, r.tipsEn, r.stepsSv, r.tipsSv)
+                }
                 queries.updateSeed(r.aliases, r.primaryMuscle, secondary, r.pattern, r.equipment, r.type, r.perSide, r.step, r.bar,
                     r.category, r.stepsEn, r.tipsEn, r.stepsSv, r.tipsSv, r.name)
             }
@@ -138,11 +146,12 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
         id: Long, name: String, aliases: String, primary: String, secondary: String, pattern: String, equipment: String, type: String,
         perSide: Boolean, step: Double?, bar: Double?, category: String, stepsEn: String, tipsEn: String, stepsSv: String,
         tipsSv: String, mark: String?, note: String?, @Suppress("UNUSED_PARAMETER") edited: Boolean,
-        @Suppress("UNUSED_PARAMETER") archived: Boolean, unit: String?,
+        archived: Boolean, unit: String?, @Suppress("UNUSED_PARAMETER") seedName: String?, alternativeId: Long?,
     ) = Exercise(
         id, name, aliases.split("|").map { it.trim() }.filter { it.isNotEmpty() }, Muscle.of(primary),
         secondary.split(",").filter { it.isNotEmpty() }.map(Muscle::of), pattern, equipment, ExerciseType.of(type), perSide, step, bar,
         Category.of(category), stepsEn, tipsEn, stepsSv, tipsSv, mark?.let(Mark::valueOf), note, WeightUnit.of(unit),
+        alternativeId, archived,
     )
 }
 
