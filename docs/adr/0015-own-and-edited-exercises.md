@@ -31,8 +31,8 @@ The log is on a phone and has no other copy than its backups, so the migration m
 ## Decision
 
 **`exercise.seed_name` is the name `exercises.json` has the exercise by, and null for Carl's own.**
-The seed updates by it, so a renamed exercise still takes corrections. `7.sqm` sets it to the name on
-every exercise already in the log, since all of them came from the seed.
+The seed finds its row by it, so a renamed exercise is not inserted again under its old name. `7.sqm`
+sets it to the name on every exercise already in the log, since all of them came from the seed.
 
 **`deleted_seed` holds the seed names of deleted built-in exercises.** The seed inserts a row only when
 its name is in neither place, and when no exercise in the log has that name in any capitals: with both
