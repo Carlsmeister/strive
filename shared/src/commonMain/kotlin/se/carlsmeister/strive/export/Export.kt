@@ -46,12 +46,13 @@ internal fun List<Workout>.forExport(period: ExportPeriod, last: LastExport?): L
 internal class ExportFile(val name: String, val workouts: List<Workout>, val bytes: ByteArray)
 
 /**
- * False when the share could not start. The last export moves once the phone reports the share (ADR 0014), on the graph's scope, so
- * leaving the screen does not lose the write.
+ * False when starting the share threw. True does not mean a sheet opened: iOS ignores a second one without an error. The last export
+ * moves once the phone reports the share (ADR 0014), on the graph's scope, so leaving the screen does not lose the write.
  */
 internal fun AppGraph.share(file: ExportFile, files: FileExchange): Boolean = try {
+    val through = file.workouts.maxOf { it.endedAt!! } // before the share, so a file that breaks ExportFile's rule never goes out
     files.share(file.name, file.bytes) {
-        scope.launch { settings.putLastExport(LastExport(now(), file.workouts.maxOf { it.endedAt!! })) }
+        scope.launch { settings.putLastExport(LastExport(now(), through)) }
     }
     true
 } catch (_: Exception) {

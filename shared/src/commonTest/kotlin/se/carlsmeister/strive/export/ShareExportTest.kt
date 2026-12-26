@@ -58,6 +58,13 @@ class ShareExportTest {
     }
 
     @Test
+    fun anExportWithNoWorkoutsIsNotShared() {
+        var shares = 0
+        assertFalse(graph.share(ExportFile("strive-2026-11-09.json", emptyList(), byteArrayOf()), files { _, _, _ -> shares++ }))
+        assertEquals(0, shares)
+    }
+
+    @Test
     fun aCancelledShareLeavesTheLastExport() = runTest {
         settings.putLastExport(LastExport(1, 1))
         var callback: (() -> Unit)? = null
