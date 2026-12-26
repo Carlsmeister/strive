@@ -23,7 +23,9 @@ import kotlin.time.Instant
 class ShareExportTest {
     private val graph = AppGraph(memoryDriver())
     private val settings = graph.settings
-    private val file = ExportFile("strive-2026-11-09.json", listOf(workout(1, 1_000, 2_000), workout(2, 3_000, 4_000)), byteArrayOf(1, 2, 3))
+
+    /** The first workout to start is the last to end, so the latest end is not the last workout's. */
+    private val file = ExportFile("strive-2026-11-09.json", listOf(workout(1, 1_000, 4_000), workout(2, 3_000, 3_500)), byteArrayOf(1, 2, 3))
 
     @BeforeTest
     fun theClockStartsReleased() = check(wallClock === Clock.System) { "a test left the clock pinned" }
