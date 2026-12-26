@@ -168,7 +168,8 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
     val haze = rememberHazeState()
     val source = if (after) Modifier.hazeSource(haze).background(MaterialTheme.colorScheme.background) else Modifier
     val focus = LocalFocusManager.current
-    // Return adds a line to the note, so a tap outside it closes the keyboard. A segment or a row consumes its tap, so each clears the focus itself.
+    // Return adds a line to the note, so a tap outside it closes the keyboard.
+    // A segment or a tappable row consumes its tap, so each clears the focus itself.
     Column(Modifier.fillMaxSize().then(source).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }.padding(top = padding.calculateTopPadding())) {
         NavBar(if (after || scrolled) workout?.name.orEmpty() else "", back = parent, onBack = onClose, glassed = scrolled) {
             if (after) BarButton(stringResource(Res.string.done), onClose, filled = true) else NavText(stringResource(Res.string.edit), onEdit)
