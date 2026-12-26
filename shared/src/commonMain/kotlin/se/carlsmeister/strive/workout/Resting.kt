@@ -253,7 +253,7 @@ internal class Resting(
             shown = null
             handedEnd = 0
         } else if (visible) {
-            // Safe now: the end has passed, so no alarm is taken back, and the app on screen says the rest.
+            // Nothing handed to the phone is still ahead, and with the app on screen an ended rest needs no word from it.
             alerts.tidy()
         }
     }

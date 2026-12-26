@@ -83,6 +83,7 @@ class RestWordsTest {
     fun anActivitysNextSetWithoutValuesIsItsExerciseAlone() {
         assertEquals("Bench Press BB", notice(WorkoutSet(1)).plannedLine(swedish = false))
         assertNull(notice(WorkoutSet(1, kind = SetKind.Warmup)).overLine())
+        assertNull(notice(WorkoutSet(1, done = true)).overLine())
         assertNull(notice(WorkoutSet(1, done = true)).plannedLine(swedish = false))
     }
 }

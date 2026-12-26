@@ -457,6 +457,15 @@ class RestingTest {
     }
 
     @Test
+    fun aNextSetWithNewValuesReachesThePhoneAgain() = runTest {
+        val s = restingSetup()
+        s.log(1)
+        s.save(s.bench().sets[1].copy(weight = 82.5))
+        assertEquals(2, s.alerts.shown.size)
+        assertEquals(82.5, s.alerts.shown.last().planned?.set?.weight)
+    }
+
+    @Test
     fun thePhoneFollowsAChangedAndASkippedRest() = runTest {
         val s = restingSetup(visible = true)
         s.log(1)
