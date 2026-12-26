@@ -38,7 +38,11 @@ app may be asleep or killed when the rest ends.
 
 - **The app ends it at 0:00.** An app that is asleep or killed cannot.
 - **A stale date.** The app gives iOS the end in advance, and the view draws "Rest over" once iOS
-  marks the activity as stale. Apple promises no exact second for that.
+  marks the activity as stale. iOS did that about 2 minutes after the rest's start at the earliest.
+- **AlarmKit, Apple's library for alarms (iOS 26).** The system moves the card to its alert at the
+  exact time. It brings Apple's own alarm view, sound and vibration.
+- **Both states drawn from the start, the ended one behind a mask that fills at 0:00.** Nothing has
+  to be drawn again. Apple does not document a progress view used as a mask.
 
 **Where its words come from**
 
@@ -66,13 +70,22 @@ Carl's phone runs it, in Xcode's copy. The notification stays as it was.
 - **One activity at a time.** `RestActivities` updates the one there is, also one that a killed app
   left, and starts a new one only when there is none. It carries the calls out one by one, in order.
   With a task per call, a Skip could overtake the start before it.
-- **The rest's end is the stale date, and the card does not rely on it.** The view draws "Rest over"
-  with the check when iOS draws it again after the end. iOS may do that late or not at all with the
-  app away (see "What the phone round found"). So the line above the countdown is one iOS moves by
-  itself: "Rest over in 43 seconds", then "Rest over 5 seconds ago". It stands where the boards say
-  "Rest". It is SwiftUI's `Text(.currentDate, format: .reference(to:))`, whose data source Apple
-  documents for Live Activities. The other way was fixed words, "Rest until 14:32": true both before
-  and after, but nothing on the card would say that the rest has ended.
+- **The card changes at 0:00 through a mask, on the lock screen and in the expanded island.** The
+  countdown lies underneath and the ended state on top, both from the rest's start. The mask on the
+  top one is a system `ProgressView(timerInterval:)`, whose half second starts at the rest's end. Its
+  track lets some of the top layer through before that, so the mask is applied six times.
+- **The top layer needs an opaque colour, so the card has one of its own:** the boards' `surface`,
+  white or near black, in place of the system's material. Its grey text is the boards' too.
+- **The stale date stays, one second after the rest's end.** It is what changes the compact and the
+  minimal island, and what VoiceOver reads. It also draws the ended state underneath, in case the
+  mask stops working. The second keeps that drawing away from the change itself.
+- **The line that counted past the end is gone.** "Rest over in 43 seconds" was the answer before the
+  mask, and the board's "Rest" is back in its place.
+- **VoiceOver never hears the top layer.** It reads the countdown underneath, and "Rest over" once
+  iOS has drawn again. iOS offers no way to change what it reads without a new drawing, other than a
+  text that counts by itself. So after 0:00 it can read "Rest" and 0:00 until then.
+- **Reduce Motion gets the same change.** It is half a second, once per rest, and nothing on the card
+  moves: an edge passes over it. Apple's pages on Live Activities name no rule for it.
 - **An end seen in the app takes the activity down at once.** One that came while the app was away
   is taken down by the new `RestAlerts.tidy()`, which the owner calls when the app is on screen and
   no rest runs. The other way was for Swift to look for ended activities as the app opens, outside
@@ -124,23 +137,25 @@ reported it, with the build of commit `db890f5`:
 
 ## What the phone round found
 
-**2026-12-26, Carl's iPhone 13 Pro Max, the build of `e1cd16f`: the card did not change to
-"Rest over" while Carl watched.** The rest ended with Strive swiped away and the phone locked, 2 of 2. The notification came
-on time. The card stayed at "Rest" and 0:00 with an empty ring, also when the screen was turned off
-and on. How long Carl waited was not noted.
+**2026-12-26, Carl's iPhone 13 Pro Max, as he reported it.** Every rest ended with Strive swiped away
+and the phone locked, and the notification came on time.
 
-- **What is known from the code:** the card can change its words only when iOS draws the view again.
-  The spike and `e1cd16f` ask for that in the same way, with the rest's end as the stale date, and
-  test the same `isStale`. No fault was found in the view's ended branch. So the fault was the design:
-  words that are true only until the end, and a redraw iOS does not promise.
-- **Why the spike changed at once is not proven.** Its rest was exactly 120 seconds. One developer with the same kind of timer sees the stale date applied one or two minutes late
-  ([thread 851732](https://developer.apple.com/forums/thread/851732)). Others are quoted in web search
-  results as saying that iOS applies none sooner than about two minutes after the start; their posts
-  could not be opened. That would fit a rest shorter than two minutes, but the length of Carl's rests
-  was not noted. Apple's documentation names no such limit. The spike was also started from the Mac,
-  and no notification came at its end.
-- **Not reproduced.** No simulator was started, so the change rests on the code, Apple's
-  documentation and the phone's answer.
+- **The stale date is applied late.** With the build of `e1cd16f` the card stood at "Rest" and 0:00
+  after the end, 2 of 2, and changed 2 to 3 minutes later. A rest of 15 seconds changed after
+  2 minutes. A rest of 2:00 changed at once, as the spike's did. So iOS applied it about 2 minutes
+  after the rest's start at the earliest. **Why is an inference:** Apple's documentation names no such
+  limit. One developer sees the same delay
+  ([thread 851732](https://developer.apple.com/forums/thread/851732)).
+- **The line that counts past the end worked, and was not enough.** With `a6d00b1` it read "Rest over
+  5 seconds ago" above 0:00. Carl's requirement is that the card itself changes at 0:00, whatever the
+  rest's length, with no alarm.
+- **AlarmKit changed on time, and Carl refused it:** it brings Apple's own alarm view, sound and
+  vibration.
+- **Four ways were then tried side by side** in a throwaway build, `b13be95`: the mask with a progress
+  bar (A1), the same with a timer text (A2), one activity for the whole workout (B), and a scheduled
+  second activity (C). **Carl chose A1:** it worked well and its animation was nice, but the trial's
+  cards were not pretty. He did not say whether it changed at the very second, or what it did with
+  + 15 s.
 
 **SideStore's copy: not tested, since no SideStore copy of Strive runs.** ADR 0009 makes that copy
 the daily app, so a yes from Xcode's copy will not settle it.
@@ -153,16 +168,23 @@ the daily app, so a yes from Xcode's copy will not settle it.
 - **The extension's signature lasts 7 days, as the app's does.** Two profiles have to be valid, not
   one, and they need not expire on the same day.
 - **The card stays on the lock screen** when the rest ends with the app away, until Strive is
-  opened, Carl swipes it away or iOS removes it. Until iOS draws it again it reads 0:00 and how long
-  ago the rest ended, with no check.
-- **The extension names its languages, `en` and `sv`, in its `Info.plist`,** as the app does, since
-  iOS now writes some of its words.
+  opened, Carl swipes it away or iOS removes it.
+- **An iOS update may break the mask, since Apple does not document it.** If it never fills, the card
+  shows "Rest" and 0:00 until iOS applies the stale date, and then "Rest over", as in `e1cd16f`. If it
+  is full from the start, the card says "Rest over" during the rest. Check a short rest on the phone
+  after each iOS update.
+- **The compact and the minimal island still change late** after a rest under about 2 minutes. They
+  are other views than the card, and Carl's phone cannot show them.
+- **The card keeps its height at 0:00,** since only a new drawing can change it. So "Rest over" has a
+  few points more air than on the board.
+- **The extension names its languages, `en` and `sv`, in its `Info.plist`,** as the app does, so that
+  VoiceOver can say a timer's time in Swedish. That has not been heard on a phone.
 - **No automated test covers the Swift code or `iosMain`.** CI builds the iOS app only on pull
   requests to `main`.
 - **Part 2 of #97 is open and not planned:** the island's − 15 s, + 15 s and Skip, and WO-19-open.
   Until then the activity follows the rest alone.
-- **Revisit when** part 2 is planned, when a SideStore copy is installed, or when the phone shows
-  that the line above the countdown does not pass the end by itself. Then "Rest until 14:32" is next.
+- **Revisit when** part 2 is planned, when a SideStore copy is installed, or when the mask
+  stops working. Then the line that counts past the end, in `a6d00b1`, is the way back.
 
 ### What it changes in older records
 
@@ -178,12 +200,14 @@ the daily app, so a yes from Xcode's copy will not settle it.
 - **On Carl's phone, the build of `e1cd16f`:** the workout's name, the ring, the countdown and the
   next set; + 15 s, Skip and an end with the app open; and a tap that opens the workout, also with
   Strive swiped away.
-- **The line that passes the end has not run on a phone or in a simulator.** It is built and signed
-  for a device in the Debug configuration. Its words were checked on a Mac, in Swedish and English,
-  before, at and after the end.
+- **The mask, in the trial `b13be95`:** it changed the card after a rest, on Carl's phone.
+- **The real card with the mask has not run on a phone or in a simulator.** Its views were drawn on a
+  Mac with Mac Catalyst, before, during and after the end, light and dark, with the text sizes of the
+  default and of xLarge. The ended state covered all of the countdown, and could not be seen before
+  the end. With the trial's three masks it could, faintly, in dark mode.
 - **Tested on the JVM:** what the owner tells the phone and when, `tidy()` included, with a fake
   phone, and the words of the next set's line.
-- **Not known:** how any of it looks, since no board has been compared; whether VoiceOver reads a
-  timer's time as it changes; and anything about the Dynamic Island, which Carl's phone cannot show.
+- **Not known:** how any of it looks, since no board has been compared; what VoiceOver
+  reads; and anything about the Dynamic Island, which Carl's phone cannot show.
   The differences from the boards that are known from the code are in
   `docs/design/18-approved/deviations-97.md`.

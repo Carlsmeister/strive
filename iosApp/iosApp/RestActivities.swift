@@ -20,8 +20,8 @@ final class RestActivities: LiveRests {
             for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
             return
         }
-        // Stale at the rest's end, which the view draws as over. iOS may act on the date late (ADR 0013).
-        let content = ActivityContent(state: state, staleDate: state.endsAt)
+        // Stale once the card has changed by itself: what is left to redraw is the small island and what VoiceOver reads (ADR 0013).
+        let content = ActivityContent(state: state, staleDate: state.endsAt.addingTimeInterval(1))
         if let activity = running.first(where: { $0.activityState == .active || $0.activityState == .stale }) {
             await activity.update(content)
         } else {
