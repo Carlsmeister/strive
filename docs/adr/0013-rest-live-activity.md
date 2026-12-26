@@ -26,9 +26,8 @@ the spike has answered so far. It is not the finished design.
 
 ## Decision
 
-**Proposed: a Live Activity without push, drawn by `StriveLive`, if Carl's phone accepts it.** If
-the phone refuses it, the question goes back to Carl, and the notification stands alone until he
-answers.
+**Proposed: a Live Activity without push, drawn by `StriveLive`.** Carl's phone accepts it, so the
+real one is built next.
 
 ## What the spike found
 
@@ -45,8 +44,17 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'generic
 - Two runs on 2026-12-25 failed with "No Accounts". Xcode had no usable sign-in, so Apple was never
   asked. That was no answer about signing.
 
-**Installs and starts on the phone: not known yet.** The countdown, the text at its end and the
-`rest-spike` start have been compiled, never run, on a phone or in a simulator.
+**Installs and starts, 2026-12-26: yes, on Carl's iPhone 13 Pro Max,** as he reported it, with the
+build of commit `db890f5`:
+
+- It installs over the app, the training log is intact, and Strive opens.
+- Live Activities are allowed for the app (`enabled=true`), and exactly one activity shows on the
+  lock screen, counting down from 2:00. A screenshot about 38 seconds after the start shows 1:22.
+- **With the phone locked, the text changed to "Rest over (spike)" after 0:00.** How many seconds
+  after was not noted.
+- **With Strive swiped away in the app switcher, the one activity stayed, went on counting, and
+  its text changed at once at 0:00.**
+- The phone has no Dynamic Island, so the spike says nothing about it.
 
 **SideStore's copy: not tested, since no SideStore copy of Strive runs.** ADR 0009 makes that copy
 the daily app, so a yes from Xcode's copy will not settle it.
@@ -56,5 +64,4 @@ the daily app, so a yes from Xcode's copy will not settle it.
 - **The extension's identifier, `se.carlsmeister.strive.live`, is not renamed.** Each new one takes
   one of the free account's 10 App IDs a week (ADR 0001).
 - **Two profiles have to be valid, not one,** and they need not expire on the same day.
-- **Revisit when** the phone has answered: this record is then completed and accepted, or #97
-  closes with the finding.
+- **Revisit when** the real Live Activity is built: this record is then completed and accepted.
