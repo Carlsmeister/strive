@@ -341,4 +341,34 @@
     <string name="export_busy">Exporterar…</string>
     <string name="export_failed">Kunde inte exportera</string>
     <string name="export_failed_line">Inget delades. Försök igen.</string>
+    <!-- The form that creates and edits an exercise (#60) -->
+    <string name="new_exercise">Ny övning</string>
+    <string name="exercise_name">Namn</string>
+    <string name="name_taken">Du har redan en övning som heter %1$s.</string>
+    <string name="name_taken_archived">Du har redan en övning som heter %1$s, arkiverad.</string>
+    <string name="choose">Välj</string>
+    <string name="none">Ingen</string>
+    <string name="primary_muscle">Primär muskel</string>
+    <string name="secondary_muscles">Sekundära muskler</string>
+    <string name="secondary_none">Inga</string>
+    <string name="secondary">Sekundära</string>
+    <string name="secondary_line">%1$s är primär muskel. Bocka i alla muskler som också arbetar.</string>
+    <string name="movement">Rörelse</string>
+    <string name="pattern">Mönster</string>
+    <string name="equipment_line">Utrustningen fyller i steget, och stången för skivstång eller EZ-stång.</string>
+    <string name="logging">Loggning</string>
+    <string name="per_side_line">Reps, tid och distans räknas per sida</string>
+    <plurals name="locked_logged"><item quantity="one">Låst: %1$d set är loggat med den. Skapa en ny övning om du vill logga på ett annat sätt.</item><item quantity="other">Låst: %1$d set är loggade med den. Skapa en ny övning om du vill logga på ett annat sätt.</item></plurals>
+    <string name="locked_in_workout">Låst: ett pass har set med den.</string>
+    <string name="instructions_hint">Ett steg per rad</string>
+    <string name="mark">Märkning</string>
+    <string name="alternative">Alternativ</string>
+    <string name="alternative_first">Byt: alternativet, %1$s, föreslås först.</string>
+    <string name="sticky_hint">Visas varje gång du gör den</string>
+    <string name="archive">Arkivera</string>
+    <string name="archive_line">Arkivera döljer %1$s i biblioteket och behåller historiken. Bara en övning som inte finns i något pass kan tas bort.</string>
+    <string name="delete_exercise">Ta bort övningen</string>
+    <string name="delete_exercise_line">%1$s finns inte i något pass och kan tas bort.</string>
+    <string name="delete_named">Ta bort %1$s?</string>
+    <string name="cannot_be_undone">Det går inte att ångra.</string>
 </resources>

@@ -18,6 +18,14 @@ class PlatesTest {
     }
 
     @Test
+    fun aBarTurnsToAnotherUnitByItsNameAndKeepsItsNumberWithoutOne() {
+        assertEquals(45.0, turnedBar(20.0, WeightUnit.Kg, WeightUnit.Lb))
+        assertEquals(7.5, turnedBar(15.0, WeightUnit.Lb, WeightUnit.Kg))
+        assertEquals(10.0, turnedBar(10.0, WeightUnit.Kg, WeightUnit.Lb))
+        assertNull(turnedBar(null, WeightUnit.Kg, WeightUnit.Lb))
+    }
+
+    @Test
     fun aMissingPlateSizeIsMadeFromTheOthers() {
         assertEquals(Load.Plates(listOf(10.0, 5.0)), load(50.0, 20.0, kg))
         assertEquals(Load.Plates(listOf(10.0, 10.0)), load(60.0, 20.0, listOf(25.0, 10.0, 5.0)))

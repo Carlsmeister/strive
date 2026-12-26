@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,19 +34,21 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
 
-/** A row's title colour: `.row`, `.row.act` (teal) or `.row.dang` (red). */
-internal enum class RowTone { Plain, Action, Danger }
+/** A row's title colour: `.row`, `.row.act` (teal), `.row.dang` (red) or `.row.locked` (grey). */
+internal enum class RowTone { Plain, Action, Danger, Locked }
 
 /**
  * `.row`: the title left; a [value] (`.val`) and a [chevron] right; a [leading] glyph in a 30 dp tile (`.row.lead`). [centered] is
  * `.row.center`. [pullDown] is `.val.teal` with `ic-updown`: the value opens a pull-down (WO-12). [chip] draws the value as a `.chip`: a
- * tap changes it (WO-21's times).
+ * tap changes it (WO-21's times). [glyph] follows the value in its own grey (EX-09, EX-10). [elastic] is for a long value: the title keeps
+ * its width, and the value takes the rest of the row and ends in an ellipsis.
  */
 @Composable
 internal fun ListRow(
@@ -58,6 +61,8 @@ internal fun ListRow(
     centered: Boolean = false,
     pullDown: Boolean = false,
     chip: Boolean = false,
+    glyph: ImageVector? = null,
+    elastic: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -76,18 +81,22 @@ internal fun ListRow(
             RowTone.Plain -> colors.onSurface
             RowTone.Action -> colors.primary
             RowTone.Danger -> colors.error
+            RowTone.Locked -> colors.onSurfaceVariant
         }
         // `.row` sets `font:`, which resets `.strive`'s tabular-nums; `.val` inherits the reset.
         val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = null)
-        Text(text, Modifier.weight(1f), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
+        Text(text, if (elastic) Modifier else Modifier.weight(1f), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
         if (value != null || chevron) {
-            Row(horizontalArrangement = Arrangement.spacedBy(space.s4), verticalAlignment = Alignment.CenterVertically) {
+            Row(if (elastic) Modifier.weight(1f) else Modifier, Arrangement.spacedBy(space.s4, Alignment.End), Alignment.CenterVertically) {
                 if (value != null && chip) Box(
                     Modifier.heightIn(min = 36.dp).background(colors.surfaceContainerHigh, ShapeFull).padding(horizontal = space.s16),
                     contentAlignment = Alignment.Center,
                 ) { Text(value, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = null), maxLines = 1, softWrap = false) }
-                else if (value != null) Text(value, color = if (pullDown) colors.primary else colors.onSurfaceVariant, style = style, maxLines = 1, softWrap = false)
+                else if (value != null) Text(value, if (elastic) Modifier.weight(1f, fill = false) else Modifier,
+                    color = if (pullDown) colors.primary else colors.onSurfaceVariant, style = style, maxLines = 1, softWrap = false,
+                    overflow = if (elastic) TextOverflow.Ellipsis else TextOverflow.Clip)
                 if (pullDown) Icon(StriveIcons.Updown, contentDescription = null, Modifier.size(16.dp), tint = colors.primary)
+                if (glyph != null) Icon(glyph, contentDescription = null, Modifier.size(16.dp), tint = colors.onSurfaceVariant)
                 // Alone, it is `.chev`: `vertical-align: middle` in `.row`'s 22 px line box, which the card paints 2 pt low. `.val` centres it.
                 val drop = if (value == null) 2.dp else 0.dp
                 if (chevron) Icon(StriveIcons.ChevR, contentDescription = null, Modifier.offset(y = drop).size(16.dp), tint = colors.onSurfaceVariant)
@@ -131,25 +140,39 @@ internal fun ListBlock(rows: List<@Composable () -> Unit>, modifier: Modifier = 
             }
         }
     } else {
-        val hairline = StriveTheme.borders.hairline
         Column(modifier.clip(shapes.large).background(colors.surface)) {
-            rows.forEachIndexed { i, row ->
-                // `.row + .row::after`: over the row, so a pressed row keeps its line.
-                val line = if (i == 0) Modifier else Modifier.drawWithContent {
-                    drawContent()
-                    drawRect(colors.outlineVariant, Offset(hairlineInset.toPx(), 0f), Size(size.width - hairlineInset.toPx(), hairline.toPx()))
-                }
-                Box(line) { row() }
-            }
+            rows.forEachIndexed { i, row -> Box(if (i == 0) Modifier else Modifier.rowLine(hairlineInset)) { row() } }
         }
     }
 }
 
-/** `.group`: lists under a title (`h4`), 8 dp apart, and a [footnote] (`.foot`) under them. */
+/** One row of a [ListBlock] too long to compose at once, for a lazy list to draw: round at the block's ends, a hairline between rows. */
 @Composable
-internal fun ListGroup(title: String, modifier: Modifier = Modifier, footnote: String? = null, content: @Composable () -> Unit) {
+internal fun BlockRow(first: Boolean, last: Boolean, row: @Composable () -> Unit) {
+    val large = MaterialTheme.shapes.large
+    val shape = large.copy(
+        if (first) large.topStart else ZeroCornerSize, if (first) large.topEnd else ZeroCornerSize,
+        if (last) large.bottomEnd else ZeroCornerSize, if (last) large.bottomStart else ZeroCornerSize,
+    )
+    Box(Modifier.clip(shape).background(MaterialTheme.colorScheme.surface).then(if (first) Modifier else Modifier.rowLine(16.dp))) { row() }
+}
+
+/** `.row + .row::after`: a hairline from [inset] to the end, over the row, so a pressed row keeps its line. */
+@Composable
+private fun Modifier.rowLine(inset: Dp): Modifier {
+    val color = MaterialTheme.colorScheme.outlineVariant
+    val hairline = StriveTheme.borders.hairline
+    return drawWithContent {
+        drawContent()
+        drawRect(color, Offset(inset.toPx(), 0f), Size(size.width - inset.toPx(), hairline.toPx()))
+    }
+}
+
+/** `.group`: lists under a title (`h4`), 8 dp apart, and a [footnote] (`.foot`) under them. EX-10's last group has no [title]. */
+@Composable
+internal fun ListGroup(title: String?, modifier: Modifier = Modifier, footnote: String? = null, content: @Composable () -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
-        Text(
+        if (title != null) Text(
             title, Modifier.padding(horizontal = StriveTheme.spacing.s16).semantics { heading() },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = null),

@@ -124,6 +124,7 @@ import se.carlsmeister.strive.ui.ListRow
 import se.carlsmeister.strive.ui.GlassMenu
 import se.carlsmeister.strive.ui.Overlay
 import se.carlsmeister.strive.ui.PromptSheet
+import se.carlsmeister.strive.ui.PullDownRow
 import se.carlsmeister.strive.ui.HeaderSheet
 import se.carlsmeister.strive.ui.MenuSeparator
 import se.carlsmeister.strive.library.ExerciseScreen
@@ -152,9 +153,7 @@ import se.carlsmeister.strive.data.SessionExercise
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.WorkoutSet
-import se.carlsmeister.strive.data.namedBar
-import se.carlsmeister.strive.data.bars
-import se.carlsmeister.strive.data.defaultBars
+import se.carlsmeister.strive.data.turnedBar
 import se.carlsmeister.strive.data.defaultPlates
 import se.carlsmeister.strive.data.load
 import se.carlsmeister.strive.data.plateKeys
@@ -960,7 +959,7 @@ private fun SupersetDialog(w: Workout, e: SessionExercise, onDone: () -> Unit) {
 private fun supersetPartners(w: Workout, e: SessionExercise) = w.exercises.filter { it.id != e.id && !it.skipped }
 
 /** The step − and + use (Q15). */
-private val Steps = listOf(1.0, 1.25, 2.0, 2.5, 4.0, 5.0)
+internal val Steps = listOf(1.0, 1.25, 2.0, 2.5, 4.0, 5.0)
 
 /**
  * Exercise settings (WO-12): the exercise's name in the head; Step and Bar as pull-downs, Unit as kg | lb, that logged weights keep their
@@ -977,13 +976,7 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
     var bar by remember { mutableStateOf(e.bar) }
     var unit by remember { mutableStateOf(e.unit) }
     val shown = unit ?: default
-    val gymBars by remember(shown) { graph.settings.bars(shown) }.collectAsState(shown.defaultBars)
-    // A saved bar the list lacks, such as the 10 kg an older seed gave the EZ exercises, leads the pull-down, so it shows checked and can be
-    // kept. It is the bar saved at open, judged against the list of its own unit as that list arrives, so neither a late list nor a pick can
-    // drop it.
-    val savedUnit = e.unitIn(default)
-    val savedUnitBars by remember(savedUnit) { graph.settings.bars(savedUnit) }.collectAsState(savedUnit.defaultBars)
-    val odd = e.bar?.takeIf { it !in savedUnitBars }
+    val bars = barOptions(e.bar, e.unitIn(default), shown)
     val unitText = stringResource(shown.label)
     fun amount(v: Double) = "${kilos(v, swedish)} $unitText"
     HeaderSheet(e.name, onDismiss = onDone, done = stringResource(Res.string.done), onDone = {
@@ -993,7 +986,7 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
     }) {
         val rows = listOf<@Composable () -> Unit>(
             { PullDownRow(stringResource(Res.string.step), Steps, step, { amount(it) }) { step = it } },
-            { PullDownRow(stringResource(Res.string.bar), (listOfNotNull(odd) + gymBars + null).distinct(), bar, { b -> barText(b, shown) }) { bar = it } },
+            { PullDownRow(stringResource(Res.string.bar), bars, bar, { b -> barText(b, shown) }) { bar = it } },
             {
                 Row(Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch).padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -1003,8 +996,7 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
                         { i ->
                             i?.let {
                                 val to = WeightUnit.entries[it]
-                                // The same bar by name in the new unit (Olympic 20 kg is Olympic 45 lb); one without a name keeps its number.
-                                bar = namedBar(bar, shown)?.weight(to) ?: bar
+                                bar = turnedBar(bar, shown, to)
                                 unit = to
                             }
                         }, Modifier.width(132.dp), clearable = false)
@@ -1016,18 +1008,6 @@ private fun SettingsDialog(e: SessionExercise, default: WeightUnit, onDone: () -
             style = MaterialTheme.typography.labelMedium.board())
         Text(stringResource(Res.string.saved_for, e.name), Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.labelMedium.board())
-    }
-}
-
-/** A `.row` whose teal value opens a [GlassMenu] of [options] read as [text], the [chosen] one checked. */
-@Composable
-private fun <T> PullDownRow(label: String, options: List<T>, chosen: T, text: @Composable (T) -> String, onChoose: (T) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        ListRow(label, value = text(chosen), pullDown = true, onClick = { open = true })
-        GlassMenu(open, { open = false }) {
-            for (o in options) MenuRow(text(o), { open = false; onChoose(o) }, checked = o == chosen)
-        }
     }
 }
 

@@ -38,6 +38,15 @@ internal data class ExerciseDraft(
         }
         return copy(equipment = key, step = step, bar = namedBar(bar, WeightUnit.Kg)?.weight(shown))
     }
+
+    /**
+     * With secondary [muscle] ticked, or unticked when it was. Those the form [opened] with keep that order, which in the seed is often not
+     * [Muscle]'s, so a tick taken back is no change; new ones follow in [Muscle]'s.
+     */
+    fun withSecondary(muscle: Muscle, opened: List<Muscle>): ExerciseDraft {
+        val ticked = if (muscle in secondary) secondary - muscle else secondary + muscle
+        return copy(secondary = (opened + Muscle.entries).distinct().filter { it in ticked })
+    }
 }
 
 /** Whether a set of the type holds a weight, so the form shows step and unit. */
@@ -69,6 +78,6 @@ internal fun Exercise.with(draft: ExerciseDraft, swedish: Boolean): Exercise {
         type = draft.type, perSide = draft.perSide, step = draft.step.takeIf { draft.type.weighs },
         bar = draft.bar.takeIf { draft.type == ExerciseType.WeightReps }, unit = draft.unit,
         stepsEn = if (swedish) stepsEn else steps ?: stepsEn, stepsSv = if (swedish) steps ?: stepsSv else stepsSv,
-        mark = draft.mark, alternativeId = draft.alternativeId, note = draft.note.ifEmpty { null },
+        mark = draft.mark, alternativeId = draft.alternativeId, note = draft.note.trim().ifEmpty { null },
     )
 }

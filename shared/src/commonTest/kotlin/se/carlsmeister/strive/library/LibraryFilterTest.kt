@@ -64,6 +64,16 @@ class LibraryFilterTest {
     )
 
     @Test
+    fun alternativesLeaveOutTheExerciseItselfAndStartWithItsPattern() = assertEquals(
+        listOf("Chest Stretch", "Fly DB", "Pec Dec", "Stationary Bike", "Biceps Curl DB"),
+        alternativeChoices(bench.id, "Horisontell press", all, query = " ").map { it.name },
+    )
+
+    @Test
+    fun aSearchForAnAlternativeMatchesAnAliasRegardlessOfCase() =
+        assertEquals(listOf(bench), alternativeChoices(fly.id, "Armar", all, query = "bänk "))
+
+    @Test
     fun theFilterSurvivesSavingAndRestoring() {
         val scope = SaverScope { true }
         for (f in listOf(

@@ -69,6 +69,12 @@ class OwnExercisesTest {
     }
 
     @Test
+    fun aNoteIsStoredTrimmedAndABlankOneNotAtAll() = runTest {
+        assertEquals("Slow down", read(made(plank.copy(note = " Slow down "))).note)
+        assertNull(read(made(press.copy(note = "  "))).note)
+    }
+
+    @Test
     fun instructionsAreNumberedOnce() = runTest {
         assertEquals("1. Sit.\n2. Stand.", read(made(plank.copy(steps = "1. Sit.\n\n 2. Stand."))).stepsEn)
     }

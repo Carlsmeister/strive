@@ -25,4 +25,21 @@ class ExerciseDraftTest {
         assertEquals(2.5 to null, filled("Kroppsvikt"))
         assertEquals(2.5 to 45.0, filled("Skivstång", WeightUnit.Lb))
     }
+
+    // Not the enum's order.
+    private val opened = listOf(Muscle.Triceps, Muscle.Shoulders, Muscle.Core)
+
+    @Test
+    fun aSecondaryMuscleUntickedAndTickedAgainIsNoChange() {
+        val draft = ExerciseDraft(secondary = opened)
+        val without = draft.withSecondary(Muscle.Triceps, opened)
+        assertEquals(listOf(Muscle.Shoulders, Muscle.Core), without.secondary)
+        assertEquals(draft, without.withSecondary(Muscle.Triceps, opened))
+    }
+
+    @Test
+    fun newSecondaryMusclesFollowTheOpenedOnesInTheListsOrder() {
+        val draft = ExerciseDraft(secondary = opened).withSecondary(Muscle.Forearms, opened).withSecondary(Muscle.Back, opened)
+        assertEquals(opened + Muscle.Back + Muscle.Forearms, draft.secondary)
+    }
 }

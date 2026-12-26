@@ -119,6 +119,20 @@ internal fun barText(bar: Double?, unit: WeightUnit): String {
 }
 
 /**
+ * What an exercise's Bar pull-down offers (WO-12, EX-09): the gym's bars in the unit [shown], then None. A [saved] bar the list lacks, such
+ * as the 10 kg an older seed gave the EZ exercises, leads it, so it shows checked and can be kept. It is the bar saved at open, judged
+ * against the list of its own [savedUnit] as that list arrives, so neither a late list nor a pick can drop it.
+ */
+@Composable
+internal fun barOptions(saved: Double?, savedUnit: WeightUnit, shown: WeightUnit): List<Double?> {
+    val settings = LocalAppGraph.current.settings
+    val gymBars by remember(shown) { settings.bars(shown) }.collectAsState(shown.defaultBars)
+    val savedUnitBars by remember(savedUnit) { settings.bars(savedUnit) }.collectAsState(savedUnit.defaultBars)
+    val odd = saved?.takeIf { it !in savedUnitBars }
+    return (listOfNotNull(odd) + gymBars + null).distinct()
+}
+
+/**
  * `.barline` in the dock (WO-04-new): the sleeve, the plates per side for [perSide] on [bar], and the "Bar 20" pill whose menu picks the
  * exercise's bar from the gym's bars or None, calling [onBar] (None is null). [newest] is the sleeve's `primary` plate.
  */

@@ -149,3 +149,6 @@ internal val Bars = listOf(
 
 /** The named bar that weighs [weight] in [unit] (None for no bar), or null when none does and the bar reads by its weight ("10 kg"). */
 internal fun namedBar(weight: Double?, unit: WeightUnit): NamedBar? = Bars.firstOrNull { it.weight(unit) == weight }
+
+/** The same bar by name in the new unit (Olympic 20 kg is Olympic 45 lb); one without a name keeps its number. */
+internal fun turnedBar(bar: Double?, from: WeightUnit, to: WeightUnit): Double? = namedBar(bar, from)?.weight(to) ?: bar

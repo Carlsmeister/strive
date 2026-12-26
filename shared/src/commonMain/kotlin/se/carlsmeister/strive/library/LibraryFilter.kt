@@ -63,10 +63,16 @@ internal fun filter(exercises: List<Exercise>, f: LibraryFilter): Map<Muscle, Li
                 null -> query.isNotEmpty() || e.category == Category.Strength
             }
         }
-        .filter { query.isEmpty() || it.name.contains(query, ignoreCase = true) || it.aliases.any { a -> a.contains(query, ignoreCase = true) } }
+        .filter { it.matches(query) }
         .filter { f.equipment.isEmpty() || it.equipment in f.equipment }
         .filter { it.mark in f.marks }
         .sortedBy { it.name.lowercase() }
         .groupBy { it.primary }
         .let { groups -> Muscle.entries.mapNotNull { m -> groups[m]?.let { m to it } }.toMap() }
 }
+
+/** What the exercise [id] can have as its alternative: the others [query] finds, those with its [pattern] first, A–Ö within each. */
+internal fun alternativeChoices(id: Long?, pattern: String, exercises: List<Exercise>, query: String): List<Exercise> =
+    exercises.filter { it.id != id && it.matches(query.trim()) }.sortedWith(compareBy({ it.pattern != pattern }, { it.name.lowercase() }))
+
+private fun Exercise.matches(query: String) = name.contains(query, ignoreCase = true) || aliases.any { it.contains(query, ignoreCase = true) }
