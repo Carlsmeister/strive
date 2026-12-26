@@ -2,6 +2,7 @@ package se.carlsmeister.strive.export
 
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DateTimeComponents
@@ -10,10 +11,13 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import se.carlsmeister.strive.FileExchange
+import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.Settings
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.unitIn
+import se.carlsmeister.strive.workout.now
 import kotlin.time.Instant
 
 internal enum class ExportPeriod { SinceLast, All }
@@ -37,6 +41,22 @@ internal suspend fun Settings.putLastExport(last: LastExport) = put(LAST_EXPORT_
  */
 internal fun List<Workout>.forExport(period: ExportPeriod, last: LastExport?): List<Workout> =
     filter { period == ExportPeriod.All || last == null || it.endedAt!! > last.through }.sortedBy { it.startedAt }
+
+/** An export ready to share: [bytes] hold [workouts], all finished and at least one. */
+internal class ExportFile(val name: String, val workouts: List<Workout>, val bytes: ByteArray)
+
+/**
+ * False when the share could not start. The last export moves once the phone reports the share (ADR 0014), on the graph's scope, so
+ * leaving the screen does not lose the write.
+ */
+internal fun AppGraph.share(file: ExportFile, files: FileExchange): Boolean = try {
+    files.share(file.name, file.bytes) {
+        scope.launch { settings.putLastExport(LastExport(now(), file.workouts.maxOf { it.endedAt!! })) }
+    }
+    true
+} catch (_: Exception) {
+    false
+}
 
 internal fun exportName(now: Long, zone: TimeZone) = "strive-${Instant.fromEpochMilliseconds(now).toLocalDateTime(zone).date}.json"
 

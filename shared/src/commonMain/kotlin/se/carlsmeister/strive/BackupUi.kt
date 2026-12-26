@@ -41,9 +41,13 @@ import strive.shared.generated.resources.backup_undo_failed
 import strive.shared.generated.resources.backup_undo_question
 import strive.shared.generated.resources.backup_undone
 
-/** The system's share sheet and file picker. A picked file goes to `AppHost.pick`; a cancelled picker does nothing. */
+/**
+ * The system's share sheet and file picker. A picked file goes to `AppHost.pick`; a cancelled picker does nothing. [share]'s `onShared`
+ * runs when the phone reports the file as handed over: on iOS once the chosen service is done with it, on Android once an app is chosen.
+ * A dismissed sheet never runs it.
+ */
 internal interface FileExchange {
-    fun share(name: String, bytes: ByteArray)
+    fun share(name: String, bytes: ByteArray, onShared: (() -> Unit)? = null)
     fun pick()
 }
 
