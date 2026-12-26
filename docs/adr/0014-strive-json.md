@@ -37,7 +37,7 @@ the format by example.
 | `version` | The file | 1 |
 | `workouts` | The file | The workouts, oldest start first |
 | `name` | Workout, exercise | Its name, as text |
-| `start` | Workout | Local time to the second with the offset, as `2026-10-24T10:00:00+02:00`; the offset is `Z` at UTC. The entry's date is the first ten characters |
+| `start` | Workout | Time in the phone's zone at the export, to the second with the offset, as `2026-10-24T10:00:00+02:00`; the offset is `Z` at UTC. The entry's date is the first ten characters |
 | `end` | Workout | As `start` |
 | `rpe` | Workout | The session RPE, a whole number from 1 to 10. Left out when there is none |
 | `note` | Workout, exercise | The note written in that workout, empty when there is none |
@@ -57,6 +57,14 @@ the format by example.
 
 - **`version` is raised when a field is removed, renamed or changes meaning,** not when one is
   added. So a reader ignores fields it does not know.
+- **`start` and `end` are in the zone the phone is in when the file is written.** Strive stores no
+  zone with a workout. The same workout exported again after a flight can have another offset and
+  another local time, so a reader matches `start` as an instant, not as text.
+- **Known gap: the date can shift.** A workout exported in another zone than it was done in can have
+  the date of the day before or after, and the file does not say so.
+- **An exercise's `name`, `type`, `unit` and `per_side` are the library's at the export,** not what
+  they were in the workout. Changing an exercise's unit converts no logged weight (ADR 0007). So a
+  set exported as 80 in `kg` is 80 in `lb` in a file made after a change to lb.
 - **On `bodyweight_reps`, `weight` is what was added to the body's own.** On an assisted exercise,
   such as Assisted Pull-Up Machine, it is the help taken off. The file cannot tell the two apart
   until #102.
@@ -82,8 +90,9 @@ that cannot be read counts as no export, and then every finished workout is offe
 - **A workout open during the export is offered once it is finished,** also when its end is then
   corrected, as long as the end stays after that latest end.
 - **All holds every finished workout,** and sharing it also moves the last export.
-- **Known gaps, where a workout is only in All:** the phone's clock was set back, or the workout's
-  times were moved to before those of an older one that is already exported.
+- **Known gaps, where a workout is only in All:** on Android, an app was chosen and the sending then
+  given up; the phone's clock was set back; or the workout's times were moved to before those of an
+  older one that is already exported.
 
 ### When the last export moves
 
@@ -97,7 +106,9 @@ file arrived.
   app finished, and Android says that "this callback may never come"
   ([Android](https://developer.android.com/reference/android/content/Intent), under
   `EXTRA_CHOSEN_COMPONENT_INTENT_SENDER`).
-- **Unreported means not moved.** A workout can then be offered twice, and is not skipped.
+- **Unreported means not moved.** A workout can then be offered twice, and is not skipped. The same
+  holds when the share is reported but the last export cannot be written, as on a full phone. The
+  app does not say so.
 
 ## Consequences
 
@@ -106,7 +117,7 @@ file arrived.
 - **A backup carries the last export,** since it is a setting (ADR 0010). A restored log offers what
   was exported after the backup once more.
 - **The same workout can reach a reader twice.** A reader matches it on `start`, so a corrected
-  `start` reads as a new workout.
+  `start` reads as a new workout, and two workouts with the same `start` cannot be told apart by it.
 - **Revisit when** the reader is built, and with part 2 of #70.
 
 ### What is proven, as of 2026-12-26
@@ -115,5 +126,5 @@ file arrived.
   the rules for what is offered.
 - **Tested on the JVM with a fake share sheet (`ShareExportTest`):** the last export moves to the
   newest end in the file when the share is reported, and stays when it is not reported or could not
-  start.
+  start, and when writing the last export fails.
 - **Not proven:** the share sheet on either phone, and that the training log can read the file.
