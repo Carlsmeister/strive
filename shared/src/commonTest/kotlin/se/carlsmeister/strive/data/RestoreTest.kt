@@ -243,6 +243,14 @@ class RestoreTest {
     }
 
     @Test
+    fun anArchivedExerciseWithAnUnknownMuscleIsRefused() = runTest {
+        refusesUnreadable(fileOf {
+            StriveDatabase(it).benchPress(muscle = "neck")
+            it.execute(null, "UPDATE exercise SET archived = 1", 0)
+        })
+    }
+
+    @Test
     fun aFileWithAnUnknownExerciseTypeIsRefused() = runTest {
         refusesUnreadable(fileOf { StriveDatabase(it).benchPress(type = "laps") })
     }

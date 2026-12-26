@@ -3,6 +3,7 @@ package se.carlsmeister.strive.data
 import se.carlsmeister.strive.db.StriveDatabase
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.coroutines.mapToOne
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -71,11 +72,40 @@ internal data class Exercise(
     val archived: Boolean = false,
 )
 
+/**
+ * What an exercise has been used for: [used] when any workout has it, also one skipped without sets, [sets] with an edit's copies, and the
+ * [logged] sets without them.
+ */
+internal data class Usage(val used: Boolean = false, val sets: Int = 0, val logged: Int = 0)
+
 internal interface Exercises {
     /** Every exercise not archived, sent again whenever one changes. */
     fun all(): Flow<List<Exercise>>
 
+    /** Every exercise, archived ones too. */
+    fun library(): Flow<List<Exercise>>
+
     fun byId(id: Long): Flow<Exercise?>
+
+    fun usage(id: Long): Flow<Usage>
+
+    /**
+     * Stores a [ExerciseDraft.ready] draft as an exercise of Carl's own and gives its id; null, with nothing stored, when another exercise,
+     * archived or not, has its name in any capitals.
+     */
+    suspend fun create(draft: ExerciseDraft, swedish: Boolean): Long?
+
+    /**
+     * False, with nothing changed, when the name is taken as [create] says, or when the exercise has sets and the type differs, or per side
+     * does for a time exercise. A change to anything but mark, alternative and note ends the seed's corrections to it (ADR 0015).
+     */
+    suspend fun update(id: Long, draft: ExerciseDraft, swedish: Boolean): Boolean
+
+    /** An archived exercise is left out of [all] and [Sessions.recent], and stays in the workouts that have it. */
+    suspend fun setArchived(id: Long, archived: Boolean)
+
+    /** False, with nothing changed, when a workout has the exercise. No later seed brings a deleted one back. */
+    suspend fun delete(id: Long): Boolean
 
     suspend fun setMark(id: Long, mark: Mark?)
 
@@ -110,7 +140,60 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
 
     override fun all() = queries.all(::exercise).asFlow().mapToList(io)
 
+    override fun library() = queries.library(::exercise).asFlow().mapToList(io)
+
     override fun byId(id: Long) = queries.byId(id, ::exercise).asFlow().mapToOneOrNull(io)
+
+    override fun usage(id: Long) = usageOf(id).asFlow().mapToOne(io)
+
+    private fun usageOf(id: Long) = queries.usage(id) { uses, sets, logged -> Usage(uses > 0, sets.toInt(), logged.toInt()) }
+
+    override suspend fun create(draft: ExerciseDraft, swedish: Boolean) = withContext(io) {
+        database.transactionWithResult {
+            if (taken(draft.name)) return@transactionWithResult null
+            queries.insertOwn(draft.name.trim(), draft.primary!!.key, draft.type.key)
+            val id = database.sessionQueries.lastId().executeAsOne()
+            save(queries.byId(id, ::exercise).executeAsOne().with(draft, swedish))
+            id
+        }
+    }
+
+    override suspend fun update(id: Long, draft: ExerciseDraft, swedish: Boolean) = withContext(io) {
+        database.transactionWithResult {
+            val old = queries.byId(id, ::exercise).executeAsOneOrNull() ?: return@transactionWithResult false
+            val new = old.with(draft, swedish)
+            val rereads = new.type != old.type || (new.type == ExerciseType.Time && new.perSide != old.perSide)
+            if (taken(draft.name, id) || (rereads && usageOf(id).executeAsOne().sets > 0)) return@transactionWithResult false
+            save(new)
+            // Compared with an untouched form, not with the row: the form shows a missing step as 2.5.
+            val untouched = old.with(old.draft(swedish), swedish)
+            if (new != untouched.copy(mark = new.mark, alternativeId = new.alternativeId, note = new.note)) queries.setEdited(id)
+            true
+        }
+    }
+
+    // In Kotlin: SQLite folds the capitals of ASCII only, not of å, ä and ö.
+    private fun taken(name: String, by: Long? = null) =
+        queries.names().executeAsList().any { it.id != by && it.name.trim().equals(name.trim(), ignoreCase = true) }
+
+    private fun save(e: Exercise) = queries.save(
+        e.name, e.primary.key, e.secondary.joinToString(",") { it.key }, e.pattern, e.equipment, e.type.key, e.perSide, e.step, e.bar,
+        e.unit?.key, e.stepsEn, e.stepsSv, e.mark?.name, e.note, e.alternativeId, e.id,
+    )
+
+    override suspend fun setArchived(id: Long, archived: Boolean) {
+        withContext(io) { queries.setArchived(archived, id) }
+    }
+
+    override suspend fun delete(id: Long) = withContext(io) {
+        database.transactionWithResult {
+            if (usageOf(id).executeAsOne().used) return@transactionWithResult false
+            queries.keepDeletedSeed(id)
+            queries.clearAlternative(id)
+            queries.deleteExercise(id)
+            true
+        }
+    }
 
     override suspend fun setMark(id: Long, mark: Mark?) {
         withContext(io) { queries.setMark(mark?.name, id) }

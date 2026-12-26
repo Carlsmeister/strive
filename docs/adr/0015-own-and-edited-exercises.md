@@ -42,7 +42,8 @@ in the log, the form would refuse to save either.
 then takes no more seed corrections. Step, bar and unit already work so (the roadmap's Exercise data
 row, #40). Mark, alternative and note are never in the seed, so they need no protection from it.
 
-The code is `SqlExercises.seed` in `data/Exercises.kt`, the queries in `Exercise.sq`, and `7.sqm`.
+The code is `SqlExercises.seed`, `update` and `delete` in `data/Exercises.kt`, the queries in
+`Exercise.sq`, and `7.sqm`.
 
 ## Consequences
 

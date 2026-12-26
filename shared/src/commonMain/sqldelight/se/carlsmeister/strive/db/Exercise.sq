@@ -37,8 +37,18 @@ CREATE TABLE deleted_seed (
 all:
 SELECT * FROM exercise WHERE archived = 0;
 
+library:
+SELECT * FROM exercise;
+
 byId:
 SELECT * FROM exercise WHERE id = ?;
+
+-- uses is 0 only when no workout has the exercise, also not as skipped. An edit's copy, with a negative id, repeats its workout's logged
+-- sets (ADR 0012), so logged leaves them out.
+usage:
+SELECT COUNT(*) AS uses, COUNT(ws.id) AS sets, COUNT(CASE WHEN ws.done = 1 AND se.session_id > 0 THEN 1 END) AS logged
+FROM session_exercise se LEFT JOIN workout_set ws ON ws.session_exercise_id = se.id
+WHERE se.exercise_id = ?;
 
 -- The seed's exercises this log has or has deleted: none of them is inserted again.
 seedNames:
@@ -59,6 +69,33 @@ UPDATE exercise SET aliases = :aliases, primary_muscle = :primary_muscle, second
     pattern = :pattern, equipment = :equipment, type = :type, per_side = :per_side, step = :step, bar = :bar,
     category = :category, steps_en = :steps_en, tips_en = :tips_en, steps_sv = :steps_sv, tips_sv = :tips_sv
 WHERE seed_name = :name AND edited = 0;
+
+-- One of Carl's own, which save then fills in.
+insertOwn:
+INSERT INTO exercise(name, aliases, primary_muscle, secondary_muscles, pattern, equipment, type, per_side, category, steps_en, tips_en,
+    steps_sv, tips_sv)
+VALUES (:name, '', :primary_muscle, '', '', '', :type, 0, 'strength', '', '', '', '');
+
+save:
+UPDATE exercise SET name = ?, primary_muscle = ?, secondary_muscles = ?, pattern = ?, equipment = ?, type = ?, per_side = ?, step = ?,
+    bar = ?, unit = ?, steps_en = ?, steps_sv = ?, mark = ?, note = ?, alternative_id = ?
+WHERE id = ?;
+
+setEdited:
+UPDATE exercise SET edited = 1 WHERE id = ?;
+
+setArchived:
+UPDATE exercise SET archived = ? WHERE id = ?;
+
+keepDeletedSeed:
+INSERT OR IGNORE INTO deleted_seed(name) SELECT seed_name FROM exercise WHERE id = ? AND seed_name IS NOT NULL;
+
+-- Foreign keys are not enforced, so nothing else takes a deleted exercise out of the ones that point to it.
+clearAlternative:
+UPDATE exercise SET alternative_id = NULL WHERE alternative_id = ?;
+
+deleteExercise:
+DELETE FROM exercise WHERE id = ?;
 
 setMark:
 UPDATE exercise SET mark = ? WHERE id = ?;

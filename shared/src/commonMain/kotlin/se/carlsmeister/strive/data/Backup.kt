@@ -138,7 +138,7 @@ class AppHost internal constructor(private val files: DatabaseFiles, private val
                 val graph = AppGraph(driver)
                 try {
                     graph.settings.get(SEED_VERSION).first()
-                    graph.exercises.all().first()
+                    graph.exercises.library().first()
                     graph.sessions.open().first()
                     graph.sessions.history().first()
                     driver.first("SELECT COUNT(*) FROM deleted_seed") { getLong(0) }

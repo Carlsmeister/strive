@@ -1,0 +1,222 @@
+package se.carlsmeister.strive.data
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import se.carlsmeister.strive.db.StriveDatabase
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class OwnExercisesTest {
+    private val database = StriveDatabase(memoryDriver())
+    private val exercises = SqlExercises(database)
+    private val sessions = SqlSessions(database)
+    private val settings = SqlSettings(database)
+
+    private val plank = ExerciseDraft(name = "Copenhagen Plank", primary = Muscle.Core, secondary = listOf(Muscle.Glutes), pattern = "Bål",
+        equipment = "Kroppsvikt", type = ExerciseType.Time, perSide = true, steps = "Lie on your side.\nLift your hips.")
+    private val press = ExerciseDraft(name = "Floor Press", primary = Muscle.Chest)
+
+    private suspend fun made(draft: ExerciseDraft) = assertNotNull(exercises.create(draft, false))
+
+    private suspend fun read(id: Long) = exercises.byId(id).first()!!
+
+    private suspend fun named(name: String) = exercises.library().first().first { it.name == name }
+
+    /** An open workout with [id] in it, and its one empty set. */
+    private suspend fun started(id: Long): Long = sessions.start("Pass", 0).also { sessions.add(it, listOf(id)) }
+
+    private suspend fun Long.sets() = sessions.workout(this).first()!!.exercises.single().sets
+
+    /** A finished workout with two done sets of [id]. */
+    private suspend fun finished(id: Long): Long {
+        val workout = started(id)
+        sessions.saveSet(workout.sets().single().copy(weight = 80.0, reps = 8, done = true))
+        sessions.addSet(sessions.workout(workout).first()!!.exercises.single().id)
+        sessions.saveSet(workout.sets().last().copy(done = true))
+        sessions.finish(workout, Finish.WithoutThem, 1)
+        return workout
+    }
+
+    private suspend fun seed(version: Int, steps: String, vararg names: String) = seedExercises(
+        names.joinToString(",", "[", "]") {
+            """{"name": "$it", "primary_muscle": "chest", "secondary_muscles": [], "pattern": "Horisontell press", "equipment": "Skivstång",
+                "type": "weight_reps", "per_side": false, "step": 2.5, "bar": 20, "category": "strength",
+                "steps_en": "$steps", "tips_en": "Tip.", "steps_sv": "$steps", "tips_sv": "Tips."}"""
+        },
+        version, exercises, settings,
+    )
+
+    @Test
+    fun aCreatedExerciseReadsBackAsItWasFilledIn() = runTest {
+        val e = read(made(plank))
+        assertEquals("Copenhagen Plank", e.name)
+        assertEquals(ExerciseType.Time, e.type)
+        assertTrue(e.perSide)
+        assertEquals(Muscle.Core, e.primary)
+        assertEquals(listOf(Muscle.Glutes), e.secondary)
+        assertEquals("Bål" to "Kroppsvikt", e.pattern to e.equipment)
+        assertEquals(Category.Strength, e.category)
+        assertNull(e.step)
+        assertNull(e.bar)
+        assertNull(e.note)
+        assertEquals("1. Lie on your side.\n2. Lift your hips.", e.stepsEn)
+        assertEquals("", e.stepsSv)
+        assertEquals(e.stepsEn, e.stepsIn(true))
+    }
+
+    @Test
+    fun instructionsAreNumberedOnce() = runTest {
+        assertEquals("1. Sit.\n2. Stand.", read(made(plank.copy(steps = "1. Sit.\n\n 2. Stand."))).stepsEn)
+    }
+
+    @Test
+    fun aStepThatStartsWithADecimalKeepsIt() = runTest {
+        val id = made(plank.copy(steps = "2.5 kg in each hand.\n3."))
+        assertEquals("1. 2.5 kg in each hand.", read(id).stepsEn)
+        assertEquals("2.5 kg in each hand.", read(id).draft(false).steps)
+    }
+
+    @Test
+    fun instructionsAreWrittenInTheAppsLanguageOnly() = runTest {
+        val id = made(plank)
+        val english = read(id).stepsEn
+        assertTrue(exercises.update(id, read(id).draft(true).copy(pattern = "Annat"), true))
+        assertEquals("", read(id).stepsSv)
+        assertTrue(exercises.update(id, read(id).draft(true).copy(steps = "Ligg på sidan."), true))
+        assertEquals("1. Ligg på sidan." to english, read(id).let { it.stepsSv to it.stepsEn })
+    }
+
+    @Test
+    fun aNameAlreadyTakenIsRefused() = runTest {
+        val first = made(plank.copy(name = "Övning ett"))
+        val other = made(plank)
+        assertNull(exercises.create(plank.copy(name = " övning ETT "), false))
+        assertFalse(exercises.update(other, plank.copy(name = " övning ETT "), false))
+        assertEquals("Copenhagen Plank", read(other).name)
+        exercises.setArchived(first, true)
+        assertNull(exercises.create(plank.copy(name = " övning ETT "), false))
+        assertTrue(exercises.update(first, read(first).draft(false), false))
+    }
+
+    @Test
+    fun anExerciseWithSetsRefusesAnotherType() = runTest {
+        val id = made(press)
+        val before = read(id)
+        val workout = started(id)
+        assertFalse(exercises.update(id, press.copy(name = "Other", type = ExerciseType.Reps), false))
+        assertEquals(before, read(id))
+        assertTrue(exercises.update(id, press.copy(name = "Other"), false))
+        assertEquals("Other", read(id).name)
+        assertEquals(1, workout.sets().size)
+
+        val unused = made(press)
+        assertTrue(exercises.update(unused, press.copy(type = ExerciseType.Reps), false))
+        assertEquals(ExerciseType.Reps, read(unused).type)
+        assertNull(read(unused).step)
+    }
+
+    @Test
+    fun aTimeExerciseWithSetsRefusesAnotherPerSide() = runTest {
+        val time = made(plank)
+        val weight = made(press)
+        started(time)
+        started(weight)
+        assertFalse(exercises.update(time, plank.copy(perSide = false), false))
+        assertTrue(read(time).perSide)
+        assertTrue(exercises.update(weight, press.copy(perSide = true), false))
+        assertTrue(read(weight).perSide)
+    }
+
+    @Test
+    fun usageCountsLoggedSetsOnceWhileAnEditIsOpen() = runTest {
+        val id = made(press)
+        assertEquals(Usage(), exercises.usage(id).first())
+        sessions.edit(finished(id))
+        assertEquals(Usage(true, 4, 2), exercises.usage(id).first())
+    }
+
+    @Test
+    fun aUsedExerciseCanBeArchivedButNotDeleted() = runTest {
+        val id = made(press)
+        finished(id)
+        val history = sessions.history().first()
+        assertFalse(exercises.delete(id))
+
+        exercises.setArchived(id, true)
+        assertEquals(emptyList(), exercises.all().first())
+        assertEquals(emptyList(), sessions.recent(6).first())
+        assertTrue(exercises.library().first().single().archived)
+        assertEquals(history, sessions.history().first())
+
+        exercises.setArchived(id, false)
+        assertEquals(id, exercises.all().first().single().id)
+        assertEquals(listOf(id to "Floor Press"), sessions.recent(6).first())
+    }
+
+    @Test
+    fun anExerciseNeverUsedCanBeDeleted() = runTest {
+        val id = made(press)
+        val other = made(plank.copy(alternativeId = id))
+        assertEquals(id, read(other).alternativeId)
+        assertTrue(exercises.delete(id))
+        assertEquals(listOf(other), exercises.library().first().map { it.id })
+        assertNull(read(other).alternativeId)
+    }
+
+    @Test
+    fun anExerciseSkippedInAFinishedWorkoutCannotBeDeleted() = runTest {
+        val id = made(press)
+        val workout = started(id)
+        val entry = sessions.workout(workout).first()!!.exercises.single()
+        sessions.skip(entry.id, true)
+        sessions.deleteSet(entry.sets.single().id)
+        sessions.finish(workout, Finish.WithoutThem, 1)
+        assertEquals(Usage(true, 0, 0), exercises.usage(id).first())
+        assertFalse(exercises.delete(id))
+    }
+
+    @Test
+    fun aNewerSeedLeavesOwnAndRenamedExercisesAlone() = runTest {
+        seed(1, "1. Old.", "Bench Press BB", "Squat BB")
+        val bench = named("Bench Press BB")
+        val renamed = bench.draft(false).copy(name = "Bänkpress", mark = Mark.Yes, note = "Slow down")
+        assertTrue(exercises.update(bench.id, renamed, false))
+        assertTrue(exercises.delete(named("Squat BB").id))
+        made(plank.copy(mark = Mark.Test, note = "Left first"))
+        made(press.copy(name = "sissy squat"))
+        val before = exercises.library().first()
+        assertEquals(listOf("Bänkpress", "Copenhagen Plank", "sissy squat"), before.map { it.name })
+        assertEquals(listOf(Mark.Yes to "Slow down", Mark.Test to "Left first", null to null), before.map { it.mark to it.note })
+
+        seed(2, "1. New.", "Bench Press BB", "Squat BB", "Copenhagen Plank", "Sissy Squat")
+        assertEquals(before, exercises.library().first())
+    }
+
+    @Test
+    fun aMarkOrNoteAloneKeepsSeedCorrectionsComing() = runTest {
+        seed(1, "1. Old.", "Bench Press BB")
+        val id = named("Bench Press BB").id
+        assertTrue(exercises.update(id, read(id).draft(false).copy(mark = Mark.Sub, note = "Slow down"), false))
+        seed(2, "1. New.", "Bench Press BB")
+        assertEquals("1. New.", read(id).stepsEn)
+        assertEquals(Mark.Sub to "Slow down", read(id).let { it.mark to it.note })
+
+        assertTrue(exercises.update(id, read(id).draft(false).copy(pattern = "Annat"), false))
+        seed(3, "1. Newest.", "Bench Press BB")
+        assertEquals("1. New." to "Annat", read(id).let { it.stepsEn to it.pattern })
+    }
+
+    /** Most bodyweight exercises are seeded without a step, which the form shows as 2.5. */
+    @Test
+    fun aMarkOnAnExerciseWithoutAStepKeepsSeedCorrectionsComing() = runTest {
+        database.exerciseQueries.insertSeed("Pull Up", "", "back", "", "", "", "bodyweight_reps", false, null, null, "strength", "", "", "", "")
+        val id = named("Pull Up").id
+        assertTrue(exercises.update(id, read(id).draft(false).copy(mark = Mark.Yes), false))
+        seed(1, "1. New.", "Pull Up")
+        assertEquals("1. New.", read(id).stepsEn)
+    }
+}

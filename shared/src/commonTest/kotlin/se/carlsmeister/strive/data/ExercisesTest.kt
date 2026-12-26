@@ -81,7 +81,7 @@ class ExercisesTest {
         driver.execute(null, "INSERT INTO deleted_seed VALUES ('Squat BB')", 0)
         take("1. New.", "Bench Press BB", "Squat BB", "Copenhagen Plank")
         val steps = exercises.all().first().associate { it.name to it.stepsEn }
-        assertEquals(mapOf("Bänkpress" to "1. Press.","copenhagen plank" to "1. Press."), steps)
+        assertEquals(mapOf("Bänkpress" to "1. Press.", "copenhagen plank" to "1. Press."), steps)
     }
 
     /** ADR 0008: the gym's EZ bar weighs 7.5 kg, so Curl EZ at 27.5 kg takes 10 a side (#92). */
