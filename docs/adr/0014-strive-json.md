@@ -113,6 +113,7 @@ file arrived.
 
 - **Tested on the JVM:** the writer, against `docs/strive-json-sample.json`, which is made up, and
   the rules for what is offered.
-- **Not built when this was written:** the share that moves the last export, and its screen. They
-  are the next steps of #70, part 1.
+- **Tested on the JVM with a fake share sheet (`ShareExportTest`):** the last export moves to the
+  newest end in the file when the share is reported, and stays when it is not reported or could not
+  start.
 - **Not proven:** the share sheet on either phone, and that the training log can read the file.

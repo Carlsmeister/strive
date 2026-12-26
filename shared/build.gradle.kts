@@ -84,6 +84,11 @@ kotlin {
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
+// StriveJsonSampleTest reads these two; undeclared, an edit of only them would leave the tests up to date.
+tasks.withType<Test>().configureEach {
+    inputs.files("../docs/strive-json-sample.json", "../docs/adr/0014-strive-json.md").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 sqldelight {
     databases {
         create("StriveDatabase") {

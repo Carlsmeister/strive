@@ -60,6 +60,9 @@ internal class BackupActions(val backUp: () -> Unit, val restore: () -> Unit, va
 /** Null where the app runs without an [AppHost], and You then has no backup rows. */
 internal val LocalBackup = staticCompositionLocalOf<BackupActions?> { null }
 
+/** Null where the app runs without an [AppHost], and You then has no Export button. */
+internal val LocalFiles = staticCompositionLocalOf<FileExchange?> { null }
+
 // The exchange is remembered here, not on You, so an Android result still arrives after the activity is recreated.
 @Composable
 fun App(host: AppHost) = App(host, rememberFileExchange(host))
@@ -80,7 +83,7 @@ internal fun App(host: AppHost, files: FileExchange) = Box(Modifier.fillMaxSize(
             undo = if (host.kept) ({ scope.launch { host.undo() } }) else null,
         )
         // Keyed: a stopped activity can miss the moment without a graph, and must not show the new log with the old one's screens.
-        CompositionLocalProvider(LocalBackup provides actions) { key(graph) { App(graph, host.opening, onOpened = { host.opening = false }) } }
+        CompositionLocalProvider(LocalBackup provides actions, LocalFiles provides files) { key(graph) { App(graph, host.opening, onOpened = { host.opening = false }) } }
     }
     StriveTheme {
         when (host.asking) {

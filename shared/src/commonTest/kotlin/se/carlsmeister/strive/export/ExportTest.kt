@@ -122,6 +122,11 @@ class ExportTest {
     }
 
     @Test
+    fun theFilesSizeIsRoundedAndNeverZero() {
+        assertEquals(listOf(1, 1, 2, 84), listOf(3, 1_499, 1_500, 84_200).map(::kilobytes))
+    }
+
+    @Test
     fun aWorkoutCarriesWhatALogEntryNeeds() {
         fun exercise(name: String, type: ExerciseType, vararg sets: WorkoutSet, note: String = "") =
             SessionExercise(1, 1, name, type, null, note, sets.toList())
