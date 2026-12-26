@@ -43,8 +43,8 @@ SELECT * FROM exercise;
 byId:
 SELECT * FROM exercise WHERE id = ?;
 
--- uses is 0 only when no workout has the exercise, also not as skipped. An edit's copy, with a negative id, repeats its workout's logged
--- sets (ADR 0012), so logged leaves them out.
+-- uses is above 0 as soon as any workout has the exercise, also one skipped without sets. An edit's copy, with a negative id, repeats its
+-- workout's logged sets (ADR 0012), so logged leaves them out.
 usage:
 SELECT COUNT(*) AS uses, COUNT(ws.id) AS sets, COUNT(CASE WHEN ws.done = 1 AND se.session_id > 0 THEN 1 END) AS logged
 FROM session_exercise se LEFT JOIN workout_set ws ON ws.session_exercise_id = se.id

@@ -23,7 +23,7 @@ internal data class ExerciseDraft(
     /** Whether it can be saved. */
     val ready get() = name.isNotBlank() && primary != null
 
-    /** With equipment [key], and the step and bar most of the seed's exercises with it have: the bar as it weighs in [shown]. */
+    /** With equipment [key], and its usual step and bar in the seed, or 2.5 where most have no step: the bar as it weighs in [shown]. */
     fun withEquipment(key: String, shown: WeightUnit): ExerciseDraft {
         val step = when (key) {
             "Hantlar" -> 2.0

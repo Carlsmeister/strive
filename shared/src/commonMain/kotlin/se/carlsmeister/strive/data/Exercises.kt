@@ -96,15 +96,16 @@ internal interface Exercises {
     suspend fun create(draft: ExerciseDraft, swedish: Boolean): Long?
 
     /**
-     * False, with nothing changed, when the name is taken as [create] says, or when the exercise has sets and the type differs, or per side
-     * does for a time exercise. A change to anything but mark, alternative and note ends the seed's corrections to it (ADR 0015).
+     * False, with nothing changed, when no exercise has the [id], when the name is taken as [create] says, or when the exercise has sets
+     * and the type differs, or per side does for a time exercise. A change to anything but mark, alternative and note ends the seed's
+     * corrections to it (ADR 0015).
      */
     suspend fun update(id: Long, draft: ExerciseDraft, swedish: Boolean): Boolean
 
     /** An archived exercise is left out of [all] and [Sessions.recent], and stays in the workouts that have it. */
     suspend fun setArchived(id: Long, archived: Boolean)
 
-    /** False, with nothing changed, when a workout has the exercise. No later seed brings a deleted one back. */
+    /** False, with nothing changed, when a workout has the exercise. No later seed brings a deleted built-in one back. */
     suspend fun delete(id: Long): Boolean
 
     suspend fun setMark(id: Long, mark: Mark?)
