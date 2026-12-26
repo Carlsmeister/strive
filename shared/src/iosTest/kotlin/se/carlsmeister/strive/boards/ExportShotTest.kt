@@ -5,15 +5,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toInstant
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.FileExchange
 import se.carlsmeister.strive.LocalFiles
@@ -34,7 +29,10 @@ import strive.shared.generated.resources.export
 import strive.shared.generated.resources.tab_you
 import kotlin.test.Test
 
-/** Export's boards (#70, part 1), shot from Carl's sample data into [BOARD_SHOTS]. EL-13-share is the system's sheet, EL-13-custom part 2. */
+/**
+ * Export's boards (#70, part 1), shot into [BOARD_SHOTS] from Carl's sample data, but for EL-13-exporting, whose values are made up.
+ * EL-13-share is the system's sheet, EL-13-custom part 2.
+ */
 @OptIn(ExperimentalTestApi::class)
 class ExportShotTest {
     /** The eight finished workouts of weeks 45 and 44, all after the last export. */
@@ -83,13 +81,3 @@ private fun exportBoard(id: String, waitFor: String, lastExport: Long, fill: sus
         tap(Res.string.tab_you)
         tap(Res.string.export)
     }) { CompositionLocalProvider(LocalFiles provides NoFiles) { ShellBoard() } }
-
-/** Taps the one [button] on screen, once it is there. */
-@OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.tap(button: StringResource) {
-    val label = getString(button)
-    val node = hasText(label) and hasClickAction()
-    waitUntil("'$label' to tap", 10_000) { onAllNodes(node).fetchSemanticsNodes().isNotEmpty() }
-    onNode(node).performClick()
-    waitForIdle()
-}

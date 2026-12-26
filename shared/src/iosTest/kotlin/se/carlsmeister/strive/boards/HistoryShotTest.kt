@@ -212,7 +212,7 @@ private suspend fun monday(graph: AppGraph) = graph.sessions.history().first().f
 
 /** Taps the one [button] on screen, once it is there. */
 @OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.tap(button: StringResource) {
+internal suspend fun ComposeUiTest.tap(button: StringResource) {
     val label = getString(button)
     val node = hasText(label) and hasClickAction()
     waitUntil("'$label' to tap", 10_000) { onAllNodes(node).fetchSemanticsNodes().isNotEmpty() }

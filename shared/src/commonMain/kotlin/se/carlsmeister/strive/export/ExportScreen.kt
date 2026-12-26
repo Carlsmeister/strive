@@ -127,7 +127,7 @@ internal fun ExportScreen(padding: PaddingValues, parent: String, files: FileExc
     )
 }
 
-/** EL-13 as drawn: [count] workouts in [period], and [file] once it is written. [first] is the oldest finished workout's start. */
+/** [ExportScreen]'s page without its state: [count] workouts in [period], and [file] once it is written. [first] is the oldest finished workout's start. */
 @Composable
 internal fun ExportPage(
     padding: PaddingValues, parent: String, onBack: () -> Unit, period: ExportPeriod, onPeriod: (ExportPeriod) -> Unit, last: LastExport?,
