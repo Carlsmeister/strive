@@ -10,6 +10,7 @@ import platform.darwin.dispatch_get_main_queue
 import se.carlsmeister.strive.data.AppHost
 import se.carlsmeister.strive.data.IosDatabaseFiles
 import se.carlsmeister.strive.workout.IosRestAlerts
+import se.carlsmeister.strive.workout.LiveRests
 
 /** One host per process: a second one could settle files in the middle of a swap. */
 private val host by lazy { AppHost(IosDatabaseFiles, IosRestAlerts) }
@@ -33,5 +34,11 @@ private val restTaps = object : NSObject(), UNUserNotificationCenterDelegateProt
 fun listenForRestTaps() {
     UNUserNotificationCenter.currentNotificationCenter().delegate = restTaps
 }
+
+/** Called before the first screen, whose rest may be one a killed app left running. */
+fun showRestsOn(live: LiveRests) { IosRestAlerts.live = live }
+
+/** For a tap on the Live Activity, on the main thread. */
+fun openWorkout() { host.opening = true }
 
 fun MainViewController() = ComposeUIViewController { App(host) }

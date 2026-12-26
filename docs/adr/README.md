@@ -21,6 +21,7 @@ never edited after it is accepted; a new record supersedes it and says so.
 - [0010. Backup and restore: the database file itself](0010-backup-and-restore.md) (#95)
 - [0011. The rest's owner and its alerts](0011-rest-owner-and-alerts.md) (#43)
 - [0012. Editing a finished workout: a stored copy](0012-editing-a-stored-copy.md) (#59)
+- [0013. The rest's Live Activity](0013-rest-live-activity.md) (#97)
 
 ## Template
 
