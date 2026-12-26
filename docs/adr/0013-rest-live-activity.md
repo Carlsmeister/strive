@@ -66,8 +66,13 @@ Carl's phone runs it, in Xcode's copy. The notification stays as it was.
 - **One activity at a time.** `RestActivities` updates the one there is, also one that a killed app
   left, and starts a new one only when there is none. It carries the calls out one by one, in order.
   With a task per call, a Skip could overtake the start before it.
-- **The rest's end is the stale date.** The view draws "Rest over" when iOS marks the activity as
-  stale, and on any redraw after the end.
+- **The rest's end is the stale date, and the card does not rely on it.** The view draws "Rest over"
+  with the check when iOS draws it again after the end. iOS may do that late or not at all with the
+  app away (see "What the phone round found"). So the line above the countdown is one iOS moves by
+  itself: "Rest over in 43 seconds", then "Rest over 5 seconds ago". It stands where the boards say
+  "Rest". It is SwiftUI's `Text(.currentDate, format: .reference(to:))`, whose data source Apple
+  documents for Live Activities. The other way was fixed words, "Rest until 14:32": true both before
+  and after, but nothing on the card would say that the rest has ended.
 - **An end seen in the app takes the activity down at once.** One that came while the app was away
   is taken down by the new `RestAlerts.tidy()`, which the owner calls when the app is on screen and
   no rest runs. The other way was for Swift to look for ended activities as the app opens, outside
@@ -117,6 +122,26 @@ reported it, with the build of commit `db890f5`:
 - The iPhone 13 Pro Max is a model without a Dynamic Island, so the spike says nothing about the
   island.
 
+## What the phone round found
+
+**2026-12-26, Carl's iPhone 13 Pro Max, the build of `e1cd16f`: the card did not change to
+"Rest over" while Carl watched.** The rest ended with Strive swiped away and the phone locked, 2 of 2. The notification came
+on time. The card stayed at "Rest" and 0:00 with an empty ring, also when the screen was turned off
+and on. How long Carl waited was not noted.
+
+- **What is known from the code:** the card can change its words only when iOS draws the view again.
+  The spike and `e1cd16f` ask for that in the same way, with the rest's end as the stale date, and
+  test the same `isStale`. No fault was found in the view's ended branch. So the fault was the design:
+  words that are true only until the end, and a redraw iOS does not promise.
+- **Why the spike changed at once is not proven.** Its rest was exactly 120 seconds. One developer with the same kind of timer sees the stale date applied one or two minutes late
+  ([thread 851732](https://developer.apple.com/forums/thread/851732)). Others are quoted in web search
+  results as saying that iOS applies none sooner than about two minutes after the start; their posts
+  could not be opened. That would fit a rest shorter than two minutes, but the length of Carl's rests
+  was not noted. Apple's documentation names no such limit. The spike was also started from the Mac,
+  and no notification came at its end.
+- **Not reproduced.** No simulator was started, so the change rests on the code, Apple's
+  documentation and the phone's answer.
+
 **SideStore's copy: not tested, since no SideStore copy of Strive runs.** ADR 0009 makes that copy
 the daily app, so a yes from Xcode's copy will not settle it.
 
@@ -127,14 +152,17 @@ the daily app, so a yes from Xcode's copy will not settle it.
   its own, and each new one takes one of the free account's 10 a week (ADR 0001).
 - **The extension's signature lasts 7 days, as the app's does.** Two profiles have to be valid, not
   one, and they need not expire on the same day.
-- **"Rest over" stays on the lock screen** when the rest ends with the app away, until Strive is
-  opened, Carl swipes it away or iOS removes it.
+- **The card stays on the lock screen** when the rest ends with the app away, until Strive is
+  opened, Carl swipes it away or iOS removes it. Until iOS draws it again it reads 0:00 and how long
+  ago the rest ended, with no check.
+- **The extension names its languages, `en` and `sv`, in its `Info.plist`,** as the app does, since
+  iOS now writes some of its words.
 - **No automated test covers the Swift code or `iosMain`.** CI builds the iOS app only on pull
   requests to `main`.
 - **Part 2 of #97 is open and not planned:** the island's − 15 s, + 15 s and Skip, and WO-19-open.
   Until then the activity follows the rest alone.
 - **Revisit when** part 2 is planned, when a SideStore copy is installed, or when the phone shows
-  that "Rest over" comes late.
+  that the line above the countdown does not pass the end by itself. Then "Rest until 14:32" is next.
 
 ### What it changes in older records
 
@@ -147,9 +175,12 @@ the daily app, so a yes from Xcode's copy will not settle it.
 
 ### What is proven, as of 2026-12-26
 
-- **On Carl's phone: the spike alone,** as above. Its lock-screen view was one line of text.
-- **The real Live Activity has not run on a phone or in a simulator.** It is built and signed for a
-  device in the Debug configuration.
+- **On Carl's phone, the build of `e1cd16f`:** the workout's name, the ring, the countdown and the
+  next set; + 15 s, Skip and an end with the app open; and a tap that opens the workout, also with
+  Strive swiped away.
+- **The line that passes the end has not run on a phone or in a simulator.** It is built and signed
+  for a device in the Debug configuration. Its words were checked on a Mac, in Swedish and English,
+  before, at and after the end.
 - **Tested on the JVM:** what the owner tells the phone and when, `tidy()` included, with a fake
   phone, and the words of the next set's line.
 - **Not known:** how any of it looks, since no board has been compared; whether VoiceOver reads a

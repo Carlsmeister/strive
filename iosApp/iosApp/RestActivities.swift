@@ -20,7 +20,7 @@ final class RestActivities: LiveRests {
             for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
             return
         }
-        // Stale at the rest's end, which the view draws as over. No push and no running app is needed for the date to pass.
+        // Stale at the rest's end, which the view draws as over. iOS may act on the date late (ADR 0013).
         let content = ActivityContent(state: state, staleDate: state.endsAt)
         if let activity = running.first(where: { $0.activityState == .active || $0.activityState == .stale }) {
             await activity.update(content)

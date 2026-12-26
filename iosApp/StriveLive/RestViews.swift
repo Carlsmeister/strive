@@ -4,6 +4,7 @@ import WidgetKit
 typealias RestContext = ActivityViewContext<RestAttributes>
 
 private extension RestContext {
+    /** May turn true late, or not until the app opens: iOS picks when to draw again. What stands until then must hold after the end too. */
     var over: Bool { isStale || state.endsAt <= .now }
 }
 
@@ -12,6 +13,12 @@ private extension RestAttributes.ContentState {
     var span: ClosedRange<Date> { min(startedAt, endsAt)...endsAt }
 
     var countdown: Text { Text(timerInterval: span, countsDown: true) }
+
+    /** "Rest over in 43 seconds", then "Rest over 5 seconds ago": it passes the end without a new drawing. */
+    var ending: Text {
+        Text(over) + Text(verbatim: " ")
+            + Text(.currentDate, format: .reference(to: endsAt, allowedFields: [.second, .minute, .hour], maxFieldCount: 1))
+    }
 
     /** The width given to the countdown: a timer writes hours from 60 minutes. A longer one shrinks. */
     var sample: String { endsAt.timeIntervalSince(startedAt) < 3600 ? "59:59" : "9:59:59" }
@@ -51,7 +58,7 @@ struct RestLockScreen: View {
                 HStack(spacing: 14) {
                     Ring(state: state, size: 52).accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(state.title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        state.ending.font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).oneLine()
                         BigCountdown(state: state)
                     }
                 }
@@ -156,14 +163,11 @@ struct RestExpandedBottom: View {
             } else {
                 HStack(spacing: 14) {
                     Ring(state: state, size: 48).accessibilityHidden(true)
-                    BigCountdown(state: state).foregroundStyle(.striveTertiary)
-                    VStack(alignment: .trailing, spacing: 0) {
-                        Text(state.title)
-                        Text(state.length)
+                    VStack(alignment: .leading, spacing: 0) {
+                        state.ending.font(.footnote).foregroundStyle(.white.opacity(0.7)).oneLine()
+                        BigCountdown(state: state).foregroundStyle(.striveTertiary)
                     }
-                    .font(.footnote)
-                    .foregroundStyle(.white.opacity(0.7))
-                    .layoutPriority(1)
+                    Text(state.length).font(.footnote).foregroundStyle(.white.opacity(0.7)).layoutPriority(1)
                 }
             }
             NextLine(context: context, label: .white.opacity(0.85), set: .white.opacity(0.85))
