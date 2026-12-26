@@ -75,6 +75,15 @@ class ShareExportTest {
         assertNotNull(callback)
     }
 
+    /** `runTest` fails on an exception no scope caught, which on a phone ends the app. */
+    @Test
+    fun aLastExportThatCannotBeWrittenIsLeftAsItWas() = runTest {
+        settings.putLastExport(LastExport(1, 1))
+        graph.alone { it.execute(null, "CREATE TRIGGER full BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT, 'the phone is full'); END", 0) }
+        assertTrue(shareAndSettle(files { _, _, onShared -> onShared!!() }))
+        assertEquals(LastExport(1, 1), settings.lastExport().first())
+    }
+
     @Test
     fun aSharedFileMovesTheLastExport() = runTest {
         wallClock = object : Clock {

@@ -1,5 +1,6 @@
 package se.carlsmeister.strive.export
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -52,7 +53,15 @@ internal class ExportFile(val name: String, val workouts: List<Workout>, val byt
 internal fun AppGraph.share(file: ExportFile, files: FileExchange): Boolean = try {
     val through = file.workouts.maxOf { it.endedAt!! } // before the share, so a file that breaks ExportFile's rule never goes out
     files.share(file.name, file.bytes) {
-        scope.launch { settings.putLastExport(LastExport(now(), through)) }
+        scope.launch {
+            try {
+                settings.putLastExport(LastExport(now(), through))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Silent, since the file did go out and an export that is not recorded is safe: its workouts are offered again (ADR 0014).
+            }
+        }
     }
     true
 } catch (_: Exception) {
