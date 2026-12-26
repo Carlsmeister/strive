@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import se.carlsmeister.strive.data.ExerciseType
+import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.SessionExercise
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WorkoutSet
@@ -117,16 +118,16 @@ class SummaryTest {
 
     @Test
     fun theBestSetIsTheHeaviestThenTheMostReps() {
-        assertEquals(set(85.0, 3), best(exercise(ExerciseType.WeightReps, set(80.0, 8), set(85.0, 3), set(85.0, 2))))
-        assertEquals(set(null, 12), best(exercise(ExerciseType.Reps, set(null, 10), set(null, 12))))
-        assertNull(best(exercise(ExerciseType.WeightReps, set(done = false))))
+        assertEquals(set(85.0, 3), bestSet(listOf(set(80.0, 8), set(85.0, 3), set(85.0, 2)), ExerciseType.WeightReps))
+        assertEquals(set(null, 12), bestSet(listOf(set(null, 10), set(null, 12)), ExerciseType.Reps))
+        assertNull(bestSet(listOf(set(done = false)), ExerciseType.WeightReps))
     }
 
     /** At one weight the longer distance wins, and at one distance the faster set; a set with no time loses to one with (#93). */
     @Test
     fun theBestDistanceSetIsTheHeaviestThenTheLongestThenTheFastest() {
         fun carry(weight: Double?, metres: Double, seconds: Int?) = WorkoutSet(0, weight = weight, metres = metres, seconds = seconds, done = true)
-        fun bestOf(vararg sets: WorkoutSet) = best(exercise(ExerciseType.Distance, *sets))
+        fun bestOf(vararg sets: WorkoutSet) = bestSet(sets.toList(), ExerciseType.Distance)
         assertEquals(carry(30.0, 20.0, 60), bestOf(carry(28.0, 40.0, 30), carry(30.0, 20.0, 60)))
         assertEquals(carry(28.0, 50.0, 55), bestOf(carry(28.0, 40.0, 45), carry(28.0, 50.0, 55)))
         assertEquals(carry(28.0, 40.0, 45), bestOf(carry(28.0, 40.0, 50), carry(28.0, 40.0, 45), carry(28.0, 40.0, null)))
@@ -135,7 +136,7 @@ class SummaryTest {
     @Test
     fun theBestTimedSetIsStillTheLongest() {
         fun hold(seconds: Int) = WorkoutSet(0, seconds = seconds, done = true)
-        assertEquals(hold(60), best(exercise(ExerciseType.Time, hold(45), hold(60), hold(30))))
+        assertEquals(hold(60), bestSet(listOf(hold(45), hold(60), hold(30)), ExerciseType.Time))
     }
 
     @Test
@@ -246,10 +247,9 @@ class FormatTest {
     }
 
     @Test
-    fun thousandsAreGroupedTheLocaleWay() {
-        assertEquals("12\u00A0450", grouped(12_450, swedish = true))
-        assertEquals("12,450", grouped(12_450, swedish = false))
-        assertEquals("950", grouped(950, swedish = true))
+    fun thousandsAreGroupedWithANoBreakSpace() {
+        assertEquals("12\u00A0450", grouped(12_450))
+        assertEquals("950", grouped(950))
     }
 }
 
@@ -277,24 +277,7 @@ class SwipeTest {
     }
 }
 
-class PreviousTest {
-    private fun ex(exerciseId: Long, vararg sets: WorkoutSet) = SessionExercise(exerciseId * 10, exerciseId, "E$exerciseId", ExerciseType.WeightReps, 2.5, "", sets.toList())
-    private fun w(id: Long, vararg exercises: SessionExercise) = Workout(id, "Pass", id, id + 1, "", null, exercises.toList())
-
-    // History is newest first.
-    private val history = listOf(
-        w(3, ex(2, WorkoutSet(31, weight = 26.0, reps = 10, rir = 2, done = true))),
-        w(2, ex(1, WorkoutSet(21, weight = 80.0, reps = 8, rir = 3, done = true), WorkoutSet(22, weight = 80.0, reps = 7, rir = 2, done = true))),
-        w(1, ex(1, WorkoutSet(11, weight = 75.0, reps = 8, done = true))),
-    )
-
-    @Test
-    fun theSetsComeFromTheNewestFinishedWorkoutWithThatExercise() =
-        assertEquals(listOf(21L, 22L), previous(history, exerciseId = 1).map { it.id })
-
-    @Test
-    fun anExerciseNeverDoneHasNone() = assertEquals(emptyList(), previous(history, exerciseId = 9))
-
+class ChangeTest {
     @Test
     fun theChangeIsThePlannedWeightAgainstLastTime() {
         assertEquals(2.5, change(82.5, 80.0))
@@ -605,6 +588,23 @@ class FinishTapTest {
         assertEquals(FinishTap.Discard, workout().finishTap)
         assertEquals(FinishTap.Discard, workout(warmup).finishTap)
         assertEquals(FinishTap.Discard, workout(WorkoutSet(1), skipped = true).finishTap)
+    }
+
+    /** Else Save without them would store a past workout with nothing in it (#59). */
+    @Test
+    fun anEditWithNothingLoggedKeepsNoSetWithoutThem() {
+        assertFalse(workout(WorkoutSet(1, weight = 80.0, reps = 8)).keepsASet(Finish.WithoutThem))
+        assertTrue(workout(WorkoutSet(1, done = true), WorkoutSet(2)).keepsASet(Finish.WithoutThem))
+        assertTrue(workout(WorkoutSet(1, done = true), skipped = true).keepsASet(Finish.WithoutThem))
+    }
+
+    @Test
+    fun loggingAsTheyStandKeepsOnlyTheSetsThatCanBeLogged() {
+        val ready = WorkoutSet(1, weight = 80.0, reps = 8)
+        assertTrue(workout(ready).keepsASet(Finish.LogAsTheyStand))
+        assertFalse(workout(WorkoutSet(1)).keepsASet(Finish.LogAsTheyStand))
+        assertFalse(workout(ready.copy(kind = SetKind.Warmup)).keepsASet(Finish.LogAsTheyStand))
+        assertFalse(workout(ready, skipped = true).keepsASet(Finish.LogAsTheyStand))
     }
 }
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
@@ -82,7 +83,8 @@ internal fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, mo
 
 /**
  * `.field` (#16 I3): a grey field; focused, it rings teal (`.field.focus`). [leading] is the 20 dp glyph before the text. Not
- * [singleLine], it is `.field.area`: at least 96 dp, its text from the top. Given [onClear], the 18 dp clear glyph ends a field with text.
+ * [singleLine], it is `.field.area`: at least [areaHeight] tall, its text from the top. Given [onClear], the 18 dp clear glyph ends a
+ * field with text.
  */
 @Composable
 internal fun InputField(
@@ -94,6 +96,7 @@ internal fun InputField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     singleLine: Boolean = true,
     onClear: (() -> Unit)? = null,
+    areaHeight: Dp = 96.dp,
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.medium
@@ -111,7 +114,7 @@ internal fun InputField(
     ) { field ->
         // Border-box, as CSS: the 2 dp ring sits inside the 44 dp and the 12 dp padding starts inside the ring.
         Row(
-            Modifier.heightIn(min = if (singleLine) StriveTheme.sizes.touch else 96.dp).background(colors.surfaceContainerHighest, shape)
+            Modifier.heightIn(min = if (singleLine) StriveTheme.sizes.touch else areaHeight).background(colors.surfaceContainerHighest, shape)
                 .border(ring, if (focused) colors.primary else Color.Transparent, shape).padding(ring)
                 .padding(horizontal = StriveTheme.spacing.s12),
             horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8),

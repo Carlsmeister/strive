@@ -139,6 +139,7 @@ import strive.shared.generated.resources.swap_refused
 import strive.shared.generated.resources.swapped_for
 import strive.shared.generated.resources.undo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.StringResource
@@ -240,7 +241,7 @@ internal fun progress(w: Workout, now: Long): String {
  * app comes back to this screen's state.
  */
 @Composable
-internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, onSwap: (SessionExercise) -> Unit, onFinished: (Long) -> Unit) {
+internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit, onFinished: (Long) -> Unit) {
     val graph = LocalAppGraph.current
     val sessions = graph.sessions
     val workout by remember { sessions.open() }.collectAsState(null)
@@ -264,7 +265,6 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     var editRest by remember { mutableStateOf(false) }
     fun edit(id: Long?, field: Int? = null, rest: Boolean = false) { editing = id; editField = field; editRest = rest }
     val list = rememberLazyListState()
-    val history by remember { sessions.history() }.collectAsState(emptyList())
     val restSetting by remember { graph.settings.get(REST_KEY) }.collectAsState(null)
     val defaultRest = defaultRest(restSetting)
     val defaultUnit by remember { graph.settings.defaultUnit() }.collectAsState(WeightUnit.Kg)
@@ -292,8 +292,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
     // The set logged from the card or its ✓ within the last LOG_PAUSE_MS.
     var justLogged by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(justLogged) { if (justLogged != null) { delay(LOG_PAUSE_MS); justLogged = null } }
-    val picks = quickPicks()
-    val previous = remember(history, w.exercises.map { it.exerciseId }) { w.exercises.associate { it.exerciseId to previous(history, it.exerciseId) } }
+    // A discarded workout has no last time; the screen keeps the one it had while it slides away.
+    val previous by remember(w.id) { sessions.previous(w.id).filter { it.isNotEmpty() } }.collectAsState(emptyMap())
 
     fun log(set: WorkoutSet) {
         // Q23 and MO-log: a light haptic confirms a log; success is a record's. Compose 1.12.1 sends ToggleOn to iOS's light impact
@@ -396,8 +396,9 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
                 ) {
                     if (w.exercises.isEmpty()) {
                         item(key = "empty") {
+                            val picks = quickPicks()
                             // A quick pick comes with last time's sets, so its first set logs in one tap (P14).
-                            QuickStart(picks.first, picks.second, onAddExercises) { id -> scope.launch { sessions.add(w.id, listOf(id), lastTime = true) } }
+                            QuickStart(picks.first, picks.second, { onAddExercises(w.id) }) { id -> scope.launch { sessions.add(w.id, listOf(id), lastTime = true) } }
                         }
                     } else {
                         item(key = "header") { LargeHeader(w, nowMs) }
@@ -532,7 +533,7 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
                         // `.vstack`'s 12 over `.body`'s 16 gap under the exercises; the empty workout's Discard follows on the gap alone.
                         val top = if (w.exercises.isEmpty()) StriveTheme.spacing.s16 else 28.dp
                         Column(Modifier.fillMaxWidth().padding(top = top), verticalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
-                            if (w.exercises.isNotEmpty()) AddButton(stringResource(Res.string.add_exercises), 50.dp, MaterialTheme.shapes.large, onClick = onAddExercises)
+                            if (w.exercises.isNotEmpty()) AddButton(stringResource(Res.string.add_exercises), 50.dp, MaterialTheme.shapes.large) { onAddExercises(w.id) }
                             TextButton({ discarding = true }, Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch)) {
                                 Text(stringResource(Res.string.discard_workout), style = MaterialTheme.typography.titleMedium.board(), color = MaterialTheme.colorScheme.error)
                             }
@@ -545,25 +546,12 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: () -> Unit, o
             }
         }
 
-        val open = editing?.let { id -> w.exercises.firstNotNullOfOrNull { e -> e.sets.indexOfFirst { it.id == id }.takeIf { it >= 0 }?.let { e to it } } }
+        val open = editing?.let(w::setAt)
         // Back closes the dock before it reaches the workout; added after the navigation's own handlers, so it is asked first.
         NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = open != null, onBackCompleted = { edit(null) })
         var restHeight by remember { mutableStateOf(0.dp) }
         RestOverlay(rest, nextSet(w), nowMs, haze, dockOpen = open != null, alertsOff = prompt == RestPrompt.Denied) { restHeight = it }
-        if (open != null) {
-            // A tap anywhere outside the dock closes it (#17 D3).
-            Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) { edit(null) })
-        }
-        Overlay(
-            open != null, Modifier.align(Alignment.BottomCenter),
-            enter = if (reduceMotion) fadeIn(Motion.fade()) else slideInVertically(Motion.settle(IntOffset.VisibilityThreshold)) { it },
-            exit = if (reduceMotion) fadeOut(Motion.fade()) else slideOutVertically(Motion.settle(IntOffset.VisibilityThreshold)) { it },
-        ) {
-            // Keeps showing the set it closed on while it slides away.
-            val shown = remember { mutableStateOf(open) }
-            if (open != null) shown.value = open
-            val (e, i) = shown.value ?: return@Overlay
-            val set = e.sets.getOrNull(i) ?: return@Overlay
+        DockOverlay(open, onClose = { edit(null) }) { e, set ->
             val unit = e.unitIn(defaultUnit)
             val plates by remember(unit) { graph.settings.plates(unit) }.collectAsState(unit.defaultPlates)
             Dock(e, unit, withPick(set, current, focusRir), defaultRest, haze,
@@ -653,12 +641,34 @@ private fun BoxScope.RestOverlay(
     }
 }
 
+/** The [dock] over the screen's foot while [open] names a set, by its exercise and index, with its way in and out. */
+@Composable
+internal fun BoxScope.DockOverlay(open: Pair<SessionExercise, Int>?, onClose: () -> Unit, dock: @Composable (SessionExercise, WorkoutSet) -> Unit) {
+    val reduceMotion = StriveTheme.reduceMotion
+    if (open != null) {
+        // A tap anywhere outside the dock closes it (#17 D3).
+        Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose))
+    }
+    Overlay(
+        open != null, Modifier.align(Alignment.BottomCenter),
+        enter = if (reduceMotion) fadeIn(Motion.fade()) else slideInVertically(Motion.settle(IntOffset.VisibilityThreshold)) { it },
+        exit = if (reduceMotion) fadeOut(Motion.fade()) else slideOutVertically(Motion.settle(IntOffset.VisibilityThreshold)) { it },
+    ) {
+        // Keeps showing the set it closed on while it slides away.
+        val shown = remember { mutableStateOf(open) }
+        if (open != null) shown.value = open
+        val (e, i) = shown.value ?: return@Overlay
+        dock(e, e.sets.getOrNull(i) ?: return@Overlay)
+    }
+}
+
 /**
  * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo, Swapped and SwapRefused (#92) [bottom] above
- * the screen's foot: 40 (WO-02-removed, WO-02-swap), or clear of the rest card. Its hold runs on the graph, so this only draws it.
+ * the screen's foot: 40 (WO-02-removed, WO-02-swap), clear of the rest card, or in an edit clear of the tab bar. Its hold runs on the
+ * graph, so this only draws it.
  */
 @Composable
-private fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -> Unit) {
+internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -> Unit) {
     // Keeps showing the toast it had while it fades away.
     val shown = remember { mutableStateOf(toast) }
     if (toast != null) shown.value = toast
@@ -685,7 +695,7 @@ private fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -
 
 /** D's add button: a dark surface with a teal +, for "Lägg till set (2:00)" and "Lägg till övningar"; in a superset, with its letter. */
 @Composable
-private fun AddButton(text: String, height: androidx.compose.ui.unit.Dp, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier = Modifier,
+internal fun AddButton(text: String, height: androidx.compose.ui.unit.Dp, shape: androidx.compose.ui.graphics.Shape, modifier: Modifier = Modifier,
                       letter: String? = null, onClick: () -> Unit) =
     Btn(onClick, modifier.fillMaxWidth().heightIn(min = height), container = MaterialTheme.colorScheme.surface, shape = shape) {
         Text("+", Modifier.padding(end = 6.dp), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal).sized(18.sp, 22.sp),
@@ -750,11 +760,12 @@ private fun TitleBar(w: Workout, nowMs: Long, showTitle: Boolean, glassed: Boole
 /**
  * The exercise's name, which folds it (Carl, point 3), with its ⋯ (choice 4's M2 with two tiles) and a chevron; under them the notes in
  * grey, pin, Plan and Previous (last time's note, #42 P2), and today's note once one is opened (choice 6). [plan] is the template's
- * cue, which nothing writes until #44 (P3).
+ * cue, which nothing writes until #44 (P3). A past workout has no [onFold]: its header does not fold, and has the day's note alone, as a
+ * line until Note in the menu opens it (WO-25-edit).
  */
 @Composable
-private fun ExerciseHeader(
-    w: Workout, e: SessionExercise, defaultRest: Int, defaultUnit: WeightUnit, letter: String?, onFold: () -> Unit, onSwap: () -> Unit, onOrder: () -> Unit, modifier: Modifier,
+internal fun ExerciseHeader(
+    w: Workout, e: SessionExercise, defaultRest: Int, defaultUnit: WeightUnit, letter: String?, onFold: (() -> Unit)?, onSwap: () -> Unit, onOrder: () -> Unit, modifier: Modifier,
     plan: String? = null,
 ) {
     val graph = LocalAppGraph.current
@@ -766,12 +777,11 @@ private fun ExerciseHeader(
     var dialog by remember { mutableStateOf<String?>(null) }
     var noteOpen by remember { mutableStateOf(false) }
     var note by remember(e.id) { mutableStateOf(e.note) }
-    val previousNote by remember(e.exerciseId, w.id) { sessions.previousNote(e.exerciseId, w.id) }.collectAsState(null)
     val fold = stringResource(Res.string.collapse, e.name)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
             letter?.let { Tag(it) }
-            Text(e.name, Modifier.weight(1f).clickable(onClickLabel = fold, onClick = onFold).padding(vertical = 6.dp),
+            Text(e.name, Modifier.weight(1f).then(if (onFold != null) Modifier.clickable(onClickLabel = fold, onClick = onFold) else Modifier).padding(vertical = 6.dp),
                 style = MaterialTheme.typography.titleMedium.board(), color = colors.primary)
             Box {
                 MorePill(stringResource(Res.string.exercise_options), { menu = true })
@@ -813,21 +823,26 @@ private fun ExerciseHeader(
                 }
             }
             // `.fold` draws 32 × 32; taps land across 44 pt centred on it, hanging over its neighbours as the house ⋯ pill's do.
-            Box(
+            if (onFold != null) Box(
                 Modifier.size(32.dp).requiredSize(StriveTheme.sizes.touch).clickable(onClickLabel = fold, onClick = onFold)
                     .semantics { contentDescription = fold }.wrapContentSize().size(32.dp).clip(CircleShape).background(colors.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) { Glyph(Glyph.Up, 14.dp, color = colors.onSurface, stroke = 2.6f) }
         }
-        if (e.pinned.isNotEmpty()) {
+        if (onFold != null && e.pinned.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Glyph(Glyph.Pin, 14.dp, color = colors.onSurfaceVariant, stroke = 1.8f)
                 Text(e.pinned, style = MaterialTheme.typography.bodySmall.board(), color = colors.onSurfaceVariant)
             }
         }
         plan?.let { ExerciseNote(stringResource(Res.string.note_plan), it) }
-        previousNote?.let { ExerciseNote(stringResource(Res.string.note_previous), it) }
-        if (noteOpen || note.isNotEmpty()) {
+        if (onFold != null) {
+            val previousNote by remember(e.exerciseId, w.id) { sessions.previousNote(e.exerciseId, w.id) }.collectAsState(null)
+            previousNote?.let { ExerciseNote(stringResource(Res.string.note_previous), it) }
+        }
+        if (onFold == null && !noteOpen) {
+            if (note.isNotEmpty()) ExerciseNote(stringResource(Res.string.note), note)
+        } else if (noteOpen || note.isNotEmpty()) {
             val focus = remember { FocusRequester() }
             InputField(
                 note, { note = it; scope.launch { sessions.setExerciseNote(e.id, it) } },
@@ -856,9 +871,9 @@ private fun ExerciseHeader(
 
 /** `.exnote` with its bold label: "Plan Skulderbladen ihop.", "Previous Kändes stark idag." */
 @Composable
-private fun ExerciseNote(label: String, text: String) {
+internal fun ExerciseNote(label: String, text: String, modifier: Modifier = Modifier) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         val style = MaterialTheme.typography.bodySmall.board()
         Text(label, Modifier.alignByBaseline(), style = style.sized(12.sp, 16.sp), fontWeight = FontWeight.SemiBold, color = grey)
         Text(text, Modifier.alignByBaseline(), style = style, color = grey)
@@ -867,13 +882,14 @@ private fun ExerciseNote(label: String, text: String) {
 
 /**
  * Ordning och hoppa över (WO-11): the exercises in a `.list`, a superset as one row (its A and B on a blue edge) that moves and skips
- * as one; each row ↑ ↓ and Skip, or Include once skipped, greyed. A skipped exercise stays recorded (Q8), as the footnote says.
+ * as one; each row ↑ ↓ and Skip, or Include once skipped, greyed. A skipped exercise stays recorded (Q8), as the footnote says on the
+ * open workout; it speaks of Finish, so a past one has none.
  */
 @Composable
-private fun OrderDialog(w: Workout, onDone: () -> Unit) {
+internal fun OrderDialog(w: Workout, onDone: () -> Unit) {
     val sessions = LocalAppGraph.current.sessions
     val scope = rememberCoroutineScope()
-    val workout by remember { sessions.open() }.collectAsState(w)
+    val workout by remember { sessions.workout(w.id) }.collectAsState(w)
     val exercises = (workout ?: w).exercises
     val rows = blocks(exercises)
     val colors = MaterialTheme.colorScheme
@@ -914,7 +930,7 @@ private fun OrderDialog(w: Workout, onDone: () -> Unit) {
                     Modifier.semantics { contentDescription = spoken })
             }
         } }, Modifier.fillMaxWidth().weight(1f, fill = false).clip(MaterialTheme.shapes.large).verticalScroll(rememberScrollState()))
-        if (exercises.any { it.skipped }) Text(stringResource(Res.string.skipped_note), Modifier.padding(horizontal = 16.dp),
+        if (w.endedAt == null && exercises.any { it.skipped }) Text(stringResource(Res.string.skipped_note), Modifier.padding(horizontal = 16.dp),
             color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.board())
     }
 }
@@ -1058,8 +1074,8 @@ private fun StripOverlay(shown: Boolean, focus: Pair<SessionExercise, Int>?, def
 private fun quickPicks(): Pair<List<Pair<Long, String>>, Boolean> {
     val graph = LocalAppGraph.current
     val all by remember { graph.exercises.all() }.collectAsState(emptyList())
-    val history by remember { graph.sessions.history() }.collectAsState(emptyList())
+    val recent by remember { graph.sessions.recent(6) }.collectAsState(emptyList())
     val marked = all.filter { it.mark == se.carlsmeister.strive.data.Mark.Yes }.map { it.id to it.name }
     if (marked.isNotEmpty()) return marked.take(6) to true
-    return history.flatMap { w -> w.exercises.map { it.exerciseId to it.name } }.distinctBy { it.first }.take(6) to false
+    return recent to false
 }

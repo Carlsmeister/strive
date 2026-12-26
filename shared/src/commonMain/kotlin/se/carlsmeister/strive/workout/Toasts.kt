@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the workout screen's toast says. */
+/** What the toast on the open workout and on a past one's edit says. */
 internal sealed interface WorkoutToast {
     data object Restored : WorkoutToast
     data class Removed(val name: String, val sessionExerciseId: Long) : WorkoutToast
@@ -32,7 +32,7 @@ internal fun holdFor(toast: WorkoutToast, millis: Long, screenReader: Boolean) =
 internal expect fun screenReaderRunning(): Boolean
 
 /**
- * The workout screen's one toast and its hold (P4, P5). A removed exercise is only hidden while its
+ * The one toast of the open workout and a past one's edit, and its hold (P4, P5). A removed exercise is only hidden while its
  * toast shows; its rows are deleted when the toast ends, is replaced, or is settled, so Undo and a
  * killed app both bring it back.
  */
@@ -93,7 +93,8 @@ internal class WorkoutToasts(
 
     /**
      * Removes a pending exercise now, clears the toast, and returns only once every removal already
-     * started has finished too, so a finish or discard that follows never sees a removed exercise.
+     * started has finished too, so the write that follows never sees a removed exercise: a finish, a
+     * discard, the end or repeat of an edit, or `prepare()`'s.
      */
     suspend fun settle() {
         job?.cancelAndJoin() // a hold past its delay finishes, so a removal it claimed is in [removals]

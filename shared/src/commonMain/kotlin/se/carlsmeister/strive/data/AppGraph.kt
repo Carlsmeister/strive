@@ -40,7 +40,10 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     /** Timers that outlive the screen, on Default so they run in real time under UI tests too (P5). */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** How long a workout toast shows; board shots raise it so a toast never ends (P5). A Removed toast under a screen reader holds until acted on. */
+    /**
+     * How long a workout toast shows; board shots raise it so a toast never ends (P5). A Removed toast under a screen reader holds until acted
+     * on, or until the activity is recreated (a rotation, a language change), when [prepare] writes the removal.
+     */
     internal var toastHoldMillis = 4_000L
     internal val toasts = WorkoutToasts(scope, sessions::removeExercise) { holdFor(it, toastHoldMillis, screenReaderRunning()) }
 
@@ -53,9 +56,15 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     /** Cancels the graph's timers: before a restore closes the database, and in tests when they are done with a graph. */
     internal fun close() = scope.cancel()
 
-    /** Takes up the rest a killed app left, then brings the exercise library up to the seed shipped with this build; cheap when it already is. */
+    /**
+     * Takes up the rest a killed app left, writes a removal still held for Undo and deletes the edit left behind (ADR 0012), then brings the
+     * exercise library up to the seed shipped with this build; cheap when it already is.
+     */
     internal suspend fun prepare() {
         resting.resume() // first, so a slow seed cannot delay it
+        // Before the drop, since the copy's ids go to the next rows. Only with a removal held: settling clears any other toast too.
+        if (toasts.hidden.value.isNotEmpty()) toasts.settle()
+        sessions.dropEdits()
         seedExercises(Res.readBytes("files/exercises.json").decodeToString(), EXERCISE_SEED, sqlExercises, settings)
     }
 }

@@ -67,20 +67,6 @@ import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.delete
 import kotlin.math.roundToInt
 
-/** A chevron drawn with two strokes, since the app carries no icon font: down, or right for something that opens. */
-@Composable
-internal fun Chevron(down: Boolean, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface, size: Dp = 16.dp, up: Boolean = false) =
-    Canvas(modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val stroke = 2.dp.toPx()
-        val (a, b, c) = if (up) Triple(Offset(w * .15f, h * .65f), Offset(w * .5f, h * .3f), Offset(w * .85f, h * .65f))
-            else if (down) Triple(Offset(w * .15f, h * .35f), Offset(w * .5f, h * .7f), Offset(w * .85f, h * .35f))
-            else Triple(Offset(w * .35f, h * .15f), Offset(w * .7f, h * .5f), Offset(w * .35f, h * .85f))
-        drawLine(color, a, b, stroke, StrokeCap.Round)
-        drawLine(color, b, c, stroke, StrokeCap.Round)
-    }
-
 /** A 44 pt round target holding a glyph or a drawing, for title bars; not [enabled], it is `.dis`: faded and deaf to taps. */
 @Composable
 internal fun IconTarget(label: String, onClick: () -> Unit, enabled: Boolean = true, content: @Composable () -> Unit) =

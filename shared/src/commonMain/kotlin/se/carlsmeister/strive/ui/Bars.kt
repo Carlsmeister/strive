@@ -44,13 +44,15 @@ import strive.shared.generated.resources.workout_options
 
 /**
  * `.nav`, a pushed screen's bar: [back] (a teal chevron and the parent's name) on the left, the title centred on the bar, [actions]
- * ([NavText] or plain [RoundButton]s) on the right, 4 dp apart. [glassed], once content runs under it: thick glass over a hairline.
+ * ([NavText], a [BarButton] or plain [RoundButton]s) on the right, 4 dp apart. [glassed], once content runs under it: thick glass over
+ * a hairline. An edit has [cancel] in back's place (WO-25).
  */
 @Composable
 internal fun NavBar(
     title: String,
     modifier: Modifier = Modifier,
     back: String? = null,
+    cancel: String? = null,
     onBack: () -> Unit = {},
     glassed: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
@@ -64,11 +66,12 @@ internal fun NavBar(
             start = {
                 Row(horizontalArrangement = Arrangement.spacedBy(space.s4), verticalAlignment = Alignment.CenterVertically) {
                     if (back != null) BackLabel(back, onBack)
+                    if (cancel != null) NavText(cancel, onBack)
                 }
             },
             middle = {
                 // `.nav h1`, `.back`, `.navtext`, `.lt h1`, `.wtb .mid .wn` and `small` set `font:`, which resets `.strive`'s tabular-nums.
-                Text(title, style = type.titleMedium.copy(fontFeatureSettings = null), textAlign = TextAlign.Center,
+                if (title.isNotEmpty()) Text(title, style = type.titleMedium.copy(fontFeatureSettings = null), textAlign = TextAlign.Center,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             },
             end = {
@@ -109,7 +112,24 @@ internal fun NavText(label: String, onClick: () -> Unit, modifier: Modifier = Mo
             style = style.copy(fontFeatureSettings = null), softWrap = false)
     }
 
-/** `.lt`, a root screen's large title (Home, Plan, You, the workout's name) with [actions] at the end. */
+/**
+ * `.finish`, a bar's button: a 40 dp capsule, teal when [filled] (`.finish.all`), tapped across the 44 dp touch size; the bar is 44 tall
+ * already, so nothing drawn moves.
+ */
+@Composable
+internal fun BarButton(label: String, onClick: () -> Unit, filled: Boolean) =
+    Box(Modifier.heightIn(min = StriveTheme.sizes.touch).pressable(true, onClick), contentAlignment = Alignment.Center) {
+        val colors = MaterialTheme.colorScheme
+        Box(
+            Modifier.heightIn(min = 40.dp).clip(ShapeFull)
+                .background(if (filled) colors.primary else colors.surfaceContainerHigh).padding(horizontal = StriveTheme.spacing.s16),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(label, color = if (filled) colors.onPrimary else colors.onSurface, style = MaterialTheme.typography.titleSmall, softWrap = false)
+        }
+    }
+
+/** `.lt`, a screen's large title (a tab's root such as Food, or History) with [actions] at the end. */
 @Composable
 internal fun LargeTitle(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) =
     Row(
@@ -168,19 +188,7 @@ internal fun WorkoutBar(
                     }
                 }
             },
-            end = {
-                // A 40 dp capsule tapped across the 44 dp touch size; the row is 44 tall already, so nothing drawn moves.
-                Box(Modifier.heightIn(min = StriveTheme.sizes.touch).pressable(true, onFinish), contentAlignment = Alignment.Center) {
-                    Box(
-                        Modifier.height(40.dp).clip(ShapeFull)
-                            .background(if (allLogged) colors.primary else colors.surfaceContainerHigh).padding(horizontal = space.s16),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(stringResource(Res.string.finish), color = if (allLogged) colors.onPrimary else colors.onSurface,
-                            style = type.titleSmall, softWrap = false)
-                    }
-                }
-            },
+            end = { BarButton(stringResource(Res.string.finish), onFinish, filled = allLogged) },
         )
         if (hairline) Hairline()
     }
@@ -199,7 +207,7 @@ internal fun CentredBar(gap: Dp, modifier: Modifier, start: @Composable () -> Un
         val right = e.first().measure(loose)
         val g = gap.roundToPx()
         val between = c.maxWidth - left.width - right.width - 2 * g
-        val title = m.firstOrNull()?.measure(loose.copy(maxWidth = between.coerceAtLeast(0))) // none once Overlay has faded out
+        val title = m.firstOrNull()?.measure(loose.copy(maxWidth = between.coerceAtLeast(0))) // none once Overlay has faded out, or for an empty title
         val height = maxOf(left.height, right.height, title?.height ?: 0).coerceIn(c.minHeight, c.maxHeight)
         val centre = Alignment.CenterVertically
         // Relative, so a right-to-left language mirrors the bar.

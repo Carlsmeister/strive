@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
 
@@ -42,8 +44,8 @@ internal enum class RowTone { Plain, Action, Danger }
 
 /**
  * `.row`: the title left; a [value] (`.val`) and a [chevron] right; a [leading] glyph in a 30 dp tile (`.row.lead`). [centered] is
- * `.row.center`. [pullDown] is `.val.teal` with `ic-updown`: the value opens a pull-down (WO-12). A pressed row turns
- * surface-container-highest, with no ripple and no scale (the Lists README).
+ * `.row.center`. [pullDown] is `.val.teal` with `ic-updown`: the value opens a pull-down (WO-12). [chip] draws the value as a `.chip`: a
+ * tap changes it (WO-21's times).
  */
 @Composable
 internal fun ListRow(
@@ -55,17 +57,13 @@ internal fun ListRow(
     tone: RowTone = RowTone.Plain,
     centered: Boolean = false,
     pullDown: Boolean = false,
+    chip: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val space = StriveTheme.spacing
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
     Row(
-        modifier.fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(source, indication = null, role = Role.Button, onClick = onClick) else Modifier)
-            .background(if (pressed) colors.surfaceContainerHighest else Color.Transparent)
-            .heightIn(min = StriveTheme.sizes.touch).padding(horizontal = space.s16, vertical = space.s12),
+        modifier.listRow(onClick),
         horizontalArrangement = Arrangement.spacedBy(space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -84,7 +82,11 @@ internal fun ListRow(
         Text(text, Modifier.weight(1f), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
         if (value != null || chevron) {
             Row(horizontalArrangement = Arrangement.spacedBy(space.s4), verticalAlignment = Alignment.CenterVertically) {
-                if (value != null) Text(value, color = if (pullDown) colors.primary else colors.onSurfaceVariant, style = style, maxLines = 1, softWrap = false)
+                if (value != null && chip) Box(
+                    Modifier.heightIn(min = 36.dp).background(colors.surfaceContainerHigh, ShapeFull).padding(horizontal = space.s16),
+                    contentAlignment = Alignment.Center,
+                ) { Text(value, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = null), maxLines = 1, softWrap = false) }
+                else if (value != null) Text(value, color = if (pullDown) colors.primary else colors.onSurfaceVariant, style = style, maxLines = 1, softWrap = false)
                 if (pullDown) Icon(StriveIcons.Updown, contentDescription = null, Modifier.size(16.dp), tint = colors.primary)
                 // Alone, it is `.chev`: `vertical-align: middle` in `.row`'s 22 px line box, which the card paints 2 pt low. `.val` centres it.
                 val drop = if (value == null) 2.dp else 0.dp
@@ -92,6 +94,23 @@ internal fun ListRow(
             }
         }
     }
+}
+
+/**
+ * `.row`'s box, a button when it has an [onClick]; [label] is what a screen reader says a tap does. A pressed row turns
+ * surface-container-highest, with no ripple and no scale (the Lists README). [padding] is `.row`'s own unless another row's rule sets it.
+ */
+@Composable
+internal fun Modifier.listRow(
+    onClick: (() -> Unit)?, label: String? = null,
+    padding: PaddingValues = PaddingValues(horizontal = StriveTheme.spacing.s16, vertical = StriveTheme.spacing.s12),
+): Modifier {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    return fillMaxWidth()
+        .then(if (onClick != null) Modifier.clickable(source, indication = null, onClickLabel = label, role = Role.Button, onClick = onClick) else Modifier)
+        .background(if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent)
+        .heightIn(min = StriveTheme.sizes.touch).padding(padding)
 }
 
 /**

@@ -1,6 +1,7 @@
 package se.carlsmeister.strive.flows
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -43,7 +44,10 @@ import androidx.compose.ui.test.v2.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
-import androidx.compose.material3.ButtonDefaults
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlPreparedStatement
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -59,6 +63,7 @@ import se.carlsmeister.strive.theme.LocalReduceMotionSetting
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.theme.Scheme
 import se.carlsmeister.strive.data.AppGraph
+import se.carlsmeister.strive.data.RecordingDriver
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.deleteFileDatabase
 import se.carlsmeister.strive.data.fileDriver
@@ -231,13 +236,33 @@ import kotlin.time.Instant
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import strive.shared.generated.resources.best_set
+import strive.shared.generated.resources.change_end
+import strive.shared.generated.resources.ended
+import strive.shared.generated.resources.started
+import strive.shared.generated.resources.name_time
+import strive.shared.generated.resources.no_runs
+import strive.shared.generated.resources.segment_running
+import strive.shared.generated.resources.segment_strength
+import strive.shared.generated.resources.already_open
+import strive.shared.generated.resources.already_open_body
+import strive.shared.generated.resources.delete_workout
+import strive.shared.generated.resources.delete_workout_question
+import strive.shared.generated.resources.discard_changes
+import strive.shared.generated.resources.do_again
+import strive.shared.generated.resources.keep_editing
+import strive.shared.generated.resources.unsaved_question
+import strive.shared.generated.resources.week_count
+import strive.shared.generated.resources.week_row
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.test.fail
 
 /**
  * Every flow of logging a workout (#42), driven through the real screens on the iOS simulator at iPhone 13 Pro Max size.
@@ -518,6 +543,82 @@ class FlowTest {
         tapDesc("${s(Res.string.field_reps)} +")
         tap(s(Res.string.save_change))
         waitUntilTrue { open().exercises.single().sets.single().reps == 9 }
+    }
+
+    @Test
+    fun theKeypadOnALoggedSetEndsWithSaveChange() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        tapDesc(s(Res.string.expand, "Bench Press BB"))
+        test.onNodeWithTag("set Bench Press BB 1 cell 1").performClick()
+        idle()
+        keys("9")
+        tap(s(Res.string.next))
+        see(s(Res.string.save_change))
+        gone(hasText(s(Res.string.log_next)))
+        tap(s(Res.string.save_change))
+        waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 9 } }
+    }
+
+    /** A point in the middle of [surface], away from the rest card's buttons, at a height where something clickable lies under it. */
+    private fun Flow.pointOver(surface: Rect): Offset {
+        val onCard = hasAnyAncestor(hasTestTag("rest-card"))
+        val buttons = test.onAllNodes(hasClickAction() and onCard).fetchSemanticsNodes().map { it.boundsInRoot }
+        val under = test.onAllNodes(hasClickAction() and !onCard).fetchSemanticsNodes().map { it.boundsInRoot }
+        return generateSequence(surface.top) { it + 3f }.takeWhile { it < surface.bottom }.map { Offset(surface.center.x, it) }
+            .firstOrNull { p -> under.any { p in it } && buttons.none { p in it } } ?: fail("nothing clickable lies under $surface")
+    }
+
+    /** Taps [surface] over something clickable, and nothing there reacts. */
+    private suspend fun Flow.tapStaysOn(surface: Rect) {
+        val before = open()
+        val point = pointOver(surface)
+        test.onRoot().performTouchInput { click(point) }
+        idle()
+        gone(hasContentDescription(weightLabel("kg"))) // the dock, which a tap on a set opens
+        assertEquals(before, open())
+    }
+
+    /** The rest card over Bench Press BB's eight sets, the first one logged: where it stands. */
+    private suspend fun Flow.restCardOverSets(): Rect {
+        benchReady(8)
+        test.onNode(rowsCheck(1)).performClick()
+        waitUntilTrue { open().logged == 1 }
+        seeTag("rest-card")
+        // The card counts in real time; stretched, it cannot run out on a slow machine.
+        graph.resting.change(3_600)
+        idle()
+        return test.onNodeWithTag("rest-card").fetchSemanticsNode().boundsInRoot
+    }
+
+    @Test
+    fun aTapOnTheRestCardDoesNotReachTheSetsUnderIt() = flow { tapStaysOn(restCardOverSets()) }
+
+    @Test
+    fun aTapOnTheRestCardAsItLeavesReachesTheSetsUnderIt() = flow {
+        val point = pointOver(restCardOverSets())
+        test.mainClock.autoAdvance = false
+        graph.resting.skip()
+        test.mainClock.advanceTimeBy(32)
+        test.onNodeWithTag("rest-card").assertExists()
+        test.onRoot().performTouchInput { click(point) }
+        test.mainClock.autoAdvance = true
+        seeDesc(weightLabel("kg")) // the dock, which a tap on a set opens
+    }
+
+    @Test
+    fun aTapOnTheToastDoesNotReachTheSetsUnderIt() = flow {
+        graph.toastHoldMillis = Long.MAX_VALUE // it holds until the test ends
+        startWorkout()
+        addExercises("Chest Dips", "Bench Press BB")
+        repeat(7) { graph.sessions.addSet(open().exercises.last().id) }
+        tapDesc(s(Res.string.exercise_options)) // Chest Dips', the one exercise standing open
+        tap(s(Res.string.remove_exercise))
+        seeTag("set Bench Press BB 5") // Bench opens in its place, its sets down past the toast
+        val text = hasText(s(Res.string.exercise_removed, "Chest Dips"))
+        wait("the toast") { test.onAllNodes(text).fetchSemanticsNodes().isNotEmpty() }
+        tapStaysOn(test.onNode(text).fetchSemanticsNode().boundsInRoot)
     }
 
     /** Bench Press BB with [n] sets of 80 × 8, none logged, so each logs in one tap. */
@@ -1019,12 +1120,318 @@ class FlowTest {
         shot("05-summary")
         tapSegment("7") // RPE
         waitUntilTrue { graph.sessions.history().first().single().rpe == 7 }
+        see(s(Res.string.best_set, "80 × 8")) // done for the first time: its best set alone, no comparison
+        gone(hasText("80 × 8"))
         tap("Bench Press BB") // the folded exercise opens to its sets
-        test.waitUntil(timeoutMillis = TIMEOUT) { test.onAllNodes(hasText("80 × 8")).fetchSemanticsNodes().size >= 2 }
+        see("80 × 8")
         shot("05b-summary-open")
         tap(s(Res.string.done))
         seeDesc(s(Res.string.tab_start))
         assertNull(graph.sessions.open().first())
+    }
+
+    @Test
+    fun theSummaryComparesWithLastTime() = inEnglish {
+        flow {
+            for (weight in listOf("80", "82.5")) {
+                startWorkout()
+                addExercises("Bench Press BB")
+                logFirstSet(weight, "8")
+                tap(s(Res.string.finish))
+                see(s(Res.string.done))
+                if (weight == "82.5") see("Best 82.5 × 8 · ↑ +2.5 kg vs last") else tap(s(Res.string.done))
+            }
+            shot("05c-summary-compared")
+        }
+    }
+
+    @Test
+    fun theEndTimeCanBeCorrected() = startedAt(12, 0) {
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        graph.sessions.setStart(open().id, onTheDay(11, 0))
+        tap(s(Res.string.finish))
+        see("60") // the Time tile's minutes
+        tap(s(Res.string.ended))
+        see(s(Res.string.change_end))
+        shot("05d-end-time")
+        pickTime("11", "30")
+        gone(hasText(s(Res.string.change_end))) // the sheet's wheels hold a "30" of their own
+        waitUntilTrue { graph.sessions.history().first().single().endedAt == onTheDay(11, 30) }
+        see("30")
+    }
+
+    @Test
+    fun aStartCorrectedFromTheSummaryLeavesTheEnd() = startedAt(12, 0) {
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        graph.sessions.setStart(open().id, onTheDay(11, 0))
+        tap(s(Res.string.finish))
+        tap(s(Res.string.started))
+        see(s(Res.string.change_start))
+        pickTime("10", "30")
+        waitUntilTrue { graph.sessions.history().first().single().startedAt == onTheDay(10, 30) }
+        assertEquals(onTheDay(12, 0), graph.sessions.history().first().single().endedAt)
+    }
+
+    /** From History the times are changed through Edit. */
+    @Test
+    fun theTimesFromHistoryCannotBeTapped() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        tap(s(Res.string.finish))
+        tap(s(Res.string.done))
+        tap(s(Res.string.tab_you))
+        tap(s(Res.string.all_activities))
+        tap(s(Res.string.workout))
+        backReads(s(Res.string.all_activities))
+        for (time in listOf(s(Res.string.started), s(Res.string.ended))) {
+            see(time)
+            assertTrue(test.onAllNodes(hasText(time) and hasClickAction()).fetchSemanticsNodes().isEmpty(), "'$time' is plain text")
+        }
+    }
+
+    /** One finished 80 × 8 of Bench Press BB, with History open on it. */
+    private suspend fun Flow.pastSet() {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        tap(s(Res.string.finish))
+        tap(s(Res.string.done))
+        tap(s(Res.string.tab_you))
+        tap(s(Res.string.all_activities))
+        see(s(Res.string.workout))
+    }
+
+    private suspend fun Flow.past(): Workout = graph.sessions.history().first().single()
+
+    private fun loads(w: Workout) = w.exercises.flatMap { e -> e.sets.map { it.weight to it.reps } }
+
+    /** The copy the edit of the one past workout works on; null when none is being edited. */
+    private suspend fun Flow.copy(): Workout? = graph.sessions.workout(-past().id).first()
+
+    /** Edit, from the detail; the edit's first set row is there once it returns. */
+    private suspend fun Flow.openTheEdit() {
+        tap(s(Res.string.edit))
+        seeTag("set Bench Press BB 1 cell 1")
+    }
+
+    /** Changes the past set's reps through its cell and the dock's keypad. */
+    private suspend fun Flow.changeReps(reps: String) {
+        test.onNodeWithTag("set Bench Press BB 1 cell 1").performClick()
+        idle()
+        keys(reps)
+        tap(s(Res.string.save_change))
+        waitUntilTrue { copy()?.let(::loads) == listOf<Pair<Double?, Int?>>(80.0 to reps.toInt()) }
+    }
+
+    /** From History the row, Edit and the reps cell reach the field, and Save change ends the walk there: a past set has no rest (WO-25-dock). */
+    @Test
+    fun aPastSetIsThreeTapsFromHistory() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        test.onNodeWithTag("set Bench Press BB 1 cell 1").performClick()
+        idle()
+        see(s(Res.string.dock_set, "Bench Press BB", 1), substring = true)
+        gone(hasContentDescription(s(Res.string.rest)))
+        keys("9")
+        val field = hasContentDescription(s(Res.string.field_reps)) and hasText("9")
+        wait("the reps to read 9") { test.onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
+        shot("30-edit-dock")
+        tap(s(Res.string.save_change))
+        shot("31-edit")
+        tap(s(Res.string.done))
+        see(s(Res.string.best_set, "80 × 9"))
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 9), loads(past()))
+        assertNull(copy(), "the edit's copy is gone")
+    }
+
+    @Test
+    fun cancelAsksOnlyWithUnsavedChanges() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.cancel))
+        backReads(s(Res.string.all_activities))
+        gone(hasText(s(Res.string.unsaved_question)))
+        openTheEdit()
+        changeReps("9")
+        tap(s(Res.string.cancel))
+        see(s(Res.string.unsaved_question))
+        tap(s(Res.string.keep_editing))
+        gone(hasText(s(Res.string.unsaved_question)))
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 9), loads(copy()!!))
+        back()
+        see(s(Res.string.unsaved_question))
+        tap(s(Res.string.discard_changes))
+        backReads(s(Res.string.all_activities))
+        see(s(Res.string.best_set, "80 × 8"))
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 8), loads(past()))
+        assertNull(copy(), "the edit's copy is gone")
+    }
+
+    @Test
+    fun doneAsksAboutSetsNotLogged() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tapContaining(s(Res.string.add_set))
+        waitUntilTrue { copy()?.sets == 2 }
+        tap(s(Res.string.done))
+        see(getPluralString(Res.plurals.unlogged, 1, 1))
+        tap(getPluralString(Res.plurals.save_without, 1))
+        backReads(s(Res.string.all_activities))
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 8), loads(past()))
+    }
+
+    @Test
+    fun deletingAPastWorkoutAsksFirst() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.delete_workout))
+        see(s(Res.string.delete_workout_question))
+        shot("32-edit-delete")
+        tap(s(Res.string.cancel))
+        gone(hasText(s(Res.string.delete_workout_question)))
+        tap(s(Res.string.cancel))
+        backReads(s(Res.string.all_activities))
+        tapBack()
+        backReads(s(Res.string.tab_you))
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.delete_workout))
+        tap(s(Res.string.delete))
+        see(s(Res.string.no_workouts))
+        assertTrue(graph.sessions.history().first().isEmpty(), "the workout is deleted")
+    }
+
+    @Test
+    fun doItAgainOpensTheSameWorkout() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.do_again))
+        see(s(Res.string.finish))
+        see("80"); see("8")
+        assertEquals(listOf<Pair<Double?, Int?>>(80.0 to 8), loads(open()))
+        assertEquals(0, open().logged)
+        tapDesc(s(Res.string.minimise))
+        bar()
+        tap(s(Res.string.do_again))
+        see(s(Res.string.already_open))
+        see(s(Res.string.already_open_body, s(Res.string.workout)))
+        tap(s(Res.string.keep_going))
+        see(s(Res.string.finish))
+        assertEquals(1, graph.sessions.history().first().size)
+    }
+
+    /** The picker opened from an edit adds to its copy; the workout has the exercise once Done saves it. */
+    @Test
+    fun anExerciseAddedInAnEditIsSavedByDone() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.add_exercises))
+        search("Chest Dips")
+        tap("Chest Dips")
+        tap(s(Res.string.add_count, 1))
+        waitUntilTrue { copy()?.exercises?.size == 2 }
+        assertEquals(1, past().exercises.size)
+        val dip = copy()!!.exercises.last().sets.single()
+        graph.sessions.saveSet(dip.copy(reps = 9, done = true))
+        tap(s(Res.string.done))
+        backReads(s(Res.string.all_activities))
+        assertEquals(listOf(80.0 to 8, null to 9), loads(past()))
+    }
+
+    /** An end picked past midnight is saved on the next day, and the sheet says so before Save. */
+    @Test
+    fun theTimeSheetNamesTheDayItSaves() = inEnglish {
+        startedAt(0, 30, day = 10) {
+            addExercises("Bench Press BB")
+            logFirstSet("80", "8")
+            graph.sessions.setStart(open().id, onTheDay(23, 0))
+            tap(s(Res.string.finish))
+            see(s(Res.string.done))
+            graph.sessions.setEnd(graph.sessions.history().first().single().id, onTheDay(23, 50))
+            see("23:50")
+            tap(s(Res.string.ended))
+            see(s(Res.string.change_end))
+            gone(hasText("Tuesday 10 November"))
+            turnWheels("00", "20")
+            see("Tuesday 10 November")
+            tap(s(Res.string.save))
+            waitUntilTrue { graph.sessions.history().first().single().endedAt == onTheDay(0, 20, day = 10) }
+        }
+    }
+
+    /** A forgotten Finish: the day after, 17:00 is more than 12 hours from the start and before it on its own day, so the start is saved. */
+    @Test
+    fun theTimeSheetNamesTheTimeItSavesWhenTheWheelsShowAnother() = inEnglish {
+        startedAt(17, 0, day = 10) {
+            addExercises("Bench Press BB")
+            logFirstSet("80", "8")
+            graph.sessions.setStart(open().id, onTheDay(18, 0))
+            tap(s(Res.string.finish))
+            see(s(Res.string.done))
+            tap(s(Res.string.ended))
+            see(s(Res.string.change_end))
+            see("Monday 9 November · 18:00")
+            tap(s(Res.string.save))
+            waitUntilTrue { graph.sessions.history().first().single().endedAt == onTheDay(18, 0) }
+        }
+    }
+
+    /** The copy's sets keep their ids as they become the workout's, so a tap that reaches one while the save runs would write to the workout. */
+    @Test
+    fun aTapOnACheckWhileDoneSavesLeavesTheWorkoutAsSaved() {
+        val driver = HoldingDriver(memoryDriver(), "UPDATE session_exercise SET session_id")
+        flow(AppGraph(driver)) {
+            try {
+                pastSet()
+                tap(s(Res.string.workout))
+                openTheEdit()
+                tap(s(Res.string.done))
+                wait("the save to be under way") { driver.held.isCompleted }
+                idle()
+                test.onNode(hasContentDescription(s(Res.string.logged)) and hasAnyAncestor(hasTestTag("set Bench Press BB 1"))).performClick()
+                idle()
+            } finally {
+                driver.release.complete(Unit)
+            }
+            backReads(s(Res.string.all_activities))
+            assertEquals(1, past().logged)
+        }
+    }
+
+    /** An edit draws no Previous note, so it does not ask for one. */
+    @Test
+    fun anEditDoesNotReadLastTimesNotes() {
+        val driver = RecordingDriver(memoryDriver())
+        flow(AppGraph(driver)) {
+            pastSet()
+            tap(s(Res.string.workout))
+            driver.clear()
+            openTheEdit()
+            copy() // the database answers in turn, so every query the edit asked for has run
+            assertEquals(emptyList(), driver.queries.filter { it.startsWith("SELECT se.note") })
+        }
+    }
+
+    /** As the edit and the open workout letter it. */
+    @Test
+    fun theSummaryLettersASupersetWithoutItsSkippedExercise() = flow {
+        startWorkout()
+        addSuperset("Incline Press DB", "Lateral Raise DB", "Squat BB")
+        val (first, middle, last) = open().exercises
+        for (e in listOf(first, last)) graph.sessions.saveSet(e.sets.first().copy(weight = 20.0, reps = 8, done = true))
+        graph.sessions.skip(middle.id, true)
+        tap(s(Res.string.finish))
+        see(s(Res.string.done))
+        wait("Squat BB to be B") { test.onAllNodes(hasText("Squat BB") and hasText("B")).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -1832,6 +2239,21 @@ class FlowTest {
         see(second)
     }
 
+    /** Start would otherwise stay open over the edit, whose back is asked before Start's. */
+    @Test
+    fun aChosenTabClosesStartOverAnEdit() = flow {
+        pastSet()
+        tap(s(Res.string.workout))
+        openTheEdit()
+        tap(s(Res.string.tab_home))
+        tapDesc(s(Res.string.tab_start)); seeDesc(s(Res.string.bubble_empty_desc))
+        tap(s(Res.string.tab_you))
+        gone(hasContentDescription(s(Res.string.bubble_empty_desc)))
+        seeTag("set Bench Press BB 1 cell 1")
+        back()
+        backReads(s(Res.string.all_activities))
+    }
+
     @Test
     fun historyStartsEmptyAndOffersAWorkout() = flow {
         tap(s(Res.string.tab_you))
@@ -1869,6 +2291,35 @@ class FlowTest {
         see(s(Res.string.all_activities))
     }
 
+    /** Only Strength sums the week's tonnes, Running has nothing until runs exist (#67), and back from a workout the segment is kept. */
+    @Test
+    fun historySwitchesBetweenItsSegments() = inEnglish {
+        flow {
+            startWorkout()
+            addExercises("Bench Press BB")
+            logFirstSet("80", "8")
+            tap(s(Res.string.finish))
+            tap(s(Res.string.done))
+            tap(s(Res.string.tab_you))
+            tap(s(Res.string.all_activities))
+            val count = getPluralString(Res.plurals.week_count, 1, 1)
+            val tonnes = s(Res.string.name_time, count, "0.6 t")
+            see(count)
+            gone(hasText(tonnes))
+            tap(s(Res.string.segment_strength))
+            see(tonnes)
+            tap(s(Res.string.workout))
+            backReads(s(Res.string.all_activities))
+            tapBack()
+            see(tonnes)
+            test.onNode(hasText(s(Res.string.segment_strength))).assertIsSelected()
+            tap(s(Res.string.segment_running))
+            see(s(Res.string.no_runs))
+            gone(hasText(tonnes))
+            gone(hasText(s(Res.string.workout)) and hasClickAction())
+        }
+    }
+
     /** An lb exercise is logged in lb, and History's volume converts it into the app default, kg (#58, acceptance 2). */
     @Test
     fun anLbExerciseLogsInLbAndTheTotalsConvert() = inEnglish {
@@ -1893,7 +2344,7 @@ class FlowTest {
             tap(s(Res.string.tab_you))
             tap(s(Res.string.all_activities))
             // 100 × 5 kg plus 25 × 12 lb in kg: 636, not the 800 the raw numbers add up to.
-            see("${grouped((500 + 300 * 0.45359237).roundToLong(), swedish = false)} kg", substring = true)
+            see("${grouped((500 + 300 * 0.45359237).roundToLong())} kg", substring = true)
         }
     }
 
@@ -1931,10 +2382,10 @@ class FlowTest {
         keys("10")
         tap(s(Res.string.next))
         tap(s(Res.string.next))
-        tap(s(Res.string.log_next))
+        tap(s(Res.string.save_change))
         waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.reps == 9 && it.weight == 10.0 } }
         tap(s(Res.string.finish))
-        see("+10 × 9")
+        see(s(Res.string.best_set, "+10 × 9"))
     }
 
     /** A carry's three values, walked with Next and read on the summary and in History (#93). */
@@ -1953,12 +2404,12 @@ class FlowTest {
         tap(s(Res.string.log_next))
         waitUntilTrue { open().exercises.single().sets.single().let { it.done && it.weight == 28.0 && it.metres == 40.0 && it.seconds == 45 } }
         tap(s(Res.string.finish))
-        see("28 × 40 m · 0:45")
+        see(s(Res.string.best_set, "28 × 40 m · 0:45"))
         tap(s(Res.string.done))
         tap(s(Res.string.tab_you))
         tap(s(Res.string.all_activities))
         tap(s(Res.string.workout))
-        see("28 × 40 m · 0:45")
+        see(s(Res.string.best_set, "28 × 40 m · 0:45"))
     }
 
     @Test
@@ -2230,9 +2681,11 @@ class FlowTest {
         waitUntilTrue { open().startedAt == onTheDay(17, 26) }
     }
 
-    /** A workout started with [wallClock] standing at 17:26 on Monday 9 November, in the simulator's zone. */
-    private fun startedAt1726(block: suspend Flow.() -> Unit) = flow {
-        val now = Instant.fromEpochMilliseconds(onTheDay(17, 26))
+    private fun startedAt1726(block: suspend Flow.() -> Unit) = startedAt(17, 26, block = block)
+
+    /** A workout started with [wallClock] standing at [hour]:[minute] on [day] November, Monday the 9th unless said, in the simulator's zone. */
+    private fun startedAt(hour: Int, minute: Int, day: Int = 9, block: suspend Flow.() -> Unit) = flow {
+        val now = Instant.fromEpochMilliseconds(onTheDay(hour, minute, day))
         wallClock = object : Clock {
             override fun now() = now
         }
@@ -2244,14 +2697,25 @@ class FlowTest {
         }
     }
 
-    private fun onTheDay(hour: Int, minute: Int) =
-        LocalDateTime(2026, 11, 9, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+    private fun onTheDay(hour: Int, minute: Int, day: Int = 9) =
+        LocalDateTime(2026, 11, day, hour, minute).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
 
-    /** Change start time from the workout's menu: the hour and minute rows tapped on their wheels, then Save. */
+    /** Change start time from the workout's menu. */
     private suspend fun Flow.changeStart(hour: String, minute: String) {
         tap(s(Res.string.workout))
         tap(s(Res.string.change_start))
         shot("17-start-time")
+        pickTime(hour, minute)
+    }
+
+    /** The open time sheet's wheels turned, then Save. */
+    private suspend fun Flow.pickTime(hour: String, minute: String) {
+        turnWheels(hour, minute)
+        tap(s(Res.string.save))
+    }
+
+    /** The open time sheet's hour and minute rows tapped on their wheels. */
+    private suspend fun Flow.turnWheels(hour: String, minute: String) {
         for ((column, value) in listOf(s(Res.string.hour) to hour, s(Res.string.minute) to minute)) {
             val row = wheelRow(column, value)
             // A row off the wheel's five is scrolled into view first; a row in view is only tapped.
@@ -2261,7 +2725,6 @@ class FlowTest {
             test.waitForIdle()
             test.onNode(row).assertIsSelected()
         }
-        tap(s(Res.string.save))
     }
 
     /** [value]'s row on the wheel labelled [column]: the hour and minute wheels share "00" to "23". */
@@ -2712,10 +3175,8 @@ class FlowTest {
         see(s(Res.string.done))
         shot("25-long-name-summary")
         val touch = with(test.density) { 44.dp.toPx() }
-        // Done is a Material button: never squeezed below its own size, which Material pads out to a 48 dp touch.
-        val (minWidth, minHeight) = with(test.density) { ButtonDefaults.MinWidth.toPx() to ButtonDefaults.MinHeight.toPx() }
         val done = test.onNode(hasText(s(Res.string.done)) and hasClickAction()).fetchSemanticsNode().boundsInRoot
-        assertTrue(done.width >= minWidth && done.height >= minHeight, "Done at its full size: $done")
+        assertTrue(done.width >= touch && done.height >= touch, "Done a full touch in size: $done")
         tap(s(Res.string.done))
         seeDesc(s(Res.string.tab_start))
         tap(s(Res.string.tab_you))
@@ -2734,13 +3195,15 @@ class FlowTest {
         startWorkout()
         addExercises("Bench Press BB")
         logFirstSet("80", "8")
+        val id = open().id
+        graph.sessions.setNote(id, LONG_NOTE)
         tap(s(Res.string.finish))
         tap(s(Res.string.done))
         tap(s(Res.string.tab_you))
         tap(s(Res.string.all_activities))
         tap(s(Res.string.workout))
         backReads(s(Res.string.all_activities))
-        val id = graph.sessions.history().first().single().id
+        scrollTheDetail()
         // Each name has room between the back label and the bar's end, so none is cut to the room a centred title would have.
         val drawn = listOf("Workout", "Överkropp A", "Överkropp tung A").associateWith { name ->
             graph.sessions.rename(id, name)
@@ -2761,6 +3224,7 @@ class FlowTest {
         logFirstSet("80", "8")
         val name = "Push A, heavy upper body"
         graph.sessions.rename(open().id, name)
+        graph.sessions.setNote(open().id, LONG_NOTE)
         tap(s(Res.string.finish))
         tap(s(Res.string.done))
         tap(s(Res.string.tab_you))
@@ -2768,6 +3232,9 @@ class FlowTest {
         tap(name)
         val parent = s(Res.string.all_activities)
         backReads(parent)
+        gone(hasText(name)) // the date is the headline; the name joins the bar once scrolled
+        scrollTheDetail()
+        see(name)
         shot("24-long-name-detail")
         val text = test.onNode(hasText(parent) and hasAnyAncestor(hasTestTag("back")), useUnmergedTree = true).fetchSemanticsNode()
         val layouts = mutableListOf<TextLayoutResult>()
@@ -2817,6 +3284,23 @@ class FlowTest {
 
 private const val TIMEOUT = 10_000L
 private const val IDLE_TIMEOUT = 60_000L
+
+/** [driver], standing still at the statement that starts with [at] until [release]; every query after it waits behind it. */
+private class HoldingDriver(private val driver: SqlDriver, private val at: String) : SqlDriver by driver {
+    val held = CompletableDeferred<Unit>()
+    val release = CompletableDeferred<Unit>()
+
+    override fun execute(identifier: Int?, sql: String, parameters: Int, binders: (SqlPreparedStatement.() -> Unit)?): QueryResult<Long> {
+        if (sql.startsWith(at)) {
+            held.complete(Unit)
+            runBlocking { release.await() }
+        }
+        return driver.execute(identifier, sql, parameters, binders)
+    }
+}
+
+/** Forty lines, so a workout of one exercise scrolls on the tests' tall screen. */
+private val LONG_NOTE = "Sov 7 h.\n".repeat(40)
 
 /**
  * A one-line text's drawn width and the width it was allowed. A text cut short fills its allowance exactly; one drawn whole is
@@ -2987,6 +3471,12 @@ private class Flow(
     }
 
     fun tapBack() = tapLast(hasTestTag("back"))
+
+    /** Scrolls a session detail to its Week row; the workout needs [LONG_NOTE] to be taller than the screen. */
+    suspend fun scrollTheDetail() {
+        test.onNode(hasText(s(Res.string.week_row))).performScrollTo()
+        idle()
+    }
 
     /** The tab bar's tab labelled [label]. */
     fun tab(label: String) = test.onNode(hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))

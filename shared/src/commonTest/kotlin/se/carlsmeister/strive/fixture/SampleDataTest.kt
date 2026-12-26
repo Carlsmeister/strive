@@ -7,11 +7,16 @@ import kotlinx.datetime.toLocalDateTime
 import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.Mark
 import se.carlsmeister.strive.data.SetKind
+import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.memoryDriver
+import se.carlsmeister.strive.workout.Segment
+import se.carlsmeister.strive.workout.WeekSum
 import se.carlsmeister.strive.workout.clock
 import se.carlsmeister.strive.workout.now
-import se.carlsmeister.strive.workout.previous
+import se.carlsmeister.strive.workout.summary
 import se.carlsmeister.strive.workout.wallClock
+import se.carlsmeister.strive.workout.weekSum
+import se.carlsmeister.strive.workout.weeks
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -45,18 +50,19 @@ class SampleDataTest {
 
     @Test
     fun theFinishedPushAOfMonday2NovemberIsLastTimesSets() = runTest {
-        SampleData.load(graph)
+        val today = SampleData.load(graph)
         val last = graph.sessions.history().first().single()
         assertEquals(LocalDateTime(2026, 11, 2, 17, 5) to LocalDateTime(2026, 11, 2, 18, 3), last.startedAt.at() to last.endedAt!!.at())
         assertEquals(listOf("Bench Press BB", "Incline Press DB", "Lateral Raise DB", "Tricep Dips", "Tricep Pushdown"), last.exercises.map { it.name })
         assertEquals(last.exercises[1].superset, last.exercises[2].superset)
         assertNotNull(last.exercises[1].superset)
         val bench = graph.exercises.all().first().first { it.name == "Bench Press BB" }
+        val previous = graph.sessions.previous(today).first()[bench.id]!!
         assertEquals(
             listOf(Triple(40.0, 10, null), Triple(77.5, 8, 3), Triple(80.0, 8, 3), Triple(80.0, 7, 2)),
-            previous(listOf(last), bench.id).map { Triple(it.weight, it.reps, it.rir) },
+            previous.map { Triple(it.weight, it.reps, it.rir) },
         )
-        assertEquals(SetKind.Warmup, previous(listOf(last), bench.id).first().kind)
+        assertEquals(SetKind.Warmup, previous.first().kind)
         assertEquals(listOf(SetKind.Normal, SetKind.Failure), last.exercises[3].sets.map { it.kind })
         assertEquals(SetKind.Drop, last.exercises[4].sets.last().kind)
         assertEquals(15 to 15, last.logged to last.sets) // every set logged, the warm-up included (R8)
@@ -82,5 +88,34 @@ class SampleDataTest {
             ),
             marks,
         )
+    }
+
+    @Test
+    fun theFinishedWeeksAddUpAsHistoryDrawsThem() = runTest {
+        SampleData.load(graph)
+        SampleData.history(graph)
+        val finished = graph.sessions.history().first()
+        assertEquals(
+            listOf(
+                "Push B 2026-11-07 55 12 4610.0", "Pull A 2026-11-05 57 13 6420.0", "Ben A 2026-11-03 65 14 7940.0", "Push A 2026-11-02 58 14 3916.0",
+                "Push B 2026-10-31 54 12 4480.0", "Armar 2026-10-28 28 9 1930.0", "Ben A 2026-10-27 63 14 7820.0", "Push A 2026-10-26 57 14 3870.0",
+            ),
+            finished.map { w -> summary(w, now()).let { "${w.name} ${w.startedAt.at().date} ${it.minutes} ${it.sets} ${it.volume}" } },
+        )
+        assertEquals(
+            listOf(45 to WeekSum(4, 22_886.0), 44 to WeekSum(4, 18_100.0)),
+            weeks(finished, SampleData.zone).map { it.week to weekSum(it, Segment.Strength, WeightUnit.Kg) },
+        )
+    }
+
+    @Test
+    fun todaysSummaryAddsUp() = runTest {
+        val id = SampleData.load(graph)
+        SampleData.finishToday(graph, id)
+        val w = graph.sessions.workout(id).first()!!
+        val s = summary(w, now())
+        assertEquals(LocalDateTime(2026, 11, 9, 18, 6), w.endedAt!!.at())
+        assertEquals(listOf<Any>(64L, 14, 13, 4_141.5), listOf<Any>(s.minutes, s.sets, s.rirSets, s.volume))
+        assertEquals("Sov 7 h. Axeln okej." to 8, w.note to w.rpe)
     }
 }

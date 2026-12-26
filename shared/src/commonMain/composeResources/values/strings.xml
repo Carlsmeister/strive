@@ -130,6 +130,15 @@
     <string name="save">Save</string>
     <string name="keep_going">Continue workout</string>
     <string name="delete">Delete</string>
+    <string name="do_again">Do it again</string>
+    <string name="delete_workout">Delete workout</string>
+    <string name="delete_workout_question">Delete this workout?</string>
+    <string name="delete_workout_body">%1$s, %2$s. It leaves History and Progress.</string>
+    <string name="unsaved_question">Discard your changes?</string>
+    <string name="discard_changes">Discard changes</string>
+    <string name="keep_editing">Keep editing</string>
+    <string name="already_open">A workout is already open</string>
+    <string name="already_open_body">Finish or discard %1$s first.</string>
     <string name="log">Log</string>
     <string name="log_next">Log ›</string>
     <string name="save_change">Save change</string>
@@ -144,7 +153,6 @@
     <string name="time_sets">%1$s · %2$d/%3$d sets</string>
     <string name="log_set">Log set %1$s</string>
     <string name="logged">Logged</string>
-    <string name="minutes">%1$d min</string>
     <string name="min_unit">min</string>
     <string name="tile_time">Time</string>
     <string name="tile_rir">Avg RIR</string>
@@ -155,17 +163,31 @@
     <string name="started">Started</string>
     <string name="ended">Ended</string>
     <string name="week">Week %1$d</string>
+    <string name="week_row">Week</string>
+    <string name="change_end">Change end time</string>
+    <string name="nailed_it">Nailed it.</string>
+    <string name="off_script">Off-script.</string>
+    <string name="exercises_title">Exercises</string>
+    <string name="best_set">Best %1$s</string>
+    <string name="same_as_last">same as last</string>
+    <string name="vs_last">%1$s vs last</string>
+    <plurals name="delta_reps"><item quantity="one">%1$s rep</item><item quantity="other">%1$s reps</item></plurals>
     <string name="all_activities">All activities</string>
     <string name="start_a_workout">Start a workout</string>
     <string name="back_to_workout">Back to the workout</string>
     <string name="continue_workout">Continue %1$s · %2$s</string>
     <string name="bar_left_open">%1$s · left open · %2$s</string>
     <string name="tap_to_continue">Tap to continue</string>
-    <string name="history_sets">%1$d sets</string>
+    <string name="segment_all">All</string>
+    <string name="segment_strength">Strength</string>
+    <string name="segment_running">Running</string>
+    <string name="no_workouts_line">Your first one writes page one. Workouts and runs land here, week by week.</string>
+    <string name="no_runs">No runs yet</string>
+    <plurals name="history_line"><item quantity="one">%1$s · %2$d min · %3$d set</item><item quantity="other">%1$s · %2$d min · %3$d sets</item></plurals>
     <plurals name="log_and_save"><item quantity="one">Log it as it is and save</item><item quantity="other">Log them as they are and save</item></plurals>
     <plurals name="save_without"><item quantity="one">Save without it</item><item quantity="other">Save without them</item></plurals>
     <plurals name="unlogged"><item quantity="one">%1$d set not logged</item><item quantity="other">%1$d sets not logged</item></plurals>
-    <plurals name="week_workouts"><item quantity="one">Week %1$d · %2$d workout</item><item quantity="other">Week %1$d · %2$d workouts</item></plurals>
+    <plurals name="week_count"><item quantity="one">%1$d workout</item><item quantity="other">%1$d workouts</item></plurals>
     <string-array name="weekdays"><item>Monday</item><item>Tuesday</item><item>Wednesday</item><item>Thursday</item><item>Friday</item><item>Saturday</item><item>Sunday</item></string-array>
     <string-array name="weekdays_short"><item>Mon</item><item>Tue</item><item>Wed</item><item>Thu</item><item>Fri</item><item>Sat</item><item>Sun</item></string-array>
     <string-array name="months"><item>January</item><item>February</item><item>March</item><item>April</item><item>May</item><item>June</item><item>July</item><item>August</item><item>September</item><item>October</item><item>November</item><item>December</item></string-array>

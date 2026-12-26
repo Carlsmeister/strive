@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -52,37 +54,49 @@ internal fun SurfaceCard(
     }
 }
 
-/** A stat tile's number: [key] over [value] with a grey [unit], and a [sub] line. Numbers are never teal. */
-internal data class Stat(val key: String, val value: String, val unit: String? = null, val sub: String? = null)
+/** A stat tile's number: [key] over [value] with a grey [unit], and a [sub] line; no value is a grey dash. Numbers are never teal. */
+internal data class Stat(val key: String, val value: String?, val unit: String? = null, val sub: String? = null)
 
 // shortcut: only .stats.four, the style the card draws; add .stats and .three when a screen draws them.
-/** `.stats.four`: a tile per number in equal columns, every tile as tall as the tallest. */
+/**
+ * `.stats.four`: a tile per number in equal columns, every tile in a row as tall as its tallest. [weights] sets the columns as WO-21 and
+ * WO-24 do, which also draw the unit and the sub line smaller. Text over the standard size takes the tiles two and two, then one by one,
+ * since the next tile would cover a number too wide for its own. [tile] goes outside each tile, for its entrance.
+ */
 @Composable
-internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier) {
+internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, weights: List<Float>? = null, tile: (Int) -> Modifier = { Modifier }) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val space = StriveTheme.spacing
     // Each `.stat` text's rule sets `font:`, which resets `.strive`'s tabular-nums: the card's figures are proportional.
     val muted = type.labelMedium.copy(fontFeatureSettings = null)
-    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(space.s8)) {
-        stats.forEach { stat ->
-            Column(
-                Modifier.weight(1f).fillMaxHeight().background(colors.surface, MaterialTheme.shapes.large)
-                    .padding(horizontal = space.s12, vertical = space.s8),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(stat.key, color = colors.onSurfaceVariant, style = muted)
-                // `.v` never wraps: "64 min" overhangs its tile's padding, as on the card, rather than breaking.
-                Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) {
-                    // 600 22/28
-                    val value = type.headlineSmall.copy(fontWeight = FontWeight(600), fontFeatureSettings = null)
-                    Text(stat.value, Modifier.alignByBaseline(), color = colors.onSurface, style = value, softWrap = false)
-                    if (stat.unit != null) Text(
-                        stat.unit, Modifier.padding(start = space.s4).alignByBaseline(), color = colors.onSurfaceVariant,
-                        style = type.titleMedium.copy(fontFeatureSettings = null), softWrap = false,
-                    )
+    val scale = LocalDensity.current.fontScale
+    val columns = if (scale <= 1f) 4 else if (scale <= 2f) 2 else 1
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(space.s8)) {
+        for (row in stats.indices.chunked(columns)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(space.s8)) {
+            for (i in row) {
+                val stat = stats[i]
+                Column(
+                    tile(i).weight(if (columns == 4 && weights != null) weights[i] else 1f).fillMaxHeight()
+                        .background(colors.surface, MaterialTheme.shapes.large).padding(horizontal = space.s12, vertical = space.s8)
+                        .semantics(mergeDescendants = true) {},
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(stat.key, color = colors.onSurfaceVariant, style = muted)
+                    // `.v` never wraps: "64 min" overhangs its tile's padding, as on the card, rather than breaking.
+                    Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) {
+                        // 600 22/28
+                        val value = type.headlineSmall.copy(fontWeight = FontWeight(600), fontFeatureSettings = null)
+                        Text(stat.value ?: "–", Modifier.alignByBaseline(), color = if (stat.value == null) colors.onSurfaceVariant else colors.onSurface,
+                            style = value, softWrap = false)
+                        if (stat.unit != null) Text(
+                            stat.unit, Modifier.padding(start = if (weights != null) 2.dp else space.s4).alignByBaseline(), color = colors.onSurfaceVariant,
+                            style = (if (weights != null) type.bodySmall else type.titleMedium).copy(fontFeatureSettings = null), softWrap = false,
+                        )
+                    }
+                    if (stat.sub != null) Text(stat.sub, color = colors.onSurfaceVariant,
+                        style = if (weights != null) type.labelSmall.copy(fontFeatureSettings = null) else muted)
                 }
-                if (stat.sub != null) Text(stat.sub, color = colors.onSurfaceVariant, style = muted)
             }
         }
     }

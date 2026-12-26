@@ -60,8 +60,9 @@ class DockTest {
 
     /** The previous column's text on the first set when [e] is done again. */
     private suspend fun nextTime(e: SessionExercise): String {
-        sessions.add(sessions.start("Next", 2), listOf(e.exerciseId))
-        val last = previous(sessions.history().first(), e.exerciseId)
+        val id = sessions.start("Next", 2)
+        sessions.add(id, listOf(e.exerciseId))
+        val last = sessions.previous(id).first()[e.exerciseId]
         return setText(previousOf(exercise().sets, 0, last)!!, e.type, swedish = false)
     }
 
@@ -75,7 +76,7 @@ class DockTest {
         assertEquals(listOf<String?>("28", "40", "0:45"), cells(set, type, swedish = false))
         assertEquals(listOf<String?>("28", "40", "0:45"), card(set, type))
         val done = finished()
-        assertEquals("28 × 40 m · 0:45", setText(best(done)!!, type, swedish = false))
+        assertEquals("28 × 40 m · 0:45", setText(bestSet(done.sets, type)!!, type, swedish = false))
         assertEquals("28 × 40 m · 0:45", setText(done.sets.single(), type, swedish = false))
     }
 
@@ -106,7 +107,7 @@ class DockTest {
         val set = log(Value.Weight to "10", Value.Reps to "9")
         assertEquals(listOf<String?>("+10", "9"), cells(set, type, swedish = false))
         val done = finished()
-        assertEquals("+10 × 9", setText(best(done)!!, type, swedish = false))
+        assertEquals("+10 × 9", setText(bestSet(done.sets, type)!!, type, swedish = false))
         assertEquals("+10 × 9", setText(done.sets.single(), type, swedish = false))
         assertEquals("+10 × 9", nextTime(done))
     }
@@ -153,6 +154,18 @@ class DockTest {
         assertEquals(45, seconds(WorkoutSet(1), "45"))
         assertEquals(90, seconds(WorkoutSet(1), "130"))
         assertEquals(3723, seconds(WorkoutSet(1, seconds = 3723), ""))
+    }
+
+    /** A past set has no rest to take, so its dock ends on its last value, also under the keypad (WO-25-dock). */
+    @Test
+    fun aPastSetsDockHasNoRestField() {
+        for (type in ExerciseType.entries) {
+            val rest = restField(type)
+            val all = (0..rest).toList()
+            for (keypad in listOf(true, false)) assertEquals(all - rest, dockFieldsShown(type, keypad, past = true), "$type, keypad $keypad")
+            assertEquals(all, dockFieldsShown(type, keypad = true, past = false), "$type")
+            assertEquals(if (type.hasRir()) all - rest else all, dockFieldsShown(type, keypad = false, past = false), "$type")
+        }
     }
 
     /** A rest of 0 is a rest, not a missing one, and only an optional value of 0 is dropped. */
