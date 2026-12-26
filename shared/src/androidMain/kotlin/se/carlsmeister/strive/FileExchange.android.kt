@@ -20,6 +20,9 @@ import se.carlsmeister.strive.data.AppHost
 import se.carlsmeister.strive.data.readPicked
 import java.io.File
 import java.io.InputStream
+import java.util.UUID
+
+private const val DAY_MILLIS = 24 * 60 * 60 * 1_000L
 
 @Composable
 internal actual fun rememberFileExchange(host: AppHost): FileExchange {
@@ -58,12 +61,20 @@ internal fun InputStream.readUpTo(count: Int): ByteArray {
     return bytes.copyOf(size)
 }
 
-private fun Context.share(name: String, bytes: ByteArray, onShared: (() -> Unit)?) {
-    val folder = File(cacheDir, "backup")
-    folder.deleteRecursively()
+/**
+ * [bytes] as a file called [name], which the receiving app shows. In a folder of its own, and kept for a day: that app may read it long after
+ * the share, when a mail is sent or an upload gets its turn. Shares older than that at [now] are cleared from [cache].
+ */
+internal fun fileToShare(cache: File, name: String, bytes: ByteArray, now: Long): File {
+    val shares = File(cache, "backup")
+    shares.listFiles()?.filter { now - it.lastModified() > DAY_MILLIS }?.forEach { it.deleteRecursively() }
+    val folder = File(shares, UUID.randomUUID().toString())
     folder.mkdirs()
-    val file = File(folder, name)
-    file.writeBytes(bytes)
+    return File(folder, name).apply { writeBytes(bytes) }
+}
+
+private fun Context.share(name: String, bytes: ByteArray, onShared: (() -> Unit)?) {
+    val file = fileToShare(cacheDir, name, bytes, System.currentTimeMillis())
     val send = Intent(Intent.ACTION_SEND)
         .setType("application/octet-stream")
         .putExtra(Intent.EXTRA_STREAM, FileProvider.getUriForFile(this, "$packageName.files", file))
