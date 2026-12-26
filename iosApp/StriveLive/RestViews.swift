@@ -237,6 +237,8 @@ private struct RestOver: View {
     var body: some View {
         HStack(spacing: 14) {
             Circle()
+                // Inside its box, as WO-19-ended draws it.
+                .inset(by: size / 12)
                 .strokeBorder(lineWidth: size / 10)
                 .frame(width: size, height: size)
                 .overlay { Glyph(lines: Glyph.check, size: 22) }
