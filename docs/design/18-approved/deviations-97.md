@@ -5,7 +5,10 @@ that owns it. #97 is built in two parts, and this list is part 1's (ADR 0013).
 
 **No board has been compared yet, and the Live Activity has not run on a phone or in a simulator.** The rows are read from the
 code, the boards' markup and `motion.json`. A debug build started with the argument `rest-board` shows the boards' own values. The
-Dynamic Island is compared only in a simulator that has one: Carl's phone, an iPhone 13 Pro Max, does not.
+Dynamic Island can be compared only in a simulator that has one: Carl's phone, an iPhone 13 Pro Max, does not. That was tried on
+2026-12-26 and failed: Xcode 27.3's iOS 27.1 simulator on the Mac used runs only the iPhone Duo, which has a Dynamic Island, and
+refuses the iPhone 16 Pro. On two iPhone Duo devices the first start ended in "Data Migration Failed" with a black screen, and Strive
+was never seen running.
 
 | Board | Element | Difference | Reason | Owner |
 |---|---|---|---|---|
@@ -24,6 +27,6 @@ Dynamic Island is compared only in a simulator that has one: Carl's phone, an iP
 | WO-20-minimal | The whole board | Not checked | iOS shows it only beside a second app's activity | #97 |
 | WO-19-counting, MD-WO-19-counting | The whole board | Not compared yet | The Live Activity has not run on a phone | Carl's phone |
 | WO-19-ended | The whole board | Not compared yet | The Live Activity has not run on a phone | Carl's phone |
-| WO-20-compact, MD-WO-20-compact | The whole board | Not compared yet | The Live Activity has not run in a simulator with a Dynamic Island | #97 |
-| WO-20-expanded | The whole board, but for the buttons | Not compared yet | As WO-20-compact | #97 |
-| WO-20-ended | The whole board | Not compared yet | As WO-20-compact | #97 |
+| WO-20-compact, MD-WO-20-compact | The whole board | Not compared | No simulator tried ever showed Strive running (see above) | #97 |
+| WO-20-expanded | The whole board, but for the buttons | Not compared | As WO-20-compact | #97 |
+| WO-20-ended | The whole board | Not compared | As WO-20-compact | #97 |
