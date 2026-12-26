@@ -1,6 +1,6 @@
 # 0013. The rest's Live Activity
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-26
 - Issue: #97
 
@@ -9,13 +9,16 @@
 The approved boards WO-19 and WO-20 show the running rest on the lock screen and in the Dynamic
 Island. Only a widget extension can draw that: a second program inside the app, with its own
 identifier and its own signature. Strive is signed with a free Apple ID (ADR 0001), and ADR 0001
-says nothing about extensions.
+says nothing about extensions. So #97 began with a spike: the smallest extension, `StriveLive`, and
+a made-up rest of 120 seconds.
 
-So #97 begins with a spike: the smallest extension, `StriveLive`, and a made-up rest of 120
-seconds that the app starts only with the launch argument `rest-spike`. This record holds what
-the spike has answered so far. It is not the finished design.
+The rest already has one owner, `Resting`, which reaches the phone only through `RestAlerts`
+(ADR 0011). ActivityKit, Apple's library for Live Activities, can only be called from Swift. The
+app may be asleep or killed when the rest ends.
 
 ## Options
+
+**What the lock screen gets**
 
 - **The notification alone** (ADR 0011). Costs nothing more. The lock screen says when the rest is
   over, not how much is left.
@@ -24,10 +27,67 @@ the spike has answered so far. It is not the finished design.
 - **A Live Activity with push.** Push needs the Apple Developer Program (ADR 0001), $99 a year, and
   a server to send it. A rest's end is known when it starts, so there is little to send.
 
+**Who starts, changes and ends it**
+
+- **Swift watches the rest itself.** No new interface. The rest then has two readers that decide
+  what the phone shows, and no JVM test reaches the Swift one.
+- **The owner, through `RestAlerts`.** One more interface, from Kotlin to Swift. When to show and
+  when to take down is tested with the owner.
+
+**How it ends with the app asleep or killed**
+
+- **The app ends it at 0:00.** An app that is asleep or killed cannot.
+- **A stale date.** The app gives iOS the end in advance, and the view draws "Rest over" once iOS
+  marks the activity as stale. Apple promises no exact second for that.
+
+**Where its words come from**
+
+- **A string catalogue in the extension.** The app hands over values alone. Strive's text then lives
+  in two places.
+- **Finished words from Kotlin.** One home for text, which `StringsTest` covers. A changed language
+  shows at the next notice.
+
+**All seven boards at once, or in two parts**
+
+- **At once.** The expanded island's − 15 s, + 15 s and Skip run in a process that iOS may have
+  started for that one tap. WO-19-open, a workout open without rest, needs an activity that follows
+  the workout and not the rest. Carl's phone has no Dynamic Island to try the buttons on.
+- **Two parts.** The first shows the running rest and leaves those two out.
+
 ## Decision
 
-**Proposed: a Live Activity without push, drawn by `StriveLive`.** Carl's phone accepts it, so the
-real one is built next.
+**A Live Activity without push, driven by the rest's owner through `RestAlerts` and drawn by the
+extension `StriveLive`.** The spike showed that the free Apple ID signs such an extension and that
+Carl's phone runs it, in Xcode's copy. The notification stays as it was.
+
+- **`RestAlerts` stays the only way to the phone.** `IosRestAlerts` turns each notice into finished
+  words and times, a `LiveRest`, and hands it to the interface `LiveRests`. Swift's `RestActivities`
+  implements that with ActivityKit. The extension only draws, and holds no strings.
+- **One activity at a time.** `RestActivities` updates the one there is, also one that a killed app
+  left, before it starts a new one. It carries the calls out one by one, in order. With a task per
+  call, a Skip could overtake the start before it.
+- **The rest's end is the stale date.** The view draws "Rest over" when iOS marks the activity as
+  stale, and on any redraw after the end.
+- **An end seen in the app takes the activity down at once.** One that came while the app was away
+  is taken down by the new `RestAlerts.tidy()`, which the owner calls when the app is on screen and
+  no rest runs. The other way was for Swift to look for ended activities as the app opens, outside
+  the owner and its tests.
+- **A start that iOS refuses is not tried again** until the app hands the phone a new notice, as when
+  the rest or the next set changes. iOS refuses when Live Activities are off for Strive, when the
+  app is no longer in front, and when the phone has too many. The notification stands alone until
+  then.
+- **The text follows the phone's text size, up to xLarge.** It is the boards' 15, 13 and 34 pt at the
+  default size. The cap is there because iOS may cut an activity above 160 pt. By Apple's type table
+  the lock screen's rows take about 153 pt at the default size, 159 at xLarge and 166 one step
+  above. That is calculated, not measured.
+- **The compact island's countdown has a width for "59:59",** or for "9:59:59" from an hour, since a
+  timer text takes all the width it is offered. It shrinks when iOS offers less.
+- **A tap opens the workout,** through the same `AppHost.opening` as a tap on the notification.
+- **One extension for every Live Activity,** named for Strive and not for the rest.
+- **Two parts.** This record covers part 1, and nothing in it has to be undone for part 2.
+
+A debug build started with the argument `rest-board` shows the boards' own values, so a board can be
+compared with the same rest each time.
 
 ## What the spike found
 
@@ -44,8 +104,8 @@ xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination 'generic
 - Two runs on 2026-12-25 failed with "No Accounts". Xcode had no usable sign-in, so Apple was never
   asked. That was no answer about signing.
 
-**Installs and starts, 2026-12-26: yes, on Carl's iPhone 13 Pro Max,** as he reported it, with the
-build of commit `db890f5`:
+**Installs and starts, 2026-12-26: yes, on Carl's iPhone 13 Pro Max, in Xcode's copy,** as he
+reported it, with the build of commit `db890f5`:
 
 - It installs over the app, the training log is intact, and Strive opens.
 - Live Activities are allowed for the app (`enabled=true`), and exactly one activity shows on the
@@ -54,14 +114,45 @@ build of commit `db890f5`:
   after was not noted.
 - **With Strive swiped away in the app switcher, the one activity stayed, went on counting, and
   its text changed at once at 0:00.**
-- The phone has no Dynamic Island, so the spike says nothing about it.
+- The iPhone 13 Pro Max is a model without a Dynamic Island, so the spike says nothing about the
+  island.
 
 **SideStore's copy: not tested, since no SideStore copy of Strive runs.** ADR 0009 makes that copy
 the daily app, so a yes from Xcode's copy will not settle it.
 
 ## Consequences
 
-- **The extension's identifier, `se.carlsmeister.strive.live`, is not renamed.** Each new one takes
-  one of the free account's 10 App IDs a week (ADR 0001).
-- **Two profiles have to be valid, not one,** and they need not expire on the same day.
-- **Revisit when** the real Live Activity is built: this record is then completed and accepted.
+- **Easier:** a run's own activity (#65) joins `StriveLive` and needs no new identifier.
+- **The extension's identifier, `se.carlsmeister.strive.live`, is not renamed.** It is an App ID of
+  its own, and each new one takes one of the free account's 10 a week (ADR 0001).
+- **The extension's signature lasts 7 days, as the app's does.** Two profiles have to be valid, not
+  one, and they need not expire on the same day.
+- **"Rest over" stays on the lock screen** when the rest ends with the app away, until Strive is
+  opened, Carl swipes it away or iOS removes it.
+- **No automated test covers the Swift code or `iosMain`.** CI builds the iOS app only on pull
+  requests to `main`.
+- **Part 2 of #97 is open and not planned:** the island's − 15 s, + 15 s and Skip, and WO-19-open.
+  Until then the activity follows the rest alone.
+- **Revisit when** part 2 is planned, when a SideStore copy is installed, or when the phone shows
+  that "Rest over" comes late.
+
+### What it changes in older records
+
+- **ADR 0011, `RestAlerts`:** it gains `tidy()`, which does nothing on Android.
+- **ADR 0011, the notice:** it now carries the whole rest, the workout's name and start, and the next
+  set's values, one notice for both phones rather than a second for iOS. So any change to the next
+  set, such as its weight, and any change to the workout's name or start now hands the phone a new
+  notice. On Android that sets the alarm again, with the delay of up to 5 seconds near the end that
+  ADR 0011 describes.
+
+### What is proven, as of 2026-12-26
+
+- **On Carl's phone: the spike alone,** as above. Its lock-screen view was one line of text.
+- **The real Live Activity has not run on a phone or in a simulator.** It is built and signed for a
+  device in the Debug configuration.
+- **Tested on the JVM:** what the owner tells the phone and when, `tidy()` included, with a fake
+  phone, and the words of the next set's line.
+- **Not known:** how any of it looks, since no board has been compared; whether VoiceOver reads a
+  timer's time as it changes; and anything about the Dynamic Island, which Carl's phone cannot show.
+  The differences from the boards that are known from the code are in
+  `docs/design/18-approved/deviations-97.md`.
