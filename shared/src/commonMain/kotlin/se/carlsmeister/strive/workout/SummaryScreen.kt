@@ -6,6 +6,7 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -164,7 +167,9 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
     // After a workout there is no shell whose glass source this screen is in, so it is its own, for the prompt's glass.
     val haze = rememberHazeState()
     val source = if (after) Modifier.hazeSource(haze).background(MaterialTheme.colorScheme.background) else Modifier
-    Column(Modifier.fillMaxSize().then(source).padding(top = padding.calculateTopPadding())) {
+    val focus = LocalFocusManager.current
+    // Return adds a line to the note, so a tap outside it closes the keyboard. A segment or a row consumes its tap, so each clears the focus itself.
+    Column(Modifier.fillMaxSize().then(source).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }.padding(top = padding.calculateTopPadding())) {
         NavBar(if (after || scrolled) workout?.name.orEmpty() else "", back = parent, onBack = onClose, glassed = scrolled) {
             if (after) BarButton(stringResource(Res.string.done), onClose, filled = true) else NavText(stringResource(Res.string.edit), onEdit)
         }
@@ -174,7 +179,7 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
         Column(
             Modifier.verticalScroll(scroll).padding(horizontal = space.s16).padding(top = space.s8, bottom = padding.calculateBottomPadding() + space.s24),
             verticalArrangement = Arrangement.spacedBy(space.s16),
-        ) { Summary(w, last, unit, after, fromTemplate, onCorrect = { correcting = it }) }
+        ) { Summary(w, last, unit, after, fromTemplate, onCorrect = { focus.clearFocus(); correcting = it }) }
     }
     val w = workout ?: return
     correcting?.let { CompositionLocalProvider(LocalGlassSource provides haze) { CorrectTime(w, it, scope) { correcting = null } } }
@@ -206,6 +211,7 @@ internal fun CorrectTime(w: Workout, title: StringResource, scope: CoroutineScop
 private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, unit: WeightUnit, after: Boolean, fromTemplate: Boolean, onCorrect: (StringResource) -> Unit) {
     val sessions = LocalAppGraph.current.sessions
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
     val space = StriveTheme.spacing
     val swedish = Locale.current.language == "sv"
     val start = local(w.startedAt)
@@ -239,7 +245,7 @@ private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, unit: WeightU
     ListGroup(stringResource(Res.string.rpe_question)) {
         // Ten segments leave "10" room for half again its size.
         TextSizeUpTo(1.5f) {
-            Segments((1..10).map { "$it" }, w.rpe?.minus(1), onSelect = { i -> scope.launch { sessions.setRpe(w.id, i?.plus(1)) } })
+            Segments((1..10).map { "$it" }, w.rpe?.minus(1), onSelect = { i -> focus.clearFocus(); scope.launch { sessions.setRpe(w.id, i?.plus(1)) } })
         }
         var note by remember(w.id) { mutableStateOf(w.note) }
         InputField(
@@ -331,12 +337,13 @@ private fun bestLine(e: SessionExercise, last: List<WorkoutSet>?, unit: WeightUn
 @Composable
 private fun ExerciseRow(e: SessionExercise, letter: String?, best: String?, swedish: Boolean) {
     var open by rememberSaveable(e.id) { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     val space = StriveTheme.spacing
     val type = MaterialTheme.typography
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.animateContentSize(if (StriveTheme.reduceMotion) snap() else Motion.calm(IntSize.VisibilityThreshold))) {
         Row(
-            Modifier.listRow({ open = !open }, label = stringResource(if (open) Res.string.collapse else Res.string.expand, e.name)),
+            Modifier.listRow({ focus.clearFocus(); open = !open }, label = stringResource(if (open) Res.string.collapse else Res.string.expand, e.name)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s12),
         ) {
             Column(Modifier.weight(1f)) {
