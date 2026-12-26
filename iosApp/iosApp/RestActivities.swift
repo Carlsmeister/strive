@@ -26,7 +26,7 @@ final class RestActivities: LiveRests {
             await activity.update(content)
         } else {
             // Refused when Live Activities are off for Strive, when the app has left the front, and when the phone has too many.
-            // The notification then stands alone until the notice changes.
+            // The notification then stands alone until the app hands over a new notice.
             _ = try? Activity.request(attributes: RestAttributes(), content: content, pushType: nil)
         }
     }

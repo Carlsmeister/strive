@@ -371,8 +371,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Purpose:** the rest countdown on the lock screen, like the Clock app's timer.
 - **Shows / actions:** workout name, the countdown, the next set ("Next: Bench Press BB · 82,5 × 8"),
   elapsed time.
-- **States:** counting; ended; workout open without rest (if the spike allows; else the activity
-  ends with the rest); not available with a free Apple ID (the notification stands alone).
+- **States:** counting; ended; workout open without rest (part 2 of #97; until then the activity
+  ends with the rest); refused by iOS or turned off (the notification stands alone).
 - **Source:** #17 Q10, decision 33; #97 (a spike decides), split from #43.
 - **Built:** partly, part 1 of #97 (ADR 0013): counting and ended, in `iosApp/StriveLive/RestViews.swift` (RestLockScreen), started
   and ended by `iosApp/iosApp/RestActivities.swift`. Not yet run on a phone. Not built: a workout open without rest (part 2).

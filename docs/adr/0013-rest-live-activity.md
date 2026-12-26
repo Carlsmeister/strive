@@ -64,8 +64,8 @@ Carl's phone runs it, in Xcode's copy. The notification stays as it was.
   words and times, a `LiveRest`, and hands it to the interface `LiveRests`. Swift's `RestActivities`
   implements that with ActivityKit. The extension only draws, and holds no strings.
 - **One activity at a time.** `RestActivities` updates the one there is, also one that a killed app
-  left, before it starts a new one. It carries the calls out one by one, in order. With a task per
-  call, a Skip could overtake the start before it.
+  left, and starts a new one only when there is none. It carries the calls out one by one, in order.
+  With a task per call, a Skip could overtake the start before it.
 - **The rest's end is the stale date.** The view draws "Rest over" when iOS marks the activity as
   stale, and on any redraw after the end.
 - **An end seen in the app takes the activity down at once.** One that came while the app was away

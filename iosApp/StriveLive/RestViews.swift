@@ -18,7 +18,7 @@ private extension RestAttributes.ContentState {
 }
 
 private extension View {
-    /** iOS cuts an activity off at 160 points, which the lock screen's rows pass at text sizes above this one. */
+    /** iOS may cut an activity off at 160 points, which the lock screen's rows pass at text sizes above this one. */
     func restType() -> some View { dynamicTypeSize(...DynamicTypeSize.xLarge) }
 
     /** The island is black in light mode too. */
