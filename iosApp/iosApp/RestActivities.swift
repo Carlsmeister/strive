@@ -25,7 +25,8 @@ final class RestActivities: LiveRests {
         if let activity = running.first(where: { $0.activityState == .active || $0.activityState == .stale }) {
             await activity.update(content)
         } else {
-            // Refused when Live Activities are off for Strive; the notification stands alone then.
+            // Refused when Live Activities are off for Strive, when the app has left the front, and when the phone has too many.
+            // The notification then stands alone until the notice changes.
             _ = try? Activity.request(attributes: RestAttributes(), content: content, pushType: nil)
         }
     }

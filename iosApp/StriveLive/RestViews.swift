@@ -13,8 +13,8 @@ private extension RestAttributes.ContentState {
 
     var countdown: Text { Text(timerInterval: span, countsDown: true) }
 
-    /** The widest text the countdown shows: a timer writes hours from 60 minutes. */
-    var widest: String { endsAt.timeIntervalSince(startedAt) < 3600 ? "59:59" : "9:59:59" }
+    /** The width given to the countdown: a timer writes hours from 60 minutes. A longer one shrinks. */
+    var sample: String { endsAt.timeIntervalSince(startedAt) < 3600 ? "59:59" : "9:59:59" }
 }
 
 private extension View {
@@ -90,7 +90,11 @@ struct RestCompactTrailing: View {
             if context.over {
                 Text(context.state.over).oneLine().foregroundStyle(.strivePrimary)
             } else {
-                FixedTimer(timer: context.state.countdown, widest: context.state.widest).foregroundStyle(.striveTertiary)
+                SampledTimer(timer: context.state.countdown, sample: context.state.sample)
+                    .foregroundStyle(.striveTertiary)
+                    .accessibilityElement()
+                    .accessibilityLabel(context.state.title)
+                    .accessibilityValue(context.state.countdown)
             }
         }
         .font(.subheadline.weight(.semibold))
@@ -187,18 +191,20 @@ private struct WorkoutName: View {
 private struct WorkoutTime: View {
     let startedAt: Date
 
-    var body: some View { FixedTimer(timer: Text(startedAt, style: .timer), widest: "9:59:59") }
+    var body: some View { SampledTimer(timer: Text(startedAt, style: .timer), sample: "9:59:59") }
 }
 
-/** A timer as wide as `widest`, since a timer text takes all the width it is offered. A longer one shrinks to fit. */
-private struct FixedTimer: View {
+/**
+ * A timer no wider than `sample`, since a timer text takes all the width it is offered. Both shrink where there is less room, and a
+ * timer longer than the sample shrinks to fit it.
+ */
+private struct SampledTimer: View {
     let timer: Text
-    let widest: String
+    let sample: String
 
     var body: some View {
-        Text(verbatim: widest)
-            .lineLimit(1)
-            .fixedSize()
+        Text(verbatim: sample)
+            .oneLine()
             .hidden()
             .overlay(alignment: .trailing) { timer.oneLine().multilineTextAlignment(.trailing) }
             .monospacedDigit()
