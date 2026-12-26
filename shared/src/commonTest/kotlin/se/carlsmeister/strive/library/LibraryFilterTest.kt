@@ -74,6 +74,35 @@ class LibraryFilterTest {
         assertEquals(listOf(bench), alternativeChoices(fly.id, "Armar", all, query = "bänk "))
 
     @Test
+    fun anArchivedExerciseIsFoundOnlyBySearching() {
+        val old = exercise("Floor Press BB").copy(archived = true)
+        val oldNo = exercise("Floor Fly DB", mark = Mark.No).copy(archived = true)
+        val some = listOf(old, oldNo)
+        assertEquals(emptyMap(), filter(some, LibraryFilter(query = " ")))
+        assertEquals(emptyMap(), filter(some, LibraryFilter(chip = Chip.Pattern("Horisontell press"))))
+        assertEquals(mapOf(Muscle.Chest to listOf(oldNo, old)), filter(some, LibraryFilter(query = "floor")))
+    }
+
+    @Test
+    fun theSwapAlternativeComesFirst() {
+        val d = exercise("D", pattern = "Armar")
+        val a = exercise("A", mark = Mark.Sub).copy(alternativeId = d.id)
+        val b = exercise("B", mark = Mark.Sub)
+        val c = exercise("C")
+        assertEquals(listOf(d, b), alternatives(listOf(a, b, c, d), a))
+        val same = exercise("D", mark = Mark.Sub)
+        assertEquals(listOf(same, b), alternatives(listOf(a, b, c, same), a))
+        assertEquals(listOf(b), alternatives(listOf(a, b, c), a))
+    }
+
+    @Test
+    fun exercisesWithoutAPatternAreNoAlternatives() {
+        val one = exercise("One", pattern = "", mark = Mark.Sub)
+        val two = exercise("Two", pattern = "", mark = Mark.Sub)
+        assertEquals(emptyList(), alternatives(listOf(one, two), one))
+    }
+
+    @Test
     fun theFilterSurvivesSavingAndRestoring() {
         val scope = SaverScope { true }
         for (f in listOf(

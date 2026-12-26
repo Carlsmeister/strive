@@ -371,4 +371,11 @@
     <string name="delete_exercise_line">%1$s is in no workout, so it can be deleted.</string>
     <string name="delete_named">Delete %1$s?</string>
     <string name="cannot_be_undone">This cannot be undone.</string>
+    <string name="new_short">New</string>
+    <string name="created_by_you">Created by you</string>
+    <string name="per_side_short">per side</string>
+    <string name="archived">Archived</string>
+    <string name="archived_hidden">Archived · hidden from the library</string>
+    <string name="archived_line">Its history stays. Restore puts it back in the library and the picker.</string>
+    <string name="restore">Restore</string>
 </resources>

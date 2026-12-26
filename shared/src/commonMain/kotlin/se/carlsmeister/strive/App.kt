@@ -391,7 +391,8 @@ private fun TabsScreen(
                                     )
                                 }
                                 Library -> LibraryScreen(padding, stringResource(Res.string.tab_plan), onOpen = { stack += ExerciseDetail(it) }, onBack = { stack.pop() })
-                                is ExerciseDetail -> ExerciseScreen(screen.id, padding, stringResource(Res.string.library), onBack = { stack.pop() })
+                                is ExerciseDetail -> ExerciseScreen(screen.id, padding, stringResource(Res.string.library), onBack = { stack.pop() },
+                                    onDeleted = { if (stack.last() == screen) stack.pop() })
                                 History -> HistoryScreen(padding, stringResource(Res.string.tab_you), onOpen = { stack += SessionDetail(it) }, onBack = { stack.pop() }, onStart = onStartWorkout)
                                 // Never null here: the button that leads here needs it too.
                                 Export -> LocalFiles.current?.let { files -> ExportScreen(padding, stringResource(Res.string.tab_you), files, onBack = { stack.pop() }) }

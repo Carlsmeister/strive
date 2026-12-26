@@ -51,7 +51,8 @@ internal val LibraryFilterSaver = listSaver<LibraryFilter, Any>(
 
 /**
  * The library's sections: exercises grouped by primary muscle in [Muscle] order, A–Ö within each. Without a search or a
- * category chip it lists strength only; a search reaches every category.
+ * category chip it lists strength only; a search reaches every category. An archived exercise is listed only by a search, which finds it
+ * whatever its mark.
  */
 internal fun filter(exercises: List<Exercise>, f: LibraryFilter): Map<Muscle, List<Exercise>> {
     val query = f.query.trim()
@@ -65,11 +66,19 @@ internal fun filter(exercises: List<Exercise>, f: LibraryFilter): Map<Muscle, Li
         }
         .filter { it.matches(query) }
         .filter { f.equipment.isEmpty() || it.equipment in f.equipment }
-        .filter { it.mark in f.marks }
+        .filter { if (it.archived) query.isNotEmpty() else it.mark in f.marks }
         .sortedBy { it.name.lowercase() }
         .groupBy { it.primary }
         .let { groups -> Muscle.entries.mapNotNull { m -> groups[m]?.let { m to it } }.toMap() }
 }
+
+/**
+ * What to do instead of [to], from [all]: its own alternative first, whatever either is marked, then the exercises marked Swap with its
+ * pattern. Without a pattern it has only its own.
+ */
+internal fun alternatives(all: List<Exercise>, to: Exercise): List<Exercise> = all
+    .filter { it.id != to.id && (it.id == to.alternativeId || (it.mark == Mark.Sub && to.pattern.isNotEmpty() && it.pattern == to.pattern)) }
+    .sortedBy { it.id != to.alternativeId }
 
 /** What the exercise [id] can have as its alternative: the others [query] finds, those with its [pattern] first, A–Ö within each. */
 internal fun alternativeChoices(id: Long?, pattern: String, exercises: List<Exercise>, query: String): List<Exercise> =

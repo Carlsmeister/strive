@@ -371,4 +371,11 @@
     <string name="delete_exercise_line">%1$s finns inte i något pass och kan tas bort.</string>
     <string name="delete_named">Ta bort %1$s?</string>
     <string name="cannot_be_undone">Det går inte att ångra.</string>
+    <string name="new_short">Ny</string>
+    <string name="created_by_you">Skapade av dig</string>
+    <string name="per_side_short">per sida</string>
+    <string name="archived">Arkiverad</string>
+    <string name="archived_hidden">Arkiverad · dold i biblioteket</string>
+    <string name="archived_line">Historiken finns kvar. Återställ lägger tillbaka den i biblioteket och övningsväljaren.</string>
+    <string name="restore">Återställ</string>
 </resources>

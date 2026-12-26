@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,8 +41,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.Category
 import se.carlsmeister.strive.data.Exercise
@@ -51,69 +52,87 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.ShapeFull
+import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
-import se.carlsmeister.strive.ui.BackLabel
 import se.carlsmeister.strive.ui.HeaderSheet
+import se.carlsmeister.strive.ui.NavBar
+import se.carlsmeister.strive.ui.NavText
+import se.carlsmeister.strive.ui.RoundButton
+import se.carlsmeister.strive.ui.RoundKind
 import se.carlsmeister.strive.workout.Btn
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.add_count
 import strive.shared.generated.resources.add_exercises
+import strive.shared.generated.resources.archived
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.chip_conditioning
 import strive.shared.generated.resources.chip_mobility
+import strive.shared.generated.resources.created_by_you
 import strive.shared.generated.resources.done
 import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.filter
 import strive.shared.generated.resources.in_my_programmes
 import strive.shared.generated.resources.library
+import strive.shared.generated.resources.new_exercise
+import strive.shared.generated.resources.new_short
 import strive.shared.generated.resources.no_match
+import strive.shared.generated.resources.per_side_short
 import strive.shared.generated.resources.search
 import strive.shared.generated.resources.swap_exercise
 import strive.shared.generated.resources.alternatives
 import strive.shared.generated.resources.superset_count
 
 /**
- * The exercise library (#17 L1): one list with a sticky heading per muscle, search, pattern chips and a filter sheet. Given [pick] it
- * is the add-exercise picker (Q19): rows tick in the order tapped, and the bar at the bottom hands them over with Lägg till, or as one
- * superset with Superset given [onSuperset] (queue item 7). Given [swapFor] as well it swaps that exercise (Q8): one tap picks, and
- * the exercises marked Byt (SUB) with the same movement pattern come first. [parent] names the screen back goes to; the picker has
- * none, as it ends in Avbryt.
+ * The exercise library (#17 L1): one list with a sticky heading per muscle, search, pattern chips, a filter sheet and + for a new
+ * exercise. Given [pick] it is the add-exercise picker (Q19): rows tick in the order tapped, and the bar at the bottom hands them over
+ * with Add, or as one superset with Superset given [onSuperset] (queue item 7); an exercise made with New is ticked and stands first
+ * (EX-03-created). Given [swapFor] as well it swaps that exercise (Q8): one tap picks, and its swap alternative comes first, then the
+ * exercises marked Swap with the same pattern. [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Long) -> Unit, onBack: () -> Unit, pick: ((List<Long>) -> Unit)? = null,
                            swapFor: Long? = null, onSuperset: ((List<Long>) -> Unit)? = null) {
     var picked by rememberSaveable { mutableStateOf(listOf<Long>()) }
-    // Null until the first read, so the saved scroll position is not spent on an empty list.
-    val all by LocalAppGraph.current.exercises.all().collectAsState(null)
+    var created by rememberSaveable { mutableStateOf(listOf<Long>()) }
+    val graph = LocalAppGraph.current
+    // Null until the first read, so the saved scroll position is not spent on an empty list. One read gives the list and the exercise being
+    // swapped, which may be archived: read apart, the alternatives could come after the list and stand above where it is scrolled to.
+    val library by remember { graph.exercises.library() }.collectAsState(null)
+    val all = remember(library) { if (pick == null) library else library?.filterNot { it.archived } }
     var filter by rememberSaveable(stateSaver = LibraryFilterSaver) { mutableStateOf(LibraryFilter()) }
     var sheet by remember { mutableStateOf(false) }
+    var form by remember { mutableStateOf(false) }
     val sections = remember(all, filter) { all?.let { filter(it, filter) } }
+    val mine = created.mapNotNull { id -> all?.firstOrNull { it.id == id } }
     val list = rememberLazyListState()
     // A new filter starts at the top; a plain scroll would be undone by the list following the old first row's key.
     fun change(f: LibraryFilter) {
         filter = f
         list.requestScrollToItem(0)
     }
+    // Once the list has the new exercise, which may be after the form has closed.
+    LaunchedEffect(mine.size) { if (mine.isNotEmpty()) list.requestScrollToItem(0) }
+    fun toggle(id: Long) { picked = if (id in picked) picked - id else picked + id }
     val space = StriveTheme.spacing
     val direction = LocalLayoutDirection.current
     val sides = Modifier.padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
 
     val picking = pick != null && swapFor == null && picked.isNotEmpty()
-    // In a tab the shell's source is this screen; the picker routes have none, so the screen is its own, for the filter sheet's glass.
+    // In a tab the shell's source is this screen; the picker routes have none, so the screen is its own, for the sheets' glass.
     val own = rememberHazeState()
     val shell = LocalGlassSource.current
     Box(Modifier.fillMaxSize().then(if (shell == null) Modifier.hazeSource(own).background(MaterialTheme.colorScheme.background) else Modifier)) {
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).then(sides)) {
             if (pick == null) {
-                parent?.let { BackLabel(it, onBack, Modifier.padding(start = space.s8)) }
+                NavBar("", back = parent, onBack = onBack) {
+                    RoundButton(StriveIcons.Plus, stringResource(Res.string.new_exercise), { form = true }, kind = RoundKind.Teal)
+                }
                 Text(stringResource(Res.string.library), Modifier.padding(horizontal = space.s16), style = MaterialTheme.typography.headlineMedium)
             } else {
-                // Avbryt and the title, as queue item 7 draws the picker; Lägg till lives in the bar at the bottom.
-                Box(Modifier.fillMaxWidth().padding(horizontal = space.s8), contentAlignment = Alignment.Center) {
-                    TextButton(onBack, Modifier.align(Alignment.CenterStart)) { Text(stringResource(Res.string.cancel)) }
-                    Text(stringResource(if (swapFor != null) Res.string.swap_exercise else Res.string.add_exercises),
-                        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                NavBar(stringResource(if (swapFor != null) Res.string.swap_exercise else Res.string.add_exercises),
+                    cancel = stringResource(Res.string.cancel), onBack = onBack) {
+                    if (swapFor == null) NavText(stringResource(Res.string.new_short), { form = true })
                 }
             }
             Row(Modifier.padding(horizontal = space.s16, vertical = space.s8), verticalAlignment = Alignment.CenterVertically,
@@ -129,28 +148,24 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
             if (sections.isEmpty()) {
                 Text(stringResource(Res.string.no_match), Modifier.padding(space.s16), style = MaterialTheme.typography.bodyLarge)
             }
-            val swapped = all?.firstOrNull { it.id == swapFor }
-            val alternatives = swapped?.let { x -> all.orEmpty().filter { it.mark == Mark.Sub && it.pattern == x.pattern && it.id != x.id } }.orEmpty()
+            val swapped = library?.firstOrNull { it.id == swapFor }
+            val suggested = swapped?.let { alternatives(all.orEmpty(), it) }.orEmpty()
             LazyColumn(Modifier.fillMaxSize(), list,
                 contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + if (picking) StriveTheme.sizes.touch + space.s32 else 0.dp)) {
-                if (alternatives.isNotEmpty() && pick != null) {
-                    stickyHeader(key = "alternatives") {
-                        Text(stringResource(Res.string.alternatives),
-                            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = space.s16, vertical = space.s8),
-                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    }
-                    items(alternatives, key = { "a${it.id}" }) { e -> ExerciseRow(e, picked = null) { pick(listOf(e.id)) } }
+                if (mine.isNotEmpty()) {
+                    stickyHeader(key = "created") { Heading(Res.string.created_by_you) }
+                    items(mine, key = { "c${it.id}" }) { e -> ExerciseRow(e, picked = e.id in picked, created = true) { toggle(e.id) } }
+                }
+                if (suggested.isNotEmpty() && pick != null) {
+                    stickyHeader(key = "alternatives") { Heading(Res.string.alternatives) }
+                    items(suggested, key = { "a${it.id}" }) { e -> ExerciseRow(e, picked = null) { pick(listOf(e.id)) } }
                 }
                 for ((muscle, exercises) in sections) {
-                    stickyHeader(key = muscle) {
-                        Text(stringResource(muscle.label),
-                            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = space.s16, vertical = space.s8),
-                            style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                    }
+                    stickyHeader(key = muscle) { Heading(muscle.label) }
                     items(exercises, key = { it.id }) { e ->
                         if (pick == null) ExerciseRow(e, picked = null) { onOpen(e.id) }
                         else if (swapFor != null) ExerciseRow(e, picked = null) { pick(listOf(e.id)) }
-                        else ExerciseRow(e, picked = e.id in picked) { picked = if (e.id in picked) picked - e.id else picked + e.id }
+                        else ExerciseRow(e, picked = e.id in picked) { toggle(e.id) }
                     }
                 }
             }
@@ -171,10 +186,25 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
             }
         }
     }
-    if (sheet) CompositionLocalProvider(LocalGlassSource provides (shell ?: own)) {
-        FilterSheet(filter, onChange = ::change, onDone = { sheet = false })
+    CompositionLocalProvider(LocalGlassSource provides (shell ?: own)) {
+        if (sheet) FilterSheet(filter, onChange = ::change, onDone = { sheet = false })
+        if (form) ExerciseForm(null, onDismiss = { form = false }, onSaved = { id ->
+            form = false
+            if (pick != null) {
+                picked += id
+                created += id
+            }
+        })
     }
 }
+
+@Composable
+private fun Heading(title: StringResource) = Text(
+    stringResource(title),
+    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+        .padding(horizontal = StriveTheme.spacing.s16, vertical = StriveTheme.spacing.s8),
+    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+)
 
 @Composable
 private fun Chips(selected: Chip?, onTap: (Chip) -> Unit) {
@@ -190,8 +220,9 @@ private fun Chips(selected: Chip?, onTap: (Chip) -> Unit) {
     }
 }
 
+/** One exercise. [created] is a row under "Created by you", which says it is new and whether it is done per side. */
 @Composable
-private fun ExerciseRow(exercise: Exercise, picked: Boolean?, onClick: () -> Unit) {
+private fun ExerciseRow(exercise: Exercise, picked: Boolean?, created: Boolean = false, onClick: () -> Unit) {
     val space = StriveTheme.spacing
     Row(Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch).clickable(onClick = onClick).padding(horizontal = space.s16, vertical = space.s8),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space.s8)) {
@@ -199,11 +230,14 @@ private fun ExerciseRow(exercise: Exercise, picked: Boolean?, onClick: () -> Uni
             Text(exercise.name, style = MaterialTheme.typography.bodyLarge)
             val pattern = Patterns[exercise.pattern]?.let { stringResource(it) } ?: exercise.pattern
             val equipment = Equipment[exercise.equipment]?.let { stringResource(it) } ?: exercise.equipment
-            Text("$pattern · $equipment", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val side = if (created && exercise.perSide) stringResource(Res.string.per_side_short) else ""
+            val line = listOf(pattern, equipment, side).filter { it.isNotEmpty() }.joinToString(" · ")
+            if (line.isNotEmpty()) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        // Unmarked exercises have no badge (#17 choice 11).
-        exercise.mark?.let {
-            Text(stringResource(it.label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
+        // An unmarked exercise that is neither new nor archived has no badge (#17 choice 11).
+        val badge = if (created) Res.string.new_short else if (exercise.archived) Res.string.archived else exercise.mark?.label
+        badge?.let {
+            Text(stringResource(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small).padding(horizontal = space.s8))
         }
         // A choice gets a checkmark (#16, Lists and tables).
