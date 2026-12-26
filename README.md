@@ -20,8 +20,8 @@ and not yet run on a phone.
 The rest timer is rebuilt (#43, ADR 0011): one owner keeps the rest when the workout is minimised or
 the app is killed, and on both phones a notification says when it is over. Not yet run on a phone.
 On iPhone the running rest is also a Live Activity, on the lock screen and in the Dynamic Island (#97,
-ADR 0013). A spike of it ran on Carl's iPhone 13 Pro Max on 2026-12-26. The real one is built and
-signed, and has not run on a phone or in a simulator.
+ADR 0013). It ran on Carl's iPhone 13 Pro Max on 2026-12-26 and counted down, but did not say when the
+rest was over. The fix for that is built and signed, and has not run on a phone or in a simulator.
 The summary, a past workout's page and History are rebuilt to their boards (#59): best sets against
 last time, start and end times that can be corrected, and weeks with segments. A past workout can be
 edited, repeated and deleted; an edit is a copy until Done (ADR 0012). Its flow and shot tests ran in the
