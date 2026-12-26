@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import se.carlsmeister.strive.data.ExerciseType
 import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.Rest
 import se.carlsmeister.strive.data.Sessions
@@ -441,6 +442,66 @@ class RestingTest {
         val notice = s.alerts.shown.single()
         assertEquals(120_000, notice.endsAt)
         assertFalse(notice.free)
+    }
+
+    @Test
+    fun theNoticeCarriesTheWorkoutAndTheNextSetsPlan() = runTest {
+        val s = restingSetup()
+        s.at(10_000) // so the rest's start is not the workout's
+        s.log(1)
+        val notice = s.alerts.shown.single()
+        assertEquals(Rest(10_000, 120, s.bench().sets[0].id), notice.rest)
+        assertEquals("Pass", notice.workout)
+        assertEquals(0, notice.workoutStartedAt)
+        assertEquals(Planned(s.bench().sets[1], ExerciseType.WeightReps), notice.planned)
+    }
+
+    @Test
+    fun thePhoneFollowsAChangedAndASkippedRest() = runTest {
+        val s = restingSetup(visible = true)
+        s.log(1)
+        s.at(30_000)
+        s.resting.change(135)
+        runCurrent()
+        assertEquals(Rest(0, 135, s.bench().sets[0].id), s.alerts.shown.last().rest)
+        assertEquals(0, s.alerts.cleared)
+        s.resting.skip()
+        runCurrent()
+        assertEquals(1, s.alerts.cleared)
+    }
+
+    @Test
+    fun aRestThatRanOutOffScreenIsTidiedOnceTheAppIsBack() = runTest {
+        val s = restingSetup(visible = false)
+        s.log(1)
+        s.at(125_000)
+        assertNull(s.resting.running.value)
+        assertEquals(0, s.alerts.tidied) // "Rest over" stays while nobody has seen it
+        s.resting.visible = true
+        runCurrent()
+        assertTrue(s.alerts.tidied > 0)
+        assertEquals(0, s.alerts.cleared)
+    }
+
+    @Test
+    fun aRestThatRanOutWhileTheAppWasKilledIsTidiedAtStart() = runTest {
+        val s = killed()
+        s.at(130_000)
+        s.resting.visible = true
+        s.resting.resume()
+        runCurrent()
+        assertTrue(s.alerts.tidied > 0)
+    }
+
+    @Test
+    fun aRunningRestIsNotTidied() = runTest {
+        val s = restingSetup(visible = false)
+        s.log(1)
+        s.at(30_000)
+        s.resting.visible = true
+        s.at(60_000)
+        assertNotNull(s.resting.running.value)
+        assertEquals(0, s.alerts.tidied)
     }
 
     @Test

@@ -315,6 +315,9 @@
     <string name="rest_over_set">Vilan är slut. Set %1$d är ditt.</string>
     <string name="rest_over">Vilan är slut.</string>
     <string name="rest_channel_over">Vilan slut</string>
+    <string name="activity_elapsed">har gått</string>
+    <string name="activity_of">av %1$s</string>
+    <string name="activity_set">%1$s · set %2$d</string>
     <string name="notif_title">Få en signal när vilan är slut</string>
     <string name="notif_body">Även med telefonen låst. Strive meddelar bara om vila.</string>
     <string name="notif_allow">Tillåt notiser</string>
