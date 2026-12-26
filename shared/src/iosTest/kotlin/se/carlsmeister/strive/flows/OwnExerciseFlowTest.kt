@@ -247,6 +247,32 @@ class OwnExerciseFlowTest {
     }
 
     @Test
+    fun aSearchInThePickerLeavesOutAnArchivedExercise() = flow { graph ->
+        graph.exercises.setArchived(graph.named(Bench).single().id, true)
+        tapIcon(Res.string.tab_start)
+        tapIcon(Res.string.bubble_empty_desc)
+        tap(Res.string.add_exercises)
+        see(button("Bench Press DB"))
+        search(Bench)
+        // Its name holds the search's words, and it stands too far down to show before the search.
+        see(button("Close Grip Bench Press BB"))
+        assertEquals(false, shows(button(Bench)))
+    }
+
+    /** A second page would stay, empty, after the exercise is deleted from the first. */
+    @Test
+    fun twoTapsOnARowOpenOneExercise() = flow {
+        openLibrary()
+        waitForIdle()
+        mainClock.autoAdvance = false
+        onNode(button(Bench)).performTouchInput { click(); click() }
+        mainClock.autoAdvance = true
+        tap(hasTestTag("back") and hasText(getString(Res.string.library)))
+        // The library's own back label: from a second page it would read "Library" again.
+        see(hasTestTag("back") and hasText(getString(Res.string.tab_plan)))
+    }
+
+    @Test
     fun anUnusedExerciseIsDeletedAfterAsking() = flow { graph ->
         openLibrary()
         tapIcon(Res.string.new_exercise)

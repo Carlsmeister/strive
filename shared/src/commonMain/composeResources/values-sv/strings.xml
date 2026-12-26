@@ -376,6 +376,6 @@
     <string name="per_side_short">per sida</string>
     <string name="archived">Arkiverad</string>
     <string name="archived_hidden">Arkiverad · dold i biblioteket</string>
-    <string name="archived_line">Historiken finns kvar. Återställ lägger tillbaka den i biblioteket och övningsväljaren.</string>
+    <string name="archived_line">Historiken finns kvar. Återställ lägger tillbaka övningen i biblioteket och övningsväljaren.</string>
     <string name="restore">Återställ</string>
 </resources>

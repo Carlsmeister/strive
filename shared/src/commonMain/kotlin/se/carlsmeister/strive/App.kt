@@ -390,7 +390,9 @@ private fun TabsScreen(
                                         backup = if (screen.tab == Tab.You && screen.depth == 1) LocalBackup.current else null,
                                     )
                                 }
-                                Library -> LibraryScreen(padding, stringResource(Res.string.tab_plan), onOpen = { stack += ExerciseDetail(it) }, onBack = { stack.pop() })
+                                // Pushed once, however fast the taps come: a second page would stay, empty, after its exercise is deleted.
+                                Library -> LibraryScreen(padding, stringResource(Res.string.tab_plan),
+                                    onOpen = { if (stack.last() == screen) stack += ExerciseDetail(it) }, onBack = { stack.pop() })
                                 is ExerciseDetail -> ExerciseScreen(screen.id, padding, stringResource(Res.string.library), onBack = { stack.pop() },
                                     onDeleted = { if (stack.last() == screen) stack.pop() })
                                 History -> HistoryScreen(padding, stringResource(Res.string.tab_you), onOpen = { stack += SessionDetail(it) }, onBack = { stack.pop() }, onStart = onStartWorkout)
