@@ -1,4 +1,3 @@
-import ActivityKit
 import SwiftUI
 import WidgetKit
 
@@ -10,25 +9,25 @@ struct StriveLiveBundle: WidgetBundle {
 }
 
 struct RestLiveActivity: Widget {
+    /** The app opens the workout on any URL. */
+    private let workout = URL(string: "strive://workout")
+
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RestAttributes.self) { context in
-            text(context)
+            RestLockScreen(context: context).widgetURL(workout)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.center) { text(context) }
+                DynamicIslandExpandedRegion(.leading) { RestExpandedLeading(context: context) }
+                DynamicIslandExpandedRegion(.trailing) { RestExpandedTrailing(context: context) }
+                DynamicIslandExpandedRegion(.bottom) { RestExpandedBottom(context: context) }
             } compactLeading: {
-                text(context)
+                RestCompactLeading(context: context)
             } compactTrailing: {
-                text(context)
+                RestCompactTrailing(context: context)
             } minimal: {
-                text(context)
+                RestMinimal(context: context)
             }
+            .widgetURL(workout)
         }
-    }
-
-    private func text(_ context: ActivityViewContext<RestAttributes>) -> Text {
-        context.isStale
-            ? Text("Rest over (spike)")
-            : Text(timerInterval: context.state.startedAt...context.state.endsAt, countsDown: true)
     }
 }

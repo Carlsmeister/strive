@@ -1,51 +1,51 @@
-import ActivityKit
 import SwiftUI
 import Shared
 
 @main
 struct iOSApp: App {
+    private let rests = RestActivities()
+
+    #if DEBUG
+    private static let staged = ProcessInfo.processInfo.arguments.contains("rest-board")
     @Environment(\.scenePhase) private var scenePhase
-    @State private var restSpikeRan = false
+    @State private var boardShown = false
+    #endif
 
     init() {
         MainViewControllerKt.listenForRestTaps()
+        #if DEBUG
+        // The rest's owner would end what the board shows.
+        if Self.staged { return }
+        #endif
+        MainViewControllerKt.showRestsOn(live: rests)
     }
 
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .onOpenURL { _ in MainViewControllerKt.openWorkout() }
         }
+        #if DEBUG
+        // iOS starts an activity only while the app is in front.
         .onChange(of: scenePhase, initial: true) { _, phase in
-            guard phase == .active, !restSpikeRan,
-                  ProcessInfo.processInfo.arguments.contains("rest-spike") else { return }
-            restSpikeRan = true
-            Task { await startRestSpike() }
+            guard Self.staged, phase == .active, !boardShown else { return }
+            boardShown = true
+            rests.show(rest: .board)
         }
+        #endif
     }
 }
 
-// shortcut: starts a made-up rest by launch argument, until the real rest starts the activity (#97).
-private func startRestSpike() async {
-    // An activity from an earlier try would be mistaken for this one.
-    for activity in Activity<RestAttributes>.activities {
-        await activity.end(nil, dismissalPolicy: .immediate)
-    }
-    let enabled = ActivityAuthorizationInfo().areActivitiesEnabled
-    let startedAt = Date()
-    let endsAt = startedAt.addingTimeInterval(120)
-    do {
-        let activity = try Activity.request(
-            attributes: RestAttributes(),
-            content: ActivityContent(
-                state: RestAttributes.ContentState(startedAt: startedAt, endsAt: endsAt),
-                staleDate: endsAt
-            ),
-            pushType: nil
+#if DEBUG
+private extension LiveRest {
+    /** The rest the boards WO-19 and WO-20 draw. */
+    static var board: LiveRest {
+        let now = Date().timeIntervalSince1970
+        return LiveRest(
+            startedAt: now - 17, endsAt: now + 103, title: "Rest", over: "Rest over", length: "of 2:00",
+            workout: "Push A", workoutStartedAt: now - 1453, elapsed: "elapsed",
+            nextLabel: "Next:", next: "Bench Press BB · 82.5 × 8", nextOver: "Bench Press BB · set 2"
         )
-        print("rest-spike: enabled=\(enabled) id=\(activity.id)")
-    } catch {
-        print("rest-spike: enabled=\(enabled) error=\(String(reflecting: error))")
     }
-    // Output that does not go to a terminal is buffered, and swiping the app away would lose the line.
-    fflush(stdout)
 }
+#endif
