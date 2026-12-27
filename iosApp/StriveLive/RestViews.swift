@@ -4,7 +4,7 @@ import WidgetKit
 typealias RestContext = ActivityViewContext<RestAttributes>
 
 private extension RestContext {
-    /** May turn true late, or not until the app opens: iOS picks when to draw again. What stands until then must hold after the end too. */
+    /** May turn true late, or not until the app opens: iOS picks when to draw again (ADR 0013). */
     var over: Bool { isStale || state.endsAt <= .now }
 }
 
@@ -13,12 +13,6 @@ private extension RestAttributes.ContentState {
     var span: ClosedRange<Date> { min(startedAt, endsAt)...endsAt }
 
     var countdown: Text { Text(timerInterval: span, countsDown: true) }
-
-    /** "Rest over in 43 seconds", then "Rest over 5 seconds ago": it passes the end without a new drawing. */
-    var ending: Text {
-        Text(over) + Text(verbatim: " ")
-            + Text(.currentDate, format: .reference(to: endsAt, allowedFields: [.second, .minute, .hour], maxFieldCount: 1))
-    }
 
     /** The width given to the countdown: a timer writes hours from 60 minutes. A longer one shrinks. */
     var sample: String { endsAt.timeIntervalSince(startedAt) < 3600 ? "59:59" : "9:59:59" }
@@ -32,15 +26,50 @@ private extension View {
     func onIsland() -> some View { restType().environment(\.colorScheme, .dark) }
 
     func oneLine() -> some View { lineLimit(1).minimumScaleFactor(0.5) }
+
+    /**
+     * Lays `ended` over this view from `end` on, with no new drawing by iOS or the app: both are always there, and the mask fills by
+     * itself. The bar's track lets about a third through before its start in dark mode, so six masks are what hides `ended` until then.
+     * VoiceOver reads only what lies under.
+     */
+    func covered(from end: Date, on card: Color, by ended: some View) -> some View {
+        let mask = EndMask(end: end)
+        return overlay {
+            ended
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(card)
+                .mask { mask }.mask { mask }.mask { mask }.mask { mask }.mask { mask }.mask { mask }
+                .accessibilityHidden(true)
+        }
+    }
 }
 
-/** WO-19-counting and WO-19-ended. */
+/** A system bar, stretched over the card, that fills in the half second after `end`. Only the system's own moves without the app. */
+private struct EndMask: View {
+    let end: Date
+
+    var body: some View {
+        ProgressView(timerInterval: end...end.addingTimeInterval(0.5), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+            .progressViewStyle(.linear)
+            .tint(.white)
+            .scaleEffect(x: 1.1, y: 100)
+    }
+}
+
+/** WO-19-counting, and WO-19-ended over it from the rest's end. */
 struct RestLockScreen: View {
     let context: RestContext
 
     var body: some View {
+        card(over: context.over)
+            .covered(from: context.state.endsAt, on: .striveCard, by: card(over: true))
+            .activityBackgroundTint(.striveCard)
+            .restType()
+    }
+
+    private func card(over: Bool) -> some View {
         let state = context.state
-        VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 WorkoutName(name: state.workout)
                 Spacer(minLength: 0)
@@ -49,25 +78,19 @@ struct RestLockScreen: View {
                     Text(state.elapsed)
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.striveOnSurfaceVariant)
                 .layoutPriority(1)
             }
-            if context.over {
-                RestOver(over: state.over, size: 52)
-            } else {
-                HStack(spacing: 14) {
-                    Ring(state: state, size: 52).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) {
-                        state.ending.font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).oneLine()
-                        BigCountdown(state: state)
-                    }
+            RestRow(state: state, over: over, size: 52) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(state.title).font(.subheadline.weight(.semibold)).foregroundStyle(.striveOnSurfaceVariant)
+                    BigCountdown(state: state)
                 }
             }
-            NextLine(context: context, label: .secondary, set: .primary)
+            NextLine(state: state, over: over, label: .striveOnSurfaceVariant, set: .primary)
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 16)
-        .restType()
     }
 }
 
@@ -156,24 +179,25 @@ struct RestExpandedBottom: View {
     let context: RestContext
 
     var body: some View {
+        rows(over: context.over).covered(from: context.state.endsAt, on: .black, by: rows(over: true)).onIsland()
+    }
+
+    private func rows(over: Bool) -> some View {
         let state = context.state
-        VStack(alignment: .leading, spacing: 10) {
-            if context.over {
-                RestOver(over: state.over, size: 48)
-            } else {
-                HStack(spacing: 14) {
-                    Ring(state: state, size: 48).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 0) {
-                        state.ending.font(.footnote).foregroundStyle(.white.opacity(0.7)).oneLine()
-                        BigCountdown(state: state).foregroundStyle(.striveTertiary)
-                    }
-                    Text(state.length).font(.footnote).foregroundStyle(.white.opacity(0.7)).layoutPriority(1)
+        return VStack(alignment: .leading, spacing: 10) {
+            RestRow(state: state, over: over, size: 48) {
+                BigCountdown(state: state).foregroundStyle(.striveTertiary)
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(state.title)
+                    Text(state.length)
                 }
+                .font(.footnote)
+                .foregroundStyle(.white.opacity(0.7))
+                .layoutPriority(1)
             }
-            NextLine(context: context, label: .white.opacity(0.85), set: .white.opacity(0.85))
+            NextLine(state: state, over: over, label: .white.opacity(0.85), set: .white.opacity(0.85))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onIsland()
     }
 }
 
@@ -234,6 +258,27 @@ private struct Ring: View {
     }
 }
 
+/** The ring with `counting` beside it, or the check in the same space, so that nothing else on the card moves at the rest's end. */
+private struct RestRow<Counting: View>: View {
+    let state: RestAttributes.ContentState
+    let over: Bool
+    let size: CGFloat
+    @ViewBuilder let counting: Counting
+
+    var body: some View {
+        let running = HStack(spacing: 14) {
+            Ring(state: state, size: size).accessibilityHidden(true)
+            counting
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if over {
+            running.hidden().overlay(alignment: .leading) { RestOver(over: state.over, size: size) }
+        } else {
+            running
+        }
+    }
+}
+
 private struct RestOver: View {
     let over: String
     let size: CGFloat
@@ -255,13 +300,14 @@ private struct RestOver: View {
 
 /** The next set; nothing when none is left. */
 private struct NextLine: View {
-    let context: RestContext
+    let state: RestAttributes.ContentState
+    let over: Bool
     let label: Color
     let set: Color
 
     var body: some View {
-        if let next = context.over ? context.state.nextOver : context.state.next {
-            (Text(context.state.nextLabel).foregroundStyle(label) + Text(verbatim: " " + next).foregroundStyle(set))
+        if let next = over ? state.nextOver : state.next {
+            (Text(state.nextLabel).foregroundStyle(label) + Text(verbatim: " " + next).foregroundStyle(set))
                 .font(.subheadline)
                 .lineLimit(1)
                 // A long exercise name gives way before the set's values, which come last.
