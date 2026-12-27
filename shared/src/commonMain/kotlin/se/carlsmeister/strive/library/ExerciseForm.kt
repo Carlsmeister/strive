@@ -162,6 +162,7 @@ internal fun ExerciseForm(exercise: Exercise?, onDismiss: () -> Unit, onSaved: (
             when (inner) {
                 // Return adds a line to the instructions, so a tap outside them closes the keyboard.
                 // A switch, a segment or a tappable row consumes its tap, so each clears the focus itself.
+                // Archive and Delete do not: what they ask opens above the keyboard.
                 null -> Column(
                     Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }.verticalScroll(scroll).padding(bottom = Foot),
                     Arrangement.spacedBy(StriveTheme.spacing.s16),

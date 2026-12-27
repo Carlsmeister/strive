@@ -88,6 +88,7 @@ internal fun ListRow(
         val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = null)
         Text(text, Modifier.weight(1f), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
         if (value != null || chevron) {
+            // shortcut: beside a full 220 dp "Secondary" breaks on 375 pt or less, or on 390 in 15 % larger text; measure the title's words when it matters.
             Row(if (elastic) Modifier.widthIn(max = 220.dp) else Modifier, Arrangement.spacedBy(space.s4, Alignment.End), Alignment.CenterVertically) {
                 if (value != null && chip) Box(
                     Modifier.heightIn(min = 36.dp).background(colors.surfaceContainerHigh, ShapeFull).padding(horizontal = space.s16),

@@ -66,6 +66,7 @@ part 2: none of them is built.
 | The form, on a tap on the rest's notification or its Live Activity | The open workout comes up and a half-filled form is lost, without the question above | Known gap: the draft lives in the form alone, which goes with the screen the workout replaces (the `shortcut:` comment above `App`, `App.kt`) |
 | The form, on Delete exercise | An alert that asks first | It cannot be undone |
 | The form, In my programmes set to Swap | A row Alternative, which opens a searchable list in the sheet, and the line "Swap: the alternative, …, is suggested first." | EX-05-noillo's line names an alternative, and it has to be chosen somewhere |
+| The form, on a long Secondary muscles or Alternative value | Past 220 pt, its chevron included, it ends in an ellipsis: the secondary muscles of 46 of the 558 built-in exercises, on 390 pt in English. A tap on the row opens the list, which shows them whole | The title needs the rest of the row |
 | The form, on an exercise a workout has sets of, none of them logged | "Locked: a workout has sets with it." under Logging, in place of the count | Type is locked by any set, and there is no logged one to count |
 | The form, on a time exercise with sets | Per side is locked too | Changing it would reread the logged times, as a swap refuses to (#92) |
 | The form, while an edit reads how the exercise is used | Type is locked, and Archive and Delete are missing | Neither may act before the app knows |
