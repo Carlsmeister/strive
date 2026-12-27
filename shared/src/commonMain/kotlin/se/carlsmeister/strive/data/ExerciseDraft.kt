@@ -76,7 +76,7 @@ internal fun Exercise.with(draft: ExerciseDraft, swedish: Boolean): Exercise {
     return copy(
         name = draft.name.trim(), primary = draft.primary!!, secondary = draft.secondary, pattern = draft.pattern, equipment = draft.equipment,
         type = draft.type, perSide = draft.perSide, step = draft.step.takeIf { draft.type.weighs },
-        bar = draft.bar.takeIf { draft.type == ExerciseType.WeightReps }, unit = draft.unit,
+        bar = draft.bar.takeIf { draft.type == ExerciseType.WeightReps }, unit = draft.unit.takeIf { draft.type.weighs },
         stepsEn = if (swedish) stepsEn else steps ?: stepsEn, stepsSv = if (swedish) steps ?: stepsSv else stepsSv,
         mark = draft.mark, alternativeId = draft.alternativeId, note = draft.note.trim().ifEmpty { null },
     )

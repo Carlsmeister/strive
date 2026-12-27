@@ -11,7 +11,8 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class OwnExercisesTest {
-    private val database = StriveDatabase(memoryDriver())
+    private val driver = memoryDriver()
+    private val database = StriveDatabase(driver)
     private val exercises = SqlExercises(database)
     private val sessions = SqlSessions(database)
     private val settings = SqlSettings(database)
@@ -223,6 +224,24 @@ class OwnExercisesTest {
         val id = named("Pull Up").id
         assertTrue(exercises.update(id, read(id).draft(false).copy(mark = Mark.Yes), false))
         seed(1, "1. New.", "Pull Up")
+        assertEquals("1. New.", read(id).stepsEn)
+    }
+
+    /** The form hides Unit for the other types, so one tapped before the type was changed would be stored out of sight. */
+    @Test
+    fun aUnitIsStoredOnlyForATypeThatWeighs() = runTest {
+        assertEquals(WeightUnit.Lb, read(made(press.copy(unit = WeightUnit.Lb))).unit)
+        assertNull(read(made(plank.copy(unit = WeightUnit.Lb))).unit)
+    }
+
+    @Test
+    fun aMarkOnATimeExerciseWithAUnitKeepsSeedCorrectionsComing() = runTest {
+        database.exerciseQueries.insertSeed("Plank", "", "core", "", "", "", "time", false, null, null, "strength", "", "", "", "")
+        driver.execute(null, "UPDATE exercise SET unit = 'lb'", 0)
+        val id = named("Plank").id
+        assertEquals(WeightUnit.Lb, read(id).unit)
+        assertTrue(exercises.update(id, read(id).draft(false).copy(mark = Mark.Yes), false))
+        seed(1, "1. New.", "Plank")
         assertEquals("1. New.", read(id).stepsEn)
     }
 }
