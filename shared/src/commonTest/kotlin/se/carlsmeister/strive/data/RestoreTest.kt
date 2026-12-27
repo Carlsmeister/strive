@@ -238,6 +238,11 @@ class RestoreTest {
     }
 
     @Test
+    fun aFileWithoutTheDeletedSeedNamesIsRefused() = runTest {
+        refusesUnreadable(fileOf { it.execute(null, "ALTER TABLE deleted_seed RENAME COLUMN name TO other", 0) })
+    }
+
+    @Test
     fun aFileWithAnUnknownMuscleIsRefused() = runTest {
         refusesUnreadable(fileOf { StriveDatabase(it).benchPress(muscle = "neck") })
     }
