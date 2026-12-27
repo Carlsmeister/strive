@@ -14,7 +14,10 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -50,6 +53,8 @@ import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.equipment_bodyweight
 import strive.shared.generated.resources.exercise_name
 import strive.shared.generated.resources.exercise_options
+import strive.shared.generated.resources.instructions
+import strive.shared.generated.resources.instructions_hint
 import strive.shared.generated.resources.keep_editing
 import strive.shared.generated.resources.library
 import strive.shared.generated.resources.muscle_chest
@@ -69,6 +74,7 @@ import strive.shared.generated.resources.settings_type
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_start
 import strive.shared.generated.resources.type_time
+import strive.shared.generated.resources.unit_lb
 import strive.shared.generated.resources.unsaved_question
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -236,6 +242,37 @@ class OwnExerciseFlowTest {
         val save = hasText(getString(Res.string.save))
         waitFor { !shows(name) && !shows(save) }
         assertEquals(emptyList(), graph.named(Plank))
+    }
+
+    @Test
+    fun aTapOutsideTheInstructionsLeavesThem() = flow {
+        openLibrary()
+        tapIcon(Res.string.new_exercise)
+        val instructions = hasText(getString(Res.string.instructions_hint)) and hasSetTextAction()
+        val title = hasText(getString(Res.string.instructions)) and !hasClickAction()
+        val perSide = hasContentDescription(getString(Res.string.per_side))
+        val lb = button(getString(Res.string.unit_lb))
+        see(instructions)
+        fun scrollAndTap(what: SemanticsMatcher) {
+            onNode(what).performScrollTo()
+            tap(what)
+        }
+        val stuck = listOf<Pair<String, suspend () -> Unit>>(
+            "the group's title" to { onNode(title).performTouchInput { click() }; waitForIdle() },
+            "a pull-down row" to { choose(Res.string.primary_muscle, Res.string.muscle_core) },
+            "the Per side switch" to { scrollAndTap(perSide) },
+            "a Unit segment" to { scrollAndTap(lb) },
+        ).filter { (_, tapOutside) ->
+            // Or the field takes this tap and the round before's for a double tap, which does not focus it.
+            mainClock.advanceTimeBy(1_000)
+            scrollAndTap(instructions)
+            onNode(instructions and isFocused()).assertExists()
+            tapOutside()
+            shows(instructions and isFocused())
+        }.map { it.first }
+        assertEquals(emptyList(), stuck, "taps that left the instructions focused")
+        assertTrue(shows(button(getString(Res.string.primary_muscle)) and hasText(getString(Res.string.muscle_core))))
+        assertTrue(shows(perSide and isOn()) && shows(lb and isSelected()))
     }
 
     @Test

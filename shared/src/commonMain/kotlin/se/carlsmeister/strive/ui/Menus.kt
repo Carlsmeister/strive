@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -209,14 +210,16 @@ internal fun MenuRow(
 
 /**
  * A `.row` whose value opens a [GlassMenu] of [options] read as [text], the [chosen] one checked. The row reads [value] where it says
- * less than the menu. The value is teal (WO-12), or grey when [quiet] (EX-09).
+ * less than the menu. The value is teal (WO-12), or grey when [quiet] (EX-09). Opening it clears the focus, or the keyboard would cover it.
  */
 @Composable
 internal fun <T> PullDownRow(label: String, options: List<T>, chosen: T, text: @Composable (T) -> String, quiet: Boolean = false,
                              value: String? = null, onChoose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     Box {
-        ListRow(label, value = value ?: text(chosen), pullDown = !quiet, glyph = if (quiet) StriveIcons.Updown else null, onClick = { open = true })
+        ListRow(label, value = value ?: text(chosen), pullDown = !quiet, glyph = if (quiet) StriveIcons.Updown else null,
+            onClick = { focus.clearFocus(); open = true })
         GlassMenu(open, { open = false }) {
             for (o in options) MenuRow(text(o), { open = false; onChoose(o) }, checked = o == chosen)
         }

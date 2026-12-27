@@ -1,5 +1,6 @@
 package se.carlsmeister.strive.library
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -153,18 +156,25 @@ internal fun ExerciseForm(exercise: Exercise?, onDismiss: () -> Unit, onSaved: (
         doneDim = inner == null && !(draft.ready && taken == null && (exercise == null || draft != opened)),
         full = true, opaque = true, line = if (inner == null) scroll.canScrollBackward else list.canScrollBackward,
     ) {
+        // Read in here: the sheet is a window with a focus of its own.
+        val focus = LocalFocusManager.current
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (inner) {
-                null -> Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(bottom = Foot), Arrangement.spacedBy(StriveTheme.spacing.s16)) {
+                // Return adds a line to the instructions, so a tap outside them closes the keyboard.
+                // A switch, a segment or a tappable row consumes its tap, so each clears the focus itself.
+                null -> Column(
+                    Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }.verticalScroll(scroll).padding(bottom = Foot),
+                    Arrangement.spacedBy(StriveTheme.spacing.s16),
+                ) {
                     Name(draft.name, taken) { edit { copy(name = it) } }
-                    Muscles(draft, ::edit) { inner = Inner.Secondary }
+                    Muscles(draft, ::edit) { focus.clearFocus(); inner = Inner.Secondary }
                     Movement(draft, draft.unit ?: defaultUnit, ::edit)
-                    Logging(exercise, draft, usage, defaultUnit, ::edit)
+                    Logging(exercise, draft, usage, defaultUnit) { focus.clearFocus(); edit(it) }
                     ListGroup(stringResource(Res.string.instructions)) {
                         InputField(draft.steps, { edit { copy(steps = it) } }, Modifier.fillMaxWidth(), stringResource(Res.string.instructions_hint),
                             keyboardOptions = Sentences, singleLine = false)
                     }
-                    Programmes(draft, library.firstOrNull { it.id == draft.alternativeId }, ::edit) { inner = Inner.Alternative }
+                    Programmes(draft, library.firstOrNull { it.id == draft.alternativeId }, ::edit) { focus.clearFocus(); inner = Inner.Alternative }
                     ListGroup(stringResource(Res.string.sticky_note)) {
                         // One line, as WO-09-sticky: a saved newline shows as a space.
                         InputField(draft.note.replace('\n', ' '), { edit { copy(note = it) } }, Modifier.fillMaxWidth(),
