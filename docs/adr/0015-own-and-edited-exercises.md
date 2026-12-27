@@ -54,6 +54,8 @@ The code is `SqlExercises.seed`, `update` and `delete` in `data/Exercises.kt`, t
   corrections.
 - **A new seed row with the name of one of Carl's own is left out,** also in later seeds, for as long as
   his has that name.
+- **A renamed built-in exercise will lose its picture** once there are pictures (#40): `imagePath`
+  (`library/Names.kt`) builds an illustration's path from the exercise's name.
 - **The check before a restore reads `deleted_seed`** (`AppHost.stage`, ADR 0010), so dropping the table
   means changing both that and the seed.
 - **Revisit when** corrections should reach an edited exercise field by field. Going back from either

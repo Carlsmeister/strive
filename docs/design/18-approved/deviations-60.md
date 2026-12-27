@@ -28,6 +28,7 @@ part 2: none of them is built.
 | EX-10-archived | Secondary muscles | "Triceps, Shoulders", after Chest in one line. The board says "Triceps, front delts" | As above: no Front delts | #60, by design |
 | EX-09-muscles, EX-10-archived | The back chevron | A larger drawing than the board's `ic-chev-l` | `Back` (`theme/Icons.kt`), as deviations-70's back chevron | Carl to settle |
 | EX-09-empty, menu, EX-10-used | Unit | The chosen half is teal. The boards draw it surface-bright (`.segc`) | The shared `Segments` (`ui/Controls.kt`), as WO-12's Unit | #60, by design |
+| EX-09, EX-10 | "Reps, time and distance count per side" | The line is the board's, but the app reads only a time set as per side. For a logged exercise of another type, turning Per side on makes the next export say `per_side: true` for its old sets too | The export takes `per_side` from the library as it is then, not from the workout (ADR 0014) | #60, by design |
 | EX-09-menu | Type's menu | 264 pt wide, 6 under its row with their right edges aligned, so 16 from the screen's edge, and the row's value stays in sight. The board's is 240 wide and 24 from the edge, and starts at 560 pt, over the Type row, whose value it hides | The shared `GlassMenu` (`ui/Menus.kt`), as WO-12's menus in deviations-58 | #86 |
 | EX-09-menu | The row Time | Not highlighted. The board fills it | The fill marks the row the board's flow taps next | Not a difference |
 | EX-09, EX-10 | Hairlines: between a list's rows, and under a scrolled form's head | `StriveTheme.borders.hairline`, 0.5 dp, which is 1.5 px at 3x. The boards' are 1 px | As deviations-70's hairlines | Carl to settle |
@@ -56,6 +57,7 @@ part 2: none of them is built.
 |---|---|---|
 | The form, under the name | "You already have an exercise called Bench Press BB.", with ", archived" for an archived one. Save stays off | Two exercises may not have the same name, whatever the capitals |
 | The form, on Cancel, back or a tap outside | "Discard your changes?" once something has changed. Archive and Delete ask it too | A half-filled form should not be lost to one tap |
+| The form, on a tap on the rest's notification or its Live Activity | The open workout comes up and a half-filled form is lost, without the question above | Known gap: the draft lives in the form alone, which goes with the screen the workout replaces (the `shortcut:` comment above `App`, `App.kt`) |
 | The form, on Delete exercise | An alert that asks first | It cannot be undone |
 | The form, In my programmes set to Swap | A row Alternative, which opens a searchable list in the sheet, and the line "Swap: the alternative, …, is suggested first." | EX-05-noillo's line names an alternative, and it has to be chosen somewhere |
 | The form, on an exercise a workout has sets of, none of them logged | "Locked: a workout has sets with it." under Logging, in place of the count | Type is locked by any set, and there is no logged one to count |

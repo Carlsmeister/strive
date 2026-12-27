@@ -184,6 +184,7 @@ internal fun <T> MutableList<T>.pop() {
 // feature has state worth restoring. Known cases: leftOpen and started are plain remember too, so after a recreation a
 // workout the user had minimised reads as left open; rememberSaveable fixes that, but a restore after process death must
 // still show it as left open. And an edit's unsaved changes are lost with its screen, as prepare() drops the copy (ADR 0012).
+// So is a half-filled exercise form, and there also when a tap on the rest's notification or its Live Activity opens the workout.
 /** The app over [graph]. [opening] asks for the open workout, from wherever the app is; [onOpened] answers, also when none is open. */
 @Composable
 fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = CompositionLocalProvider(LocalAppGraph provides graph) {
