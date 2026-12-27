@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The one folder other apps may be let into: the backup being shared (FileExchange.android.kt). -->
+<!-- The one folder other apps may be let into: the shared backups and exports, a folder each (FileExchange.android.kt). -->
 <paths>
     <cache-path name="backup" path="backup/" />
 </paths>

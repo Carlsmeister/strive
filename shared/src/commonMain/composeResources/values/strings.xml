@@ -323,4 +323,22 @@
     <string name="notif_allow">Allow notifications</string>
     <string name="not_now">Not now</string>
     <string name="notif_off">Rest alerts are off. Turn on in Settings.</string>
+    <!-- Export (#70) -->
+    <string name="export">Export</string>
+    <string name="export_period">Period</string>
+    <string name="export_since_last">Since last export</string>
+    <string name="export_none_yet">No export yet</string>
+    <string name="export_since">since %1$s</string>
+    <string name="export_all_since">Since %1$s %2$d</string>
+    <string name="export_in_period">In this period</string>
+    <string name="export_file">%1$s, about %2$d KB. Strive JSON, for the training log.</string>
+    <string name="export_nothing_since">Nothing to export since %1$s</string>
+    <string name="export_pick_all">Pick All to export every workout again.</string>
+    <string name="export_no_workouts">No finished workouts yet</string>
+    <string name="export_no_workouts_line">A finished workout can be exported from here.</string>
+    <string name="export_share">Share…</string>
+    <plurals name="export_share_count"><item quantity="one">Share %1$d workout…</item><item quantity="other">Share %1$d workouts…</item></plurals>
+    <string name="export_busy">Exporting…</string>
+    <string name="export_failed">Could not export</string>
+    <string name="export_failed_line">Nothing was shared. Try again.</string>
 </resources>

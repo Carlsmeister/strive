@@ -323,4 +323,22 @@
     <string name="notif_allow">Tillåt notiser</string>
     <string name="not_now">Inte nu</string>
     <string name="notif_off">Vilosignaler är av. Slå på i Inställningar.</string>
+    <!-- Export (#70) -->
+    <string name="export">Exportera</string>
+    <string name="export_period">Period</string>
+    <string name="export_since_last">Sedan senaste exporten</string>
+    <string name="export_none_yet">Ingen export än</string>
+    <string name="export_since">sedan %1$s</string>
+    <string name="export_all_since">Sedan %1$s %2$d</string>
+    <string name="export_in_period">Under perioden</string>
+    <string name="export_file">%1$s, cirka %2$d kB. Strive JSON, för träningsloggen.</string>
+    <string name="export_nothing_since">Inget att exportera sedan %1$s</string>
+    <string name="export_pick_all">Välj Alla för att exportera alla pass igen.</string>
+    <string name="export_no_workouts">Inga avslutade pass än</string>
+    <string name="export_no_workouts_line">Ett avslutat pass kan exporteras härifrån.</string>
+    <string name="export_share">Dela…</string>
+    <plurals name="export_share_count"><item quantity="one">Dela %1$d pass…</item><item quantity="other">Dela %1$d pass…</item></plurals>
+    <string name="export_busy">Exporterar…</string>
+    <string name="export_failed">Kunde inte exportera</string>
+    <string name="export_failed_line">Inget delades. Försök igen.</string>
 </resources>

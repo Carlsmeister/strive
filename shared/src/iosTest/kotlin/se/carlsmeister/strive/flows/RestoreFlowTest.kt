@@ -65,7 +65,7 @@ class RestoreFlowTest {
                 host.bytes().also { sessions.discard(id) }
             }
             val files = object : FileExchange {
-                override fun share(name: String, bytes: ByteArray) = error("nothing is shared here")
+                override fun share(name: String, bytes: ByteArray, onShared: (() -> Unit)?) = error("nothing is shared here")
                 override fun pick() = runBlocking { host.pick(backup) }
             }
             runSkikoComposeUiTest(Size(1284f, 2778f), Density(3f)) {

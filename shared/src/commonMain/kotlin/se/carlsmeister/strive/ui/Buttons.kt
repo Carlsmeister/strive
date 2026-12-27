@@ -1,7 +1,10 @@
 package se.carlsmeister.strive.ui
 
 import androidx.compose.animation.core.TweenSpec
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,7 +28,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
@@ -52,7 +58,7 @@ internal enum class ActionKind { Filled, Tinted, Danger, Text }
 /**
  * `.btn` (#16 B3): rounded and wide, a capsule when [small]. It never sets its own width: a caller fills the row, as `.btn`'s
  * 100 % does, or sets it in a [ButtonRow], as `.btnrow` does. Disabled is `.btn.dis`: faded and not tappable. [icon] is an `.ic.s20`
- * before the text.
+ * before the text. [busy] has `.spinner` there, and is not tappable either.
  */
 @Composable
 internal fun ActionButton(
@@ -63,6 +69,7 @@ internal fun ActionButton(
     small: Boolean = false,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    busy: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -78,7 +85,7 @@ internal fun ActionButton(
     Box(
         modifier.then(FlexBasis(inset * 2)).heightIn(min = if (bare) StriveTheme.sizes.touch else if (small) 36.dp else 50.dp)
             .alpha(if (enabled) 1f else StriveTheme.states.disabledOpacity)
-            .pressable(enabled, onClick)
+            .pressable(enabled && !busy, onClick)
             .clip(if (small) ShapeFull else MaterialTheme.shapes.large)
             .background(container)
             .padding(if (bare) PaddingValues(inset) else PaddingValues(horizontal = inset)),
@@ -86,11 +93,24 @@ internal fun ActionButton(
     ) {
         val style = if (bare) type.bodyLarge else if (small) type.titleSmall else type.labelLarge
         Row(horizontalArrangement = Arrangement.spacedBy(space.s8), verticalAlignment = Alignment.CenterVertically) {
+            if (busy) Spinner(content)
             if (icon != null) Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = content)
             // `.btn`, `.btn.small` and `.btn.text` set `font:`, which resets `.strive`'s tabular-nums.
             Text(text, color = content, style = style.copy(fontFeatureSettings = null),
                 textAlign = TextAlign.Center, softWrap = !small)
         }
+    }
+}
+
+/** `.spinner`: a ring with its right quarter open. It stands still under Reduce Motion. */
+@Composable
+private fun Spinner(color: Color) {
+    val turn = if (StriveTheme.reduceMotion) null else rememberInfiniteTransition().animateFloat(0f, 360f, Motion.spin())
+    val width = StriveTheme.borders.focus
+    Canvas(Modifier.size(18.dp).graphicsLayer { rotationZ = turn?.value ?: 0f }) {
+        val line = width.toPx()
+        drawArc(color, startAngle = 45f, sweepAngle = 270f, useCenter = false, Offset(line / 2, line / 2),
+            Size(size.width - line, size.height - line), style = Stroke(line))
     }
 }
 

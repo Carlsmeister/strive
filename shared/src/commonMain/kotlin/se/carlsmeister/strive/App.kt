@@ -89,12 +89,14 @@ import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.StringResource
 import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.LocalAppGraph
+import se.carlsmeister.strive.export.ExportScreen
 import se.carlsmeister.strive.library.ExerciseScreen
 import se.carlsmeister.strive.library.LibraryScreen
 import se.carlsmeister.strive.theme.StriveTheme
 import org.jetbrains.compose.resources.stringResource
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.close
+import strive.shared.generated.resources.export
 import strive.shared.generated.resources.library
 import strive.shared.generated.resources.next_screen
 import strive.shared.generated.resources.start_run
@@ -149,6 +151,7 @@ private data object History : Screen
 private data class SessionDetail(val id: Long) : Screen
 /** The edit of a past workout, always over its [SessionDetail]. */
 private data class EditSession(val id: Long) : Screen
+private data object Export : Screen
 
 /** The workout rises from the bottom and sinks back to the bar it minimises to, the way Music's player does (Q19). */
 private fun rise(reduceMotion: Boolean): Map<String, Any> {
@@ -381,12 +384,17 @@ private fun TabsScreen(
                                         next = { stack += Stub(screen.tab, screen.depth + 1) },
                                         library = if (screen.tab == Tab.Plan && screen.depth == 1) ({ stack += Library }) else null,
                                         activities = if (screen.tab == Tab.You && screen.depth == 1) ({ stack += History }) else null,
+                                        // Pushed once, however fast the taps come.
+                                        export = if (screen.tab == Tab.You && screen.depth == 1 && LocalFiles.current != null)
+                                            ({ if (stack.last() == screen) stack += Export }) else null,
                                         backup = if (screen.tab == Tab.You && screen.depth == 1) LocalBackup.current else null,
                                     )
                                 }
                                 Library -> LibraryScreen(padding, stringResource(Res.string.tab_plan), onOpen = { stack += ExerciseDetail(it) }, onBack = { stack.pop() })
                                 is ExerciseDetail -> ExerciseScreen(screen.id, padding, stringResource(Res.string.library), onBack = { stack.pop() })
                                 History -> HistoryScreen(padding, stringResource(Res.string.tab_you), onOpen = { stack += SessionDetail(it) }, onBack = { stack.pop() }, onStart = onStartWorkout)
+                                // Never null here: the button that leads here needs it too.
+                                Export -> LocalFiles.current?.let { files -> ExportScreen(padding, stringResource(Res.string.tab_you), files, onBack = { stack.pop() }) }
                                 is SessionDetail -> SummaryScreen(screen.id, padding, after = false, parent = stringResource(Res.string.all_activities), onClose = { stack.pop() },
                                     // Pushed once the copy is there, and only over this detail: a second tap, or one after back, pushes nothing.
                                     onEdit = {
@@ -483,6 +491,7 @@ private fun Placeholder(
     next: (() -> Unit)? = null,
     library: (() -> Unit)? = null,
     activities: (() -> Unit)? = null,
+    export: (() -> Unit)? = null,
     backup: BackupActions? = null,
 ) {
     Column(
@@ -496,6 +505,7 @@ private fun Placeholder(
         next?.let { Button(it) { Text(stringResource(Res.string.next_screen)) } }
         library?.let { Button(it) { Text(stringResource(Res.string.library)) } }
         activities?.let { Button(it) { Text(stringResource(Res.string.all_activities)) } }
+        export?.let { Button(it) { Text(stringResource(Res.string.export)) } }
         backup?.let {
             Button(it.backUp) { Text(stringResource(Res.string.backup_make)) }
             Button(it.restore) { Text(stringResource(Res.string.backup_restore)) }

@@ -794,7 +794,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   **Export** (→ EL-13); "Import · Sync — later" disabled.
 - **States:** filled; first use (no activities: "No workouts yet" with Start a workout).
 - **Source:** #14 (You, like Strava; F's `f_you`), #25 scope, #52.
-- **Built:** placeholder with an All activities button (`App.kt`).
+- **Built:** placeholder with buttons for All activities, Export, backup, restore and its undo (`App.kt`).
 
 **EL-02 · Progress · Strength**
 - **Purpose:** is Carl getting stronger, and how much has he lifted.
@@ -903,7 +903,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   system share sheet.
 - **States:** default; custom period; nothing in the period; exporting; share sheet open.
 - **Source:** #14 (You › Export, 2 taps), #19 (reuse the system share sheet), #6.
-- **Built:** not built.
+- **Built:** part 1 of #70: workouts as Strive JSON, since the last export or all. Runs, CSV, GPX and
+  the other periods are not built.
 
 **EL-14 · About Strive**
 - **Purpose:** who built it, and the credits the media licences require.

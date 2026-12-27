@@ -45,10 +45,13 @@ private class IosFileExchange(private val host: AppHost, private val controller:
         }
     }
 
-    override fun share(name: String, bytes: ByteArray) {
+    override fun share(name: String, bytes: ByteArray, onShared: (() -> Unit)?) {
         val path = NSTemporaryDirectory() + name
         check(bytes.data().writeToFile(path, atomically = true)) { "$name was not written" }
         val sheet = UIActivityViewController(listOf(NSURL.fileURLWithPath(path)), null)
+        if (onShared != null) {
+            sheet.completionWithItemsHandler = { _, completed, _, error -> if (completed && error == null) onShared() }
+        }
         // On an iPad the sheet is a popover, which crashes without a place to point at.
         sheet.popoverPresentationController?.let { popover ->
             popover.sourceView = controller.view
