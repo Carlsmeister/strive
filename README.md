@@ -28,6 +28,9 @@ edited, repeated and deleted; an edit is a copy until Done (ADR 0012). Its flow 
 simulator on 2026-12-25. Not yet run on a phone.
 Finished workouts can be exported from You as Strive JSON, since the last export or all (#70, part 1,
 ADR 0014). Not yet run on a phone, and the training log's reader is not built.
+Own exercises are built (#60, part 1, ADR 0015): create one from the library or while adding exercises to
+a workout, edit, archive and restore any, and delete one that no workout has. Not yet run on a phone. The
+library's sorting, last performance and drawn muscle figure are not built.
 Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
 (#97, part 2), templates, hints, records, programmes, runs, and the export of runs, CSV and GPX (#70,
 part 2). Home, Plan and You remain placeholders. Plan leads to the library, and You to History, export,
