@@ -375,7 +375,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   ends with the rest); refused by iOS or turned off (the notification stands alone).
 - **Source:** #17 Q10, decision 33; #97 (ADR 0013), split from #43.
 - **Built:** partly, part 1 of #97 (ADR 0013): counting and ended, in `iosApp/StriveLive/RestViews.swift` (RestLockScreen), started
-  and ended by `iosApp/iosApp/RestActivities.swift`. Not yet run on a phone. Not built: a workout open without rest (part 2).
+  and ended by `iosApp/iosApp/RestActivities.swift`. It ran on Carl's iPhone 13 Pro Max on 2026-12-26. Not built: a workout open without rest (part 2).
 
 **WO-20 · Live Activity: Dynamic Island**
 - **Purpose:** the same countdown in the Dynamic Island.

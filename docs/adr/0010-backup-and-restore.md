@@ -110,6 +110,7 @@ while the names on disk always say how far a killed swap came.
   the phone with `AndroidSqliteDriver`.
 - **On the iOS simulator:** the full suite runs the same shared tests and the UI flow
   `RestoreFlowTest` there. Its result for this branch is in #95's pull request.
-- **Not proven until Carl has run them on a phone:** the share sheet, the file picker, the undo,
+- **On Carl's iPhone 13 Pro Max, 2026-12-24:** the backup.
+- **Not proven until Carl has run them on a phone:** the file picker, the undo, Android's share sheet,
   and the move between the Xcode and SideStore copies. No SideStore copy of Strive is installed
   yet, so the move waits for one.

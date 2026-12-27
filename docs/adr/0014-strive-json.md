@@ -120,11 +120,13 @@ file arrived.
   `start` reads as a new workout, and two workouts with the same `start` cannot be told apart by it.
 - **Revisit when** the reader is built, and with part 2 of #70.
 
-### What is proven, as of 2026-12-26
+### What is proven, as of 2026-12-27
 
 - **Tested on the JVM:** the writer, against `docs/strive-json-sample.json`, which is made up, and
   the rules for what is offered.
 - **Tested on the JVM with a fake share sheet (`ShareExportTest`):** the last export moves to the
   newest end in the file when the share is reported, and stays when it is not reported or could not
   start, and when writing the last export fails.
-- **Not proven:** the share sheet on either phone, and that the training log can read the file.
+- **On Carl's iPhone 13 Pro Max, the build of `116e3f1`:** a closed share sheet left the workouts to export,
+  the file was saved to Files, and nothing was left to export after that.
+- **Not proven:** the share sheet on Android, and that the training log can read the file.

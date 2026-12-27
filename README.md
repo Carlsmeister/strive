@@ -15,19 +15,20 @@ sheets, segmented controls and back labels are the system's components. Plates a
 the plates per side under the next set, the dock's bar line and bar menu, plate keys for typing a
 weight, an added warm-up taking the next rung of the ladder, and the gym's plates and bars stored
 with Carl's defaults. The Settings screen that shows and edits them is #63.
-Backing up the log, restoring a backup and undoing a restore are built, from You (#95, ADR 0010),
-and not yet run on a phone.
+Backing up the log, restoring a backup and undoing a restore are built, from You (#95, ADR 0010). The
+backup ran on Carl's iPhone 13 Pro Max on 2026-12-24; no restore from there is recorded. Not checked on Android.
 The rest timer is rebuilt (#43, ADR 0011): one owner keeps the rest when the workout is minimised or
 the app is killed, and on both phones a notification says when it is over. Not yet run on a phone.
 On iPhone the running rest is also a Live Activity, on the lock screen and in the Dynamic Island (#97,
-ADR 0013). It ran on Carl's iPhone 13 Pro Max on 2026-12-26 and counted down, but changed to "Rest over"
-up to 3 minutes late. It is now built to change at 0:00 by itself, and that has not run on a phone yet.
+ADR 0013). It ran on Carl's iPhone 13 Pro Max on 2026-12-26, as built in ac7f4fe, where the card changes to
+"Rest over" at 0:00 by itself. The Dynamic Island is not checked.
 The summary, a past workout's page and History are rebuilt to their boards (#59): best sets against
 last time, start and end times that can be corrected, and weeks with segments. A past workout can be
 edited, repeated and deleted; an edit is a copy until Done (ADR 0012). Its flow and shot tests ran in the
 simulator on 2026-12-25. Not yet run on a phone.
 Finished workouts can be exported from You as Strive JSON, since the last export or all (#70, part 1,
-ADR 0014). Not yet run on a phone, and the training log's reader is not built.
+ADR 0014). It ran on Carl's iPhone 13 Pro Max on 2026-12-27, saved to Files. Not checked on Android, and
+the training log's reader is not built.
 Own exercises are built (#60, part 1, ADR 0015): create one from the library or while adding exercises to
 a workout, edit, archive and restore any, and delete one that no workout has. Not yet run on a phone. The
 library's sorting, last performance and drawn muscle figure are not built.
@@ -78,7 +79,7 @@ sub-issues are written when it is next, not before.
   copy, and as of 2026-12-24 the only Strive on the phone. SideStore is the route chosen for the
   copy in daily use, refreshed on the phone (ADR 0009), but no such copy is installed yet. It will
   be a different app with its own data. A backup from You, restored in the other copy, moves the
-  log between them (#95), not yet tried on a phone.
+  log between them (#95). The backup has run on the phone; the move waits for that copy.
 - **Tests:** `./gradlew :shared:testAndroidHostTest` (JVM), `./gradlew :shared:iosSimulatorArm64Test`
   (iOS simulator).
 - **Lint:** `./gradlew lint`, both modules. **Coverage:** `./gradlew :shared:koverHtmlReport`, report
