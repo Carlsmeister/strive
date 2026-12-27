@@ -93,20 +93,20 @@ class OwnExerciseShotTest {
     @Test
     fun ex03CreatedInDarkAndDarkHc() = pickerBoard("EX-03-created", waitFor = "Created by you") { tap(Res.string.save) }
 
-    /** Bench Press BB with the 8 sets of the two finished Push A, the form scrolled to its foot. */
+    /** Bench Press BB with the 8 sets of the two finished Push A, the form scrolled to its locked Type, where the board has it. */
     @Test
     fun ex10UsedInDarkAndDarkHc() = libraryBoard("EX-10-used", waitFor = "Locked: 8 sets are logged with it.", fill = { SampleData.history(it) }) {
         openExercise("Bench Press BB")
-        openEditAtItsFoot()
+        openEditAtType()
     }
 
-    /** Copenhagen Plank, in no workout. */
+    /** Copenhagen Plank, in no workout, the form scrolled as EX-10-used's: Type can be changed, and Delete exercise shows. */
     @Test
     fun ex10UnusedInDarkAndDarkHc() = libraryBoard(
         "EX-10-unused", waitFor = "Copenhagen Plank is in no workout, so it can be deleted.", fill = { it.exercises.create(Plank, swedish = false)!! },
     ) {
         openExercise(Plank.name)
-        openEditAtItsFoot()
+        openEditAtType()
     }
 
     /** An own exercise called Bench Press, archived, so only a search finds it. */
@@ -219,9 +219,12 @@ private suspend fun ComposeUiTest.openExercise(name: String) {
     waitForIdle()
 }
 
-/** From an exercise's page to its form, scrolled to the foot once the last group is there, which waits for a read. */
+/**
+ * From an exercise's page to its form, scrolled until the Type row starts 253 pt down the screen, as on both EX-10 boards. First the last
+ * group has to be there, which waits for a read: without it the form may be too short to scroll that far.
+ */
 @OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.openEditAtItsFoot() {
+private suspend fun ComposeUiTest.openEditAtType() {
     tapIcon(Res.string.exercise_options)
     tap(Res.string.edit)
     val footnote = hasText("in no workout", substring = true)
@@ -229,6 +232,9 @@ private suspend fun ComposeUiTest.openEditAtItsFoot() {
     waitForIdle()
     // The form and not its instructions, which scroll too.
     val form = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(footnote)
-    onNode(form).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 10_000f) } // past any form's end, where it stops
+    // The row's text, 12 pt into the row: a locked row is no node of its own. The page behind the form says Type too.
+    val type = onNode(hasText(getString(Res.string.settings_type)) and hasAnyAncestor(form), useUnmergedTree = true)
+    val by = type.fetchSemanticsNode().positionInRoot.y - (253 + 12) * 3
+    onNode(form).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
     waitForIdle()
 }
