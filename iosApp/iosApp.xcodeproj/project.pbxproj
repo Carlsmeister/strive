@@ -6,7 +6,36 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		71F2A90C4E8B4D1596C3B05E /* StriveLive.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 3C7D51E09B2A4F6880D1E7A4 /* StriveLive.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6A0C9F52E8D74B13A47B25E6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E56C48051B91A96FAA7FB83E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B7384E1DA5F642C09163CF82;
+			remoteInfo = StriveLive;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		49D8E6A17C2B45F3B0FA9374 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				71F2A90C4E8B4D1596C3B05E /* StriveLive.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		3C7D51E09B2A4F6880D1E7A4 /* StriveLive.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = StriveLive.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		BAF888805F282ED662400FA1 /* Strive.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Strive.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -15,6 +44,20 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+			);
+			target = 834CF995B4DE8B3DBA1D87B8 /* iosApp */;
+		};
+		5E90B7D3127C4A8FA6E4102B /* Exceptions for "StriveLive" folder in "StriveLive" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = B7384E1DA5F642C09163CF82 /* StriveLive */;
+		};
+		8A14C6F07D3E49B2B5097FD1 /* Exceptions for "StriveLive" folder in "iosApp" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				RestAttributes.swift,
 			);
 			target = 834CF995B4DE8B3DBA1D87B8 /* iosApp */;
 		};
@@ -34,9 +77,25 @@
 			path = Configuration;
 			sourceTree = "<group>";
 		};
+		2D6FB8134A9540E7B1CC86F3 /* StriveLive */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5E90B7D3127C4A8FA6E4102B /* Exceptions for "StriveLive" folder in "StriveLive" target */,
+				8A14C6F07D3E49B2B5097FD1 /* Exceptions for "StriveLive" folder in "iosApp" target */,
+			);
+			path = StriveLive;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		C05B8E2F63914D7AA2F41B97 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		406205253AD9086BE6D93DC2 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -52,6 +111,7 @@
 			children = (
 				0204E00BB045CC3B19BDAB5D /* Configuration */,
 				05AE1A6F7170D2BA713E9CB6 /* iosApp */,
+				2D6FB8134A9540E7B1CC86F3 /* StriveLive */,
 				F011E41776091F45CB96C292 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -60,6 +120,7 @@
 			isa = PBXGroup;
 			children = (
 				BAF888805F282ED662400FA1 /* Strive.app */,
+				3C7D51E09B2A4F6880D1E7A4 /* StriveLive.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,10 +136,12 @@
 				ED03B3FBD91351CC59EC8CD4 /* Sources */,
 				406205253AD9086BE6D93DC2 /* Frameworks */,
 				9E00E7657F9A1166E45A7997 /* Resources */,
+				49D8E6A17C2B45F3B0FA9374 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				E2915BD47A0F4C6E8D36B1F9 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				05AE1A6F7170D2BA713E9CB6 /* iosApp */,
@@ -89,6 +152,28 @@
 			productName = iosApp;
 			productReference = BAF888805F282ED662400FA1 /* Strive.app */;
 			productType = "com.apple.product-type.application";
+		};
+		B7384E1DA5F642C09163CF82 /* StriveLive */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F7A2183C6B9E4DD0AC5470E1 /* Build configuration list for PBXNativeTarget "StriveLive" */;
+			buildPhases = (
+				94E3075ACB1D4F20877A5D6C /* Sources */,
+				C05B8E2F63914D7AA2F41B97 /* Frameworks */,
+				1FA7D46290CE4B3895D8E30A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				2D6FB8134A9540E7B1CC86F3 /* StriveLive */,
+			);
+			name = StriveLive;
+			packageProductDependencies = (
+			);
+			productName = StriveLive;
+			productReference = 3C7D51E09B2A4F6880D1E7A4 /* StriveLive.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -102,6 +187,9 @@
 				TargetAttributes = {
 					834CF995B4DE8B3DBA1D87B8 = {
 						CreatedOnToolsVersion = 16.2;
+					};
+					B7384E1DA5F642C09163CF82 = {
+						CreatedOnToolsVersion = 27.3;
 					};
 				};
 			};
@@ -120,11 +208,19 @@
 			projectRoot = "";
 			targets = (
 				834CF995B4DE8B3DBA1D87B8 /* iosApp */,
+				B7384E1DA5F642C09163CF82 /* StriveLive */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		1FA7D46290CE4B3895D8E30A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		9E00E7657F9A1166E45A7997 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -157,6 +253,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		94E3075ACB1D4F20877A5D6C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		ED03B3FBD91351CC59EC8CD4 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -165,6 +268,14 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E2915BD47A0F4C6E8D36B1F9 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B7384E1DA5F642C09163CF82 /* StriveLive */;
+			targetProxy = 6A0C9F52E8D74B13A47B25E6 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		8704718E4643E81C0AB64DE0 /* Debug */ = {
@@ -346,6 +457,50 @@
 			};
 			name = Release;
 		};
+		D31F70B58E4A4926A7C5E80D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "${TEAM_ID}";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = StriveLive/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = se.carlsmeister.strive.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		0B6EC2945D7F41A8931AF7C4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "${TEAM_ID}";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = StriveLive/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = se.carlsmeister.strive.live;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -363,6 +518,15 @@
 			buildConfigurations = (
 				E56C2E1C1D851255FE1D98EF /* Debug */,
 				EDB6498DF7CA7B941D6B08D3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F7A2183C6B9E4DD0AC5470E1 /* Build configuration list for PBXNativeTarget "StriveLive" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D31F70B58E4A4926A7C5E80D /* Debug */,
+				0B6EC2945D7F41A8931AF7C4 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

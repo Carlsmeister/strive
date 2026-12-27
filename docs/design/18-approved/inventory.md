@@ -371,17 +371,20 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Purpose:** the rest countdown on the lock screen, like the Clock app's timer.
 - **Shows / actions:** workout name, the countdown, the next set ("Next: Bench Press BB · 82,5 × 8"),
   elapsed time.
-- **States:** counting; ended; workout open without rest (if the spike allows; else the activity
-  ends with the rest); not available with a free Apple ID (the notification stands alone).
-- **Source:** #17 Q10, decision 33; #97 (a spike decides), split from #43.
-- **Built:** not built.
+- **States:** counting; ended; workout open without rest (part 2 of #97; until then the activity
+  ends with the rest); refused by iOS or turned off (the notification stands alone).
+- **Source:** #17 Q10, decision 33; #97 (ADR 0013), split from #43.
+- **Built:** partly, part 1 of #97 (ADR 0013): counting and ended, in `iosApp/StriveLive/RestViews.swift` (RestLockScreen), started
+  and ended by `iosApp/iosApp/RestActivities.swift`. Not yet run on a phone. Not built: a workout open without rest (part 2).
 
 **WO-20 · Live Activity: Dynamic Island**
 - **Purpose:** the same countdown in the Dynamic Island.
 - **Shows / actions:** compact (ring + "1:43"), minimal (ring), expanded (name, countdown, next set).
 - **States:** compact; minimal; expanded; ended.
 - **Source:** decision 33; #97, split from #43.
-- **Built:** not built.
+- **Built:** partly, part 1 of #97 (ADR 0013): the four states, in `iosApp/StriveLive/RestViews.swift` (RestCompactLeading,
+  RestCompactTrailing, RestMinimal, RestExpandedLeading, RestExpandedTrailing, RestExpandedBottom). Not yet run in a simulator, and
+  Carl's phone has no Dynamic Island. Not built: the expanded island's − 15 s, + 15 s and Skip (part 2).
 
 **WO-21 · Workout summary**
 - **Purpose:** what the workout was, and the two questions to answer while it is fresh.
@@ -1125,7 +1128,7 @@ them. How far designs 2 and 3 may move the navigation is O-26.
   Carl scrolls, with − and +, and Skip set apart from them; a free rest from presets 0:30, 1:00,
   2:00, 3:00 or a custom time; no pause or reset; it ends with a sound and a buzz (Q17, #16 Q7).
 - A notification when rest ends with the phone locked; a Live Activity on the lock screen and in the
-  Dynamic Island, after a spike (Q10, decision 33, #97). Reduce Motion: only the digits change (#43).
+  Dynamic Island (Q10, decision 33, #97, ADR 0013). Reduce Motion: only the digits change (#43).
 
 **Summary, session detail, history**
 - Summary and session detail are one screen; from history Edit replaces Done (Q29).

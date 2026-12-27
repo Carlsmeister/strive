@@ -32,6 +32,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.getBoundsInRoot
@@ -1128,6 +1129,37 @@ class FlowTest {
         tap(s(Res.string.done))
         seeDesc(s(Res.string.tab_start))
         assertNull(graph.sessions.open().first())
+    }
+
+    /** Return adds a line to the note, so a tap outside it is the way out of it, and that tap still does its own thing. */
+    @Test
+    fun aTapOutsideTheSummarysNoteLeavesIt() = flow {
+        startWorkout()
+        addExercises("Bench Press BB")
+        logFirstSet("80", "8")
+        tap(s(Res.string.finish))
+        see(s(Res.string.done))
+        type("Sov 7 h")
+        val focusedNote = hasSetTextAction() and isFocused()
+        val stuck = listOf<Pair<String, suspend () -> Unit>>(
+            "the Week row" to { tapOnText(s(Res.string.week_row)) },
+            "an RPE segment" to { tapSegment("7") },
+            "an exercise row" to { tap("Bench Press BB") },
+            "a time row" to { tap(s(Res.string.ended)) },
+        ).filter { (_, tapOutside) ->
+            // The second tap is one inside the focused note, which keeps it.
+            repeat(2) {
+                test.onNode(hasSetTextAction()).performClick()
+                idle()
+                test.onNode(focusedNote).assertExists()
+            }
+            tapOutside()
+            test.onAllNodes(focusedNote).fetchSemanticsNodes().isNotEmpty()
+        }.map { it.first }
+        assertEquals(emptyList(), stuck, "taps that left the note focused")
+        see("80 × 8")
+        see(s(Res.string.change_end))
+        waitUntilTrue { graph.sessions.history().first().single().let { it.rpe == 7 && it.note == "Sov 7 h" } }
     }
 
     @Test

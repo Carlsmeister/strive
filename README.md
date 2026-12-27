@@ -19,11 +19,15 @@ Backing up the log, restoring a backup and undoing a restore are built, from You
 and not yet run on a phone.
 The rest timer is rebuilt (#43, ADR 0011): one owner keeps the rest when the workout is minimised or
 the app is killed, and on both phones a notification says when it is over. Not yet run on a phone.
+On iPhone the running rest is also a Live Activity, on the lock screen and in the Dynamic Island (#97,
+ADR 0013). It ran on Carl's iPhone 13 Pro Max on 2026-12-26 and counted down, but changed to "Rest over"
+up to 3 minutes late. It is now built to change at 0:00 by itself, and that has not run on a phone yet.
 The summary, a past workout's page and History are rebuilt to their boards (#59): best sets against
 last time, start and end times that can be corrected, and weeks with segments. A past workout can be
 edited, repeated and deleted; an edit is a copy until Done (ADR 0012). Its flow and shot tests ran in the
 simulator on 2026-12-25. Not yet run on a phone.
-Not yet: the rest's Live Activity (#97), templates, hints, records, programmes, runs and export.
+Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
+(#97, part 2), templates, hints, records, programmes, runs and export.
 Home, Plan and You remain placeholders. Plan leads to the library, and You to History, backup,
 restore and its undo. Run still opens a placeholder.
 CI checks every pull request (#32). The design is prototyped in `docs/design/`.

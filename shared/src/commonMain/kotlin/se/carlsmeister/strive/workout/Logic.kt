@@ -216,9 +216,13 @@ internal fun rounds(block: List<SessionExercise>): List<List<Pair<SessionExercis
 internal fun nextRound(exercises: List<SessionExercise>): List<Pair<SessionExercise, Int>>? =
     blocks(exercises).flatMap(::rounds).firstOrNull { r -> r.any { (e, i) -> !e.sets[i].done } }
 
-/** The first set not logged, in lifting order, skipped exercises left out; counted as the focus card's "set 2 of 3" counts. */
+/** The first set not logged, in lifting order, skipped exercises left out: its exercise, and its index in it. */
+internal fun nextUp(w: Workout): Pair<SessionExercise, Int>? =
+    nextRound(w.exercises.filterNot { it.skipped })?.first { (e, i) -> !e.sets[i].done }
+
+/** [nextUp], counted as the focus card's "set 2 of 3" counts. */
 internal fun nextSet(w: Workout): NextSet? {
-    val (e, i) = nextRound(w.exercises.filterNot { it.skipped })?.first { (e, i) -> !e.sets[i].done } ?: return null
+    val (e, i) = nextUp(w) ?: return null
     return NextSet(e.name, numberAsWorking(e.sets, i).takeIf { e.sets[i].kind.numbered }, working(e.sets))
 }
 

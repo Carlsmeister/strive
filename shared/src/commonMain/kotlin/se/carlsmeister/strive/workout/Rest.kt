@@ -76,7 +76,7 @@ import strive.shared.generated.resources.skip
  * The T5 rest card in glass (WO-06, MO-rest; Q7, Q17, K2): a ring that drains in amber, the time left, − and + by 15 s and Skip; teal and
  * pulsing for the last three seconds, lime once the rest is over. It only draws [rest]: [Resting] starts it, ends it and rings. A tap
  * beside its buttons stops at the card; [leaving], it takes no taps and lets them through to the rows under it. The Live Activity is
- * #97's.
+ * `StriveLive`'s (ADR 0013).
  */
 @Composable
 internal fun RestCard(

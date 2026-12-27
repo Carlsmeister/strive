@@ -315,6 +315,9 @@
     <string name="rest_over_set">Rest over. Set %1$d is yours.</string>
     <string name="rest_over">Rest over.</string>
     <string name="rest_channel_over">Rest over</string>
+    <string name="activity_elapsed">elapsed</string>
+    <string name="activity_of">of %1$s</string>
+    <string name="activity_set">%1$s · set %2$d</string>
     <string name="notif_title">Get a buzz when rest is over</string>
     <string name="notif_body">Even with the phone locked. Strive only notifies you about rest.</string>
     <string name="notif_allow">Allow notifications</string>

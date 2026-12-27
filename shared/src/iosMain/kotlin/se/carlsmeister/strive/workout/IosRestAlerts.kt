@@ -24,11 +24,19 @@ import kotlin.coroutines.suspendCoroutine
 /** The one identifier: a new request replaces the one before it. */
 private const val REST = "rest"
 
-/** iOS's side of a rest. The notification centre may answer on any thread. */
+/**
+ * iOS's side of a rest: its notification, and its Live Activity on [live]. [show] starts the activity or updates the one there is;
+ * [clear], [tidy] and [ring], which clears, take it down. The notification centre may answer on any thread.
+ */
 internal object IosRestAlerts : RestAlerts {
     private val center = UNUserNotificationCenter.currentNotificationCenter()
 
+    /** Set by Swift as the app starts; null in a debug start that stages the activity itself. */
+    var live: LiveRests? = null
+
     override suspend fun show(notice: RestNotice) {
+        // Before the wait for the centre: iOS starts an activity only while the app is in front.
+        live?.show(notice.live())
         val words = notice.words()
         val content = UNMutableNotificationContent().apply {
             setTitle(words.title)
@@ -44,7 +52,14 @@ internal object IosRestAlerts : RestAlerts {
         }
     }
 
-    override fun clear() = center.removePendingNotificationRequestsWithIdentifiers(listOf(REST))
+    override fun clear() {
+        center.removePendingNotificationRequestsWithIdentifiers(listOf(REST))
+        live?.end()
+    }
+
+    override fun tidy() {
+        live?.end()
+    }
 
     /**
      * Clears first: a request still pending could sound too if the phone is locked as it rings. Outside the dispatched block, so a notice

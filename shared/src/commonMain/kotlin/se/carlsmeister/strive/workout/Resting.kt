@@ -62,8 +62,9 @@ internal class Resting(
     var visible: Boolean
         get() = visibleSince != null
         set(value) {
-            if (value && visibleSince == null) recheck.update { it + 1 }
+            val cameBack = value && visibleSince == null
             visibleSince = if (value) visibleSince ?: clock() else null
+            if (cameBack) recheck.update { it + 1 } // last: [sync] reads [visible] on another thread
         }
 
     private val asking = MutableStateFlow<RestPrompt?>(null)
@@ -76,7 +77,7 @@ internal class Resting(
 
     /**
      * Raised when the permission may have changed: if it was not allowed at the workout's first rest, [sync] reads it again and, once
-     * allowed, hands the phone the same notice again.
+     * allowed, hands the phone the same notice again. Also raised when the app comes on screen, for [RestAlerts.tidy].
      */
     private val recheck = MutableStateFlow(0)
 
@@ -228,7 +229,9 @@ internal class Resting(
         checked = checks
 
         if (workout != null && kept != null && !kept.over && kept.endsAt > clock()) {
-            val notice = RestNotice(kept.endsAt, kept.setId == null, nextSet(workout.without(hidden.value)))
+            val seen = workout.without(hidden.value)
+            val planned = nextUp(seen)?.let { (e, i) -> Planned(e.sets[i], e.type) }
+            val notice = RestNotice(kept, workout.name, workout.startedAt, nextSet(seen), planned)
             if (notice != shown) {
                 alerts.show(notice)
                 shown = notice
@@ -249,6 +252,9 @@ internal class Resting(
             alerts.clear()
             shown = null
             handedEnd = 0
+        } else if (visible) {
+            // Nothing handed to the phone is still ahead, and with the app on screen an ended rest needs no word from it.
+            alerts.tidy()
         }
     }
 }
