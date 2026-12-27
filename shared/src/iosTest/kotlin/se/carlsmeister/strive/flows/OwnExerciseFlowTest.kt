@@ -31,6 +31,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.App
 import se.carlsmeister.strive.boards.clearLeftOverLanguage
+import se.carlsmeister.strive.boards.inEnglish
 import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.ExerciseType
@@ -48,6 +49,7 @@ import strive.shared.generated.resources.created_by_you
 import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_exercise
 import strive.shared.generated.resources.discard_changes
+import strive.shared.generated.resources.done
 import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.equipment_bodyweight
@@ -59,6 +61,8 @@ import strive.shared.generated.resources.keep_editing
 import strive.shared.generated.resources.library
 import strive.shared.generated.resources.muscle_chest
 import strive.shared.generated.resources.muscle_core
+import strive.shared.generated.resources.muscle_glutes
+import strive.shared.generated.resources.muscle_hamstrings
 import strive.shared.generated.resources.name_taken
 import strive.shared.generated.resources.new_exercise
 import strive.shared.generated.resources.new_short
@@ -70,6 +74,7 @@ import strive.shared.generated.resources.per_side_short
 import strive.shared.generated.resources.primary_muscle
 import strive.shared.generated.resources.restore
 import strive.shared.generated.resources.save
+import strive.shared.generated.resources.secondary_muscles
 import strive.shared.generated.resources.settings_type
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_start
@@ -84,13 +89,13 @@ import kotlin.time.Clock
 /** Creating, editing, archiving and deleting exercises from the library and the picker (#60), through the real screens. */
 @OptIn(ExperimentalTestApi::class)
 class OwnExerciseFlowTest {
-    /** The app with an empty log, once the library is seeded. */
-    private fun flow(block: suspend ComposeUiTest.(AppGraph) -> Unit) {
+    /** The app with an empty log, once the library is seeded, on a screen of [size]. */
+    private fun flow(size: Size = Size(1284f, 2778f), block: suspend ComposeUiTest.(AppGraph) -> Unit) {
         check(wallClock === Clock.System) { "a test left the clock pinned" }
         clearLeftOverLanguage()
         val graph = AppGraph(memoryDriver())
         try {
-            runSkikoComposeUiTest(Size(1284f, 2778f), Density(3f)) {
+            runSkikoComposeUiTest(size, Density(3f)) {
                 setContent { App(graph) }
                 waitFor { graph.library().isNotEmpty() }
                 block(graph)
@@ -273,6 +278,21 @@ class OwnExerciseFlowTest {
         assertEquals(emptyList(), stuck, "taps that left the instructions focused")
         assertTrue(shows(button(getString(Res.string.primary_muscle)) and hasText(getString(Res.string.muscle_core))))
         assertTrue(shows(perSide and isOn()) && shows(lb and isSelected()))
+    }
+
+    /** On the boards' 390 pt, in English, with the three muscles the built-in exercises combine most. */
+    @Test
+    fun threeSecondaryMusclesShowWhole() = inEnglish {
+        flow(Size(1170f, 2532f)) {
+            openLibrary()
+            tapIcon(Res.string.new_exercise)
+            tap(Res.string.secondary_muscles)
+            for (m in listOf(Res.string.muscle_hamstrings, Res.string.muscle_glutes, Res.string.muscle_core)) tap(m)
+            tap(Res.string.done)
+            val value = hasText("Hamstrings, Glutes, Core")
+            val (width, room) = drawnWidthAndRoom(onNode(value, useUnmergedTree = true).fetchSemanticsNode())
+            assertTrue(width < room, "drawn $width px of $room px")
+        }
     }
 
     @Test

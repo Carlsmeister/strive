@@ -3339,7 +3339,7 @@ private val LONG_NOTE = "Sov 7 h.\n".repeat(40)
  * narrower. Skia reports neither the ellipsis (`isLineEllipsized`) nor the overflow, and its intrinsic width runs about a tenth
  * under what it draws, so neither tells a cut text from a whole one.
  */
-private fun drawnWidthAndRoom(text: SemanticsNode): Pair<Int, Int> {
+internal fun drawnWidthAndRoom(text: SemanticsNode): Pair<Int, Int> {
     val layouts = mutableListOf<TextLayoutResult>()
     text.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
     return layouts.single().let { it.size.width to it.layoutInput.constraints.maxWidth }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material3.Icon
@@ -47,8 +48,8 @@ internal enum class RowTone { Plain, Action, Danger, Locked }
 /**
  * `.row`: the title left; a [value] (`.val`) and a [chevron] right; a [leading] glyph in a 30 dp tile (`.row.lead`). [centered] is
  * `.row.center`. [pullDown] is `.val.teal` with `ic-updown`: the value opens a pull-down (WO-12). [chip] draws the value as a `.chip`: a
- * tap changes it (WO-21's times). [glyph] follows the value in its own grey (EX-09, EX-10). [elastic] is for a long value: the title keeps
- * its width, and the value takes the rest of the row and ends in an ellipsis.
+ * tap changes it (WO-21's times). [glyph] follows the value in its own grey (EX-09, EX-10). [elastic] is for a long value: the title
+ * wraps beside it, and past 220 dp, its chevron included, the value ends in an ellipsis.
  */
 @Composable
 internal fun ListRow(
@@ -85,9 +86,9 @@ internal fun ListRow(
         }
         // `.row` sets `font:`, which resets `.strive`'s tabular-nums; `.val` inherits the reset.
         val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = null)
-        Text(text, if (elastic) Modifier else Modifier.weight(1f), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
+        Text(text, Modifier.weight(1f), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
         if (value != null || chevron) {
-            Row(if (elastic) Modifier.weight(1f) else Modifier, Arrangement.spacedBy(space.s4, Alignment.End), Alignment.CenterVertically) {
+            Row(if (elastic) Modifier.widthIn(max = 220.dp) else Modifier, Arrangement.spacedBy(space.s4, Alignment.End), Alignment.CenterVertically) {
                 if (value != null && chip) Box(
                     Modifier.heightIn(min = 36.dp).background(colors.surfaceContainerHigh, ShapeFull).padding(horizontal = space.s16),
                     contentAlignment = Alignment.Center,
