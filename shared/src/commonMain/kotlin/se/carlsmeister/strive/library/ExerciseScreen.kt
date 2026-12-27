@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -136,7 +137,8 @@ private fun ArchivedCard(id: Long, modifier: Modifier) {
         }
         Column(Modifier.weight(1f)) {
             Text(stringResource(Res.string.archived_hidden), style = type.titleSmall.css())
-            Text(stringResource(Res.string.archived_line), color = colors.onSurfaceVariant, style = type.labelMedium.css())
+            // The board's `.cap` is a span in the card's own line, which is 22 px tall.
+            Text(stringResource(Res.string.archived_line), color = colors.onSurfaceVariant, style = type.labelMedium.css().copy(lineHeight = 22.sp))
         }
         ActionButton(stringResource(Res.string.restore), { scope.launch { exercises.setArchived(id, false) } }, small = true)
     }
