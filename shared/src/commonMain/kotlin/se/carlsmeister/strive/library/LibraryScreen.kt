@@ -145,7 +145,7 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
             }
             Chips(filter.chip) { change(filter.copy(chip = if (filter.chip == it) null else it)) }
             if (sections == null) return@Column
-            if (sections.isEmpty()) {
+            if (sections.isEmpty() && mine.isEmpty()) {
                 Text(stringResource(Res.string.no_match), Modifier.padding(space.s16), style = MaterialTheme.typography.bodyLarge)
             }
             val swapped = library?.firstOrNull { it.id == swapFor }

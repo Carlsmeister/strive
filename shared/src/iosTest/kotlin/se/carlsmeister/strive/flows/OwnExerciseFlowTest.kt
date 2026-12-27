@@ -189,6 +189,22 @@ class OwnExerciseFlowTest {
     }
 
     @Test
+    fun anExerciseCreatedAfterASearchWithoutAMatchStandsAlone() = flow {
+        tapIcon(Res.string.tab_start)
+        tapIcon(Res.string.bubble_empty_desc)
+        tap(Res.string.add_exercises)
+        search("zzzz")
+        val none = hasText(getString(Res.string.no_match))
+        see(none)
+        tap(Res.string.new_short)
+        typeName(Plank)
+        choose(Res.string.primary_muscle, Res.string.muscle_core)
+        save()
+        see(button(Plank) and hasText(getString(Res.string.new_short)))
+        assertEquals(false, shows(none))
+    }
+
+    @Test
     fun saveStaysOffForATakenName() = flow { graph ->
         openLibrary()
         tapIcon(Res.string.new_exercise)
