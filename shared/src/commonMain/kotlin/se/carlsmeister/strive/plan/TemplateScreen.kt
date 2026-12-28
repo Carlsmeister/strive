@@ -25,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,10 +39,10 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -77,6 +76,7 @@ import se.carlsmeister.strive.ui.StatTiles
 import se.carlsmeister.strive.ui.css
 import se.carlsmeister.strive.ui.panel
 import se.carlsmeister.strive.workout.REST_KEY
+import se.carlsmeister.strive.workout.SupersetLabel
 import se.carlsmeister.strive.workout.Tag
 import se.carlsmeister.strive.workout.clock
 import se.carlsmeister.strive.workout.defaultRest
@@ -111,15 +111,16 @@ import strive.shared.generated.resources.tile_sets
 
 /**
  * The template [id] before a workout from it (PL-04): what it trains, its note, and what each exercise aims at. [onStart] starts the workout
- * and leaves the preview, or gives the workout already open, which [onOpenWorkout] goes to. Edit and ⋯ come with #61 and part 2.
+ * and leaves the preview, or gives the workout already open, which [onOpenWorkout] goes to. It runs in [starts], which outlives the screen:
+ * cut off by X after its write, it would leave a workout open that never showed. Edit and ⋯ come with #61 and part 2.
  */
 @Composable
-internal fun TemplateScreen(id: Long, padding: PaddingValues, onClose: () -> Unit, onStart: suspend () -> Workout?, onOpenWorkout: () -> Unit) {
+internal fun TemplateScreen(id: Long, padding: PaddingValues, starts: CoroutineScope, onClose: () -> Unit, onStart: suspend () -> Workout?,
+                            onOpenWorkout: () -> Unit) {
     val graph = LocalAppGraph.current
     val template by remember(id) { graph.templates.byId(id) }.collectAsState(null)
     val rest by remember { graph.settings.get(REST_KEY).map(::defaultRest) }.collectAsState(null)
     val unit by remember { graph.settings.defaultUnit() }.collectAsState(null)
-    val scope = rememberCoroutineScope()
     val space = StriveTheme.spacing
     val density = LocalDensity.current
     val background = MaterialTheme.colorScheme.background
@@ -151,7 +152,7 @@ internal fun TemplateScreen(id: Long, padding: PaddingValues, onClose: () -> Uni
         ) {
             Box(Modifier.fillMaxWidth().height(StriveTheme.borders.hairline).background(StriveTheme.glass.edge))
             ActionButton(
-                stringResource(Res.string.start_template), { scope.launch { onStart()?.let { alreadyOpen = it.name } } },
+                stringResource(Res.string.start_template), { starts.launch { onStart()?.let { alreadyOpen = it.name } } },
                 Modifier.fillMaxWidth().padding(start = space.s16, top = space.s12, end = space.s16, bottom = maxOf(padding.calculateBottomPadding(), space.s12)),
                 ActionKind.Filled,
             )
@@ -209,26 +210,17 @@ private fun Page(t: Template, defaultRest: Int, defaultUnit: WeightUnit, title: 
                 Text("${i + 1}", color = grey, style = type.titleMedium.css())
             } else {
                 // A round rests as its last exercise's set does, as in the workout.
-                RoundLabel(block.lastOrNull { it.plan.sets.isNotEmpty() }?.plan?.sets?.first()?.rest ?: defaultRest)
+                val round = block.lastOrNull { it.plan.sets.isNotEmpty() }?.plan?.sets?.first()?.rest ?: defaultRest
+                SupersetLabel(
+                    stringResource(Res.string.name_time, stringResource(Res.string.superset_none), stringResource(Res.string.rest_after_round, clock(round.toLong()))),
+                    Modifier.padding(start = space.s4, top = space.s4, end = space.s4),
+                )
                 Column(Modifier.edge(), Arrangement.spacedBy(space.s8)) {
                     block.forEachIndexed { n, e -> ExerciseRow(e, defaultUnit, rests = false, onAbout) { Tag("${'A' + n}") } }
                 }
             }
         }
     }
-}
-
-/** `.sslabel`: "Superset · rest 1:30 after the round", its first word in the superset's blue. */
-@Composable
-private fun RoundLabel(rest: Int) {
-    val superset = stringResource(Res.string.superset_none)
-    val text = stringResource(Res.string.name_time, superset, stringResource(Res.string.rest_after_round, clock(rest.toLong())))
-    val word = SpanStyle(color = StriveTheme.accents.superset, fontWeight = FontWeight.SemiBold)
-    Text(
-        buildAnnotatedString { withStyle(word) { append(superset) }; append(text.removePrefix(superset)) },
-        Modifier.padding(start = StriveTheme.spacing.s4, top = StriveTheme.spacing.s4, end = StriveTheme.spacing.s4),
-        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.css(),
-    )
 }
 
 /** `.pvrow`: the exercise's number or letter ([order]), its name over its targets, and ⓘ. A screen reader reads all but ⓘ as one. */

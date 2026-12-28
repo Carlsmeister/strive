@@ -204,6 +204,7 @@ import strive.shared.generated.resources.superset_create
 import strive.shared.generated.resources.superset_leave
 import strive.shared.generated.resources.superset_moves
 import strive.shared.generated.resources.superset_moves_as_one
+import strive.shared.generated.resources.superset_rest
 import strive.shared.generated.resources.skipped_note
 import strive.shared.generated.resources.skip_named
 import strive.shared.generated.resources.include_named
@@ -447,7 +448,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Uni
                         if (superset) {
                             item(key = "g${b.first().id}") {
                                 val roundRest = rows.firstOrNull()?.last()?.let { (e, i) -> restOf(e.sets[i], defaultRest) } ?: defaultRest
-                                SupersetLabel(roundRest, Modifier.animateItem(placementSpec = place).padding(top = StriveTheme.spacing.s16 + StriveTheme.spacing.s8).edge())
+                                SupersetLabel(stringResource(Res.string.superset_rest, clock(roundRest.toLong())),
+                                    Modifier.animateItem(placementSpec = place).padding(top = StriveTheme.spacing.s16 + StriveTheme.spacing.s8).edge())
                             }
                         }
                         members.forEachIndexed { n, e ->

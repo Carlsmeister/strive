@@ -267,7 +267,7 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
             graph.toasts.settle()
             val note = graph.templates.byId(preview.id).first()?.note.orEmpty()
             val workout = graph.templates.start(preview.id, now())
-            // Not when X closed it meanwhile. From here nothing suspends, so the preview's scope cannot end before the workout shows.
+            // Not when X closed it meanwhile.
             if (root.last() == preview) root.pop()
             if (workout != null) {
                 showWorkout()
@@ -336,7 +336,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                     is TemplatePreview -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
                             fun close() { if (root.last() == route) root.pop() }
-                            TemplateScreen(route.id, safe, onClose = ::close, onStart = { startTemplate(route) }, onOpenWorkout = { close(); showWorkout() })
+                            TemplateScreen(route.id, safe, starts = scope, onClose = ::close, onStart = { startTemplate(route) },
+                                onOpenWorkout = { close(); showWorkout() })
                         }
                     }
                     is Finished -> NavEntry(route, metadata = pushIn(reduceMotion)) {

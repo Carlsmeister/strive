@@ -85,6 +85,7 @@ import strive.shared.generated.resources.keep_going
 import strive.shared.generated.resources.log_and_save
 import strive.shared.generated.resources.save_without
 import strive.shared.generated.resources.started
+import strive.shared.generated.resources.superset_rest
 import strive.shared.generated.resources.unlogged
 import strive.shared.generated.resources.unsaved_question
 
@@ -200,7 +201,8 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
                     val badges = members.associate { it.id to badges(it.sets) }
                     if (superset) item(key = "g${block.first().id}") {
                         val rest = rounds(members).firstOrNull()?.last()?.let { (e, i) -> restOf(e.sets[i], defaultRest) } ?: defaultRest
-                        SupersetLabel(rest, Modifier.animateItem(placementSpec = place).padding(top = space.s32))
+                        SupersetLabel(stringResource(Res.string.superset_rest, clock(rest.toLong())),
+                            Modifier.animateItem(placementSpec = place).padding(top = space.s32))
                     }
                     // `.exh`'s own 16, in a superset too: the open workout's board overrides that one inline, WO-25's does not. Alone,
                     // `.body`'s 16 gap comes over it, as over the superset's label.

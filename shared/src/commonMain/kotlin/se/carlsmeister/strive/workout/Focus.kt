@@ -176,7 +176,6 @@ import strive.shared.generated.resources.set_stays
 import strive.shared.generated.resources.set_type
 import strive.shared.generated.resources.sets_progress
 import strive.shared.generated.resources.skipped
-import strive.shared.generated.resources.superset_rest
 import strive.shared.generated.resources.up_by
 import strive.shared.generated.resources.weekdays_short
 import strive.shared.generated.resources.what_today
@@ -259,10 +258,9 @@ internal fun Modifier.edge(on: Boolean = true): Modifier {
     return drawBehind { drawRect(color, Offset(2.dp.toPx(), 0f), Size(width.toPx(), size.height)) }.padding(start = width + 12.dp)
 }
 
-/** "Superset · vila 1:30 efter varvet" over the superset's headers (choice 6), "Superset" in the superset's blue. */
+/** `.sslabel` over a superset's exercises (choice 6): a [text] as "Superset · vila 1:30 efter varvet", up to its dot in the superset's blue. */
 @Composable
-internal fun SupersetLabel(rest: Int, modifier: Modifier = Modifier) {
-    val text = stringResource(Res.string.superset_rest, clock(rest.toLong()))
+internal fun SupersetLabel(text: String, modifier: Modifier = Modifier) {
     val accent = StriveTheme.accents.superset
     val word = SpanStyle(color = accent, fontWeight = FontWeight.SemiBold)
     Text(buildAnnotatedString { append(text); addStyle(word, 0, text.indexOf(" · ").coerceAtLeast(0)) }, modifier,

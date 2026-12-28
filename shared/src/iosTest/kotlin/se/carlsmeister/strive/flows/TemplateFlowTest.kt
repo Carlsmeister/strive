@@ -19,6 +19,7 @@ import se.carlsmeister.strive.boards.inEnglish
 import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
+import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
@@ -172,6 +173,32 @@ class TemplateFlowTest {
             Triple("3", "Tricep Dips", "+10 kg · 2 × 8–12 @ 2 · set 2 to failure · rest 1:30"),
             Triple("4", "Tricep Pushdown", "2 × 10–12 @ 2 · then a drop set · rest 1:30"),
         )) see(hasText(order) and hasText(name) and hasText(line))
+    }
+
+    /** The wordings Carl's sample templates have none of. The plank's reps and RIR are left out: a timed set records neither. */
+    @Test
+    fun thePreviewSaysTimeDistanceNoTargetAndSeveralSetsOfAKind() = inEnglish {
+        flow { graph ->
+            fun plan(name: String, vararg sets: PlannedSet) = PlannedExercise(graph.named(name).single().id, sets.toList())
+            val eight = PlannedSet(reps = 8..8)
+            val failure = eight.copy(kind = SetKind.Failure)
+            val warmup = PlannedSet(SetKind.Warmup)
+            val drop = PlannedSet(SetKind.Drop)
+            graph.templates.create("Mixed", "", listOf(
+                plan("Plank", PlannedSet(reps = 8..8, rir = 2..2, seconds = 60), PlannedSet(seconds = 60), PlannedSet(seconds = 90)),
+                plan("Sled Push", PlannedSet(weight = 80.0, metres = 40.0), PlannedSet(weight = 102.5, metres = 40.0)),
+                plan(Bench, PlannedSet(), PlannedSet(), PlannedSet()),
+                plan("Tricep Pushdown", warmup, warmup, eight, failure, failure, drop, drop),
+            ))
+            tap(Res.string.tab_plan)
+            tap(hasText("Mixed") and hasClickAction())
+            for ((name, line) in listOf(
+                "Plank" to "3 × 1:00–1:30",
+                "Sled Push" to "80–102.5 kg · 2 × 40 m",
+                Bench to "3 sets",
+                "Tricep Pushdown" to "2 warm-ups + 3 × 8 · sets 2, 3 to failure · then 2 drop sets",
+            )) see(hasText(name) and hasText(line))
+        }
     }
 
     @Test
