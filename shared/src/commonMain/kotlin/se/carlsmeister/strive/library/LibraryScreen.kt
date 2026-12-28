@@ -87,7 +87,7 @@ import strive.shared.generated.resources.superset_count
  * exercise. Given [pick] it is the add-exercise picker (Q19): rows tick in the order tapped, and the bar at the bottom hands them over
  * with Add, or as one superset with Superset given [onSuperset] (queue item 7); an exercise made with New is ticked and stands first
  * (EX-03-created). Given [swapFor] as well it swaps that exercise (Q8): one tap picks, and its swap alternative comes first, then the
- * exercises marked Swap with the same pattern. [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
+ * exercises of the same category and pattern. [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
