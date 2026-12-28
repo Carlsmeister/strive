@@ -225,11 +225,11 @@ class TemplateFlowTest {
         openPreview()
         see(hasText("Superset · rest 1:30 after the round"))
         for ((order, name, line) in listOf(
-            Triple("1", "Bench Press BB", "1 warm-up + 3 × 6–8 @ 2–3 · rest 2:00"),
+            Triple("1", "Bench Press BB", "1 warm-up + 3 × 6–8 @ 2–3 · rest\u00A02:00"),
             Triple("A", "Incline Press DB", "3 × 8–10 @ 2"),
             Triple("B", "Lateral Raise DB", "3 × 12–15 @ 1–2"),
-            Triple("3", "Tricep Dips", "+10 kg · 2 × 8–12 @ 2 · set 2 to failure · rest 1:30"),
-            Triple("4", "Tricep Pushdown", "2 × 10–12 @ 2 · then a drop set · rest 1:30"),
+            Triple("3", "Tricep Dips", "+10 kg · 2 × 8–12 @ 2 · set 2 to failure · rest\u00A01:30"),
+            Triple("4", "Tricep Pushdown", "2 × 10–12 @ 2 · then a drop set · rest\u00A01:30"),
         )) see(hasText(order) and hasText(name) and hasText(line))
     }
 
