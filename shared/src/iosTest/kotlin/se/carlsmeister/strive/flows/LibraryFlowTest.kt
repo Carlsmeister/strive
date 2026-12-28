@@ -323,7 +323,7 @@ class LibraryFlowTest {
         assertTrue(seen >= 44 * 3, "$seen px of the first row between the search and the bar, a touch is ${44 * 3}")
     }
 
-    /** The list puts the exercises a logged set can follow first (#92). */
+    /** A tap under Alternatives swaps, and the logged set stays (#92). */
     @Test
     fun theFirstAlternativeKeepsALoggedSet() = flow { graph ->
         openSwapList(graph)
