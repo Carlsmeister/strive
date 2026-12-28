@@ -200,6 +200,17 @@ class AboutFlowTest {
     }
 
     @Test
+    fun thePagesLastLineEndsClearOfTheTabBar() = flow {
+        openLibrary()
+        openPage(Bench)
+        // Further than the page is long, so it stops at its end.
+        scrollBench(10_000f)
+        val last = onNode(hasText(getString(Res.string.change_in_edit))).fetchSemanticsNode().boundsInRoot.bottom
+        val bar = onNode(button(getString(Res.string.tab_plan))).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(bar - last >= 24 * 3, "${bar - last} px between the last line and the tab bar")
+    }
+
+    @Test
     fun anExerciseMarkedSwapHasAnAlternativeToChoose() = flow { graph ->
         val name = "Seated Row Cable"
         val other = graph.named("Single Row DB").single()

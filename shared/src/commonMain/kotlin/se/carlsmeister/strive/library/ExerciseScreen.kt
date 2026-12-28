@@ -154,9 +154,11 @@ internal fun ExerciseScreen(id: Long, padding: PaddingValues, parent: String?, o
         // In the sheet, the head's 12 dp gap already lies above the tabs, and the sheet's 12 dp gap follows them (EX-05-sheet).
         if (parent == null) Box(Modifier.padding(bottom = space.s12)) { tabs() }
         val side = if (parent == null) 0.dp else space.s16
+        // The sheet's padding holds its whole foot; the page's ends at the tab bar.
+        val foot = padding.calculateBottomPadding() + if (parent == null) 0.dp else space.s24
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll)
-                .padding(start = side, top = if (parent == null) 0.dp else space.s8, end = side, bottom = padding.calculateBottomPadding()),
+                .padding(start = side, top = if (parent == null) 0.dp else space.s8, end = side, bottom = foot),
             Arrangement.spacedBy(space.s16),
         ) {
             if (parent != null) LargeTitle(e.name, Modifier.onSizeChanged { titleHeight = it.height },
