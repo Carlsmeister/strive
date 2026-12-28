@@ -216,7 +216,10 @@ internal interface Sessions {
     /** Takes the exercise out of its superset; one left alone is no superset. */
     suspend fun leaveSuperset(sessionExerciseId: Long)
 
-    /** A copy of the exercise's last set, its rest and its goals, a working set, not logged and without its RIR (Q8). */
+    /**
+     * A copy of the exercise's last set and its rest, a working set, not logged and without its RIR (Q8). The goals come along from a
+     * working or failure set only: a warm-up's or a drop set's are not a working set's.
+     */
     suspend fun addSet(sessionExerciseId: Long)
 
     suspend fun saveSet(set: WorkoutSet)
@@ -373,9 +376,10 @@ internal class SqlSessions(
     override suspend fun addSet(sessionExerciseId: Long) = write {
         queries.transaction {
             val last = queries.lastSet(sessionExerciseId).executeAsOneOrNull()
+            val aims = last?.takeIf { SetKind.of(it.kind).numbered }
             queries.insertSet(
                 sessionExerciseId, last?.weight, last?.reps, last?.seconds, last?.metres, last?.rest_seconds,
-                last?.reps_min, last?.reps_max, last?.rir_min, last?.rir_max,
+                aims?.reps_min, aims?.reps_max, aims?.rir_min, aims?.rir_max,
             )
         }
     }

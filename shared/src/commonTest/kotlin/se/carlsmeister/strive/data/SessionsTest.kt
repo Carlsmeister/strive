@@ -609,6 +609,20 @@ class SessionsTest {
     }
 
     @Test
+    fun aSetAddedAfterADropSetOrAWarmUpTakesItsValuesButNotItsGoals() = runTest {
+        for ((kind, expected) in listOf(SetKind.Drop to noGoals, SetKind.Warmup to noGoals, SetKind.Failure to goals)) {
+            val driver = memoryDriver()
+            val (db, sessions) = sessions(driver)
+            val bench = sessions.benchAt100(db, done = true)
+            sessions.setKind(bench.sets.single().id, kind)
+            driver.asFromATemplate()
+            sessions.addSet(bench.id)
+            val (last, added) = sessions.only().sets
+            assertEquals(Triple(last.weight, last.reps, expected), Triple(added.weight, added.reps, added.goals()), "after $kind")
+        }
+    }
+
+    @Test
     fun aWorkingSetMadeAWarmUpDropsItsGoals() = runTest {
         val driver = memoryDriver()
         val (db, sessions) = sessions(driver)
