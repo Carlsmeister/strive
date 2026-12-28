@@ -1,0 +1,51 @@
+# Deviations on #44's boards
+
+Every difference between a board and the app that #44 knows of and does not fix: the element, the difference, why, and the issue
+that owns it. #44 is built in two parts, and this list covers part 1: saving a workout as a template, Plan's templates, the preview,
+and a workout started from one. `TemplateShotTest`, and `HistoryShotTest` for WO-21-records, WO-21-plain and WO-24, shoot into
+`/tmp/strive-board-shots`; `python3 tools/compare.py <ID>` renders the board beside them. The pull request quotes this list.
+
+**No board is shot or compared yet, and nothing has run in the simulator or on a phone.** Eleven boards have a shot test, in dark-HC and
+dark, which compiles and has not run: PL-01-saved, notmpl; PL-04-pusha, pulla, never; WO-02-s1, benA, pulla; WO-21-empty; WO-23-summary,
+edit. The rows below are read from the code, the boards' markup and CSS, and `motion.json`, so positions are worked out, not measured.
+
+**Part 2's 11 boards are not built:** PL-03-menu, share, archived, delete; PL-07-list, empty; SH-04-four, many, none; WO-22-one, several.
+
+What deviations-59 holds for the summary and the edit, such as the name in the headline, the sets without the warm-up and the programme's
+week, is on WO-21-empty and behind WO-23's prompts too, and is not repeated here.
+
+"All" below means the boards of that kind named above.
+
+| Board | Element | Difference | Reason | Owner |
+|---|---|---|---|---|
+| PL-01, all | The week and the programme | No week card, day card, or ⋯ in the title and the bar. All templates stand in one row, newest first. The boards order them by the programme and have a second row, "Outside the programme", with Workout 9 Nov and Armar | Programmes are not built | #47 |
+| PL-01, all | Making a template by hand | No + in the title and the bar, no Create template on the first-use card and no New template card last in the row. Start empty workout is the first-use card's one button | The template editor is not built | #61 |
+| PL-01-notmpl | The first-use card's line | "Finish a workout and save it as one." The board says "Make one, or start empty and save it when you finish." | The line says what works without the editor | #61 |
+| PL-01-notmpl | The first-use card's glyph and padding | A glyph of 44 pt and padding of 32 and 16. The board has 32, and 24 and 20 | The shared `EmptyState` (`ui/Cards.kt`), which follows the CSS's `.empty` | #44, by design |
+| PL-01, all | Exercise library's second line | "558 exercises". The boards say 553 | The library has 558 | Not a difference |
+| PL-01, all | The hairline over Import from Strong | At full strength. By the CSS it fades with its row | `ListBlock` (`ui/Lists.kt`) draws it outside the row that is dimmed | Carl to settle |
+| PL-01-saved, PL-04, all | ⋯ | Missing on the cards, by the Templates heading and in the preview's bar | Its menus are part 2's (PL-03, PL-07) | #44, part 2 |
+| PL-01-saved | The page's place | At its top, under the large title. The board is scrolled, with the title in a glass bar and the day card's end under it | Without the week and the day card the page is shorter than the screen, so it does not scroll | #47 |
+| PL-01-saved | The space under the Templates heading | 16 pt. The board has 8 | The page has one gap between all its parts | #44, by design |
+| PL-01-saved | The first line of a card | 28 pt tall. The board's is 32, as its ⋯ pill | The card has no pill yet | #44, part 2 |
+| PL-01-saved | Workout 9 Nov's muscles | "Chest". The board says "Chest · triceps" for a bench press alone | A card names each exercise's primary muscle, which is what the other cards on the board show | #44, by design |
+| PL-01-saved | The toast's place | 8 pt over the tab bar, so about 90 from the screen's foot. The board has 108 | It goes by the height of what stands under it, so it also clears an open workout's bar | #44, by design |
+| None (read from the code) | The scrolled bar on Plan, on a smaller screen or at larger text, and on the preview | A tint that does not blur, under a status bar in the plain background. PL-01-saved draws thick glass on both | `NavBar` (`ui/Bars.kt`) is a tint over its own row, as deviations-59's scrolled bar is | Carl to settle |
+| PL-04, all | Edit | Missing | The template editor is not built | #61 |
+| PL-04, all | How the preview opens | It rises from the bottom, and sinks on X. `inventory.md` and `motion.json` have the card zoom open and shrink back | It moves as the open workout and the picker do (`rise`, `App.kt`) | Carl to settle |
+| PL-04's motion | Start workout | The workout rises over the preview. `motion.json` has the preview's content cross-fade into it over 250 ms | The open workout has one way in, from everywhere | Carl to settle |
+| PL-04-pusha, never | "rest 1:30" on Tricep Dips and Tricep Pushdown | Written. The boards write the rest on Bench Press BB alone | An exercise outside a superset says its rest when the template sets one, and the sample sets 1:30 on both | #44, by design |
+| PL-04-never | Tricep Dips' "+10 kg" | Missing: "2 × 8–12 @ 2 · set 2 to failure · rest 1:30" | A template saved from a workout takes no weight for sets counted in reps. They open with last time's | #44, by design |
+| PL-04, all | Start workout's place | 22 pt lower: 12 pt under the button against 34 | The test window has no home indicator. On a phone its inset takes the place of the 12 | Test harness |
+| WO-02-s1 | Bench Press BB's sets 1 and 2 | 77.5 × 8 and 80 × 8, as last time. The board has 80 × 8 and 82.5 × 8 | The step from one time to the next is the progression rule | #45 |
+| WO-02-benA, pulla | The working sets, and Previous beside them | Ben A opens with 107.5 × 6 three times and Pull A with 125 × 5, as last time, whose sets have no RIR. The boards have 107.5 × 7 twice and 105 × 7, and 127.5 × 5, and other sets under Previous | The sample's last Ben A and Pull A, on 3 and 5 November, and no progression rule | Test data; #45 for the step |
+| WO-02-benA, pulla | The warm-up | No weight, reps or Previous, and no plates line under it, and Log warm-up is grey. The boards have 60 × 10 and 60 × 5 with 20 per side. What is under the warm-up sits higher for the missing line | The template gives the warm-up no reps, and the sample's last workouts logged none, so there is nothing to open with | Test data |
+| WO-21-records, WO-24 | The goal under Avg RIR | "goal 1.8–2.3". The boards say "goal 2–3" | The mean of the goals of the logged sets, 1.75 to 2.25 in the sample. 2–3 is Bench Press BB's alone | #44, by design |
+| WO-21-plain | Save as template | At the foot of the summary. The board has none | WO-21-empty draws the same workout with it | #44, by design |
+| WO-23, all | The name | Not selected, with the caret at its end and a clear glyph that empties it. An emptied name saves the suggestion. The boards draw the name selected and no glyph | The shared `TextPrompt` (`ui/Dialogs.kt`), as Rename's | Carl to settle |
+| WO-23-summary | The headline behind the prompt | "Off-script.", with the day and then the times. The board says "Monday 9 November", with the times and "Week 46" | WO-21-empty, the same screen before the tap, draws it as the app does | #44, by design |
+| WO-23-edit | Save | Stays in the edit, with the toast "Saved as template". The board goes to Plan | The edit can hold unsaved changes | #44, by design |
+| WO-23's motion | The new card on Plan | The row stands at its start, where the new card is. `motion.json` has the row scroll to the card, whose border pulses once in teal over 600 ms | Not built | Carl to settle |
+| None (no board draws it) | A template's note longer than a line, as its workout opens | Up to four lines, in a toast with 20 pt corners, held twice as long as the others. WO-02-s1's note is one line, where 20 pt corners are the board's capsule | A capsule's round ends would cut into the text | Carl to settle |
+| None (no board draws it) | Start workout on the preview while a workout is open | The alert "A workout is already open", with Cancel and Continue workout | As deviations-59's Do it again: two workouts cannot run at once (Q46) | Carl to settle |
+| PL-03, PL-07, SH-04, WO-22, all | Everything on them | Not built: Duplicate, Share, Archive, Delete, Restore, the templates under Start, and the update alert after a workout | Part 2 | #44, part 2 |

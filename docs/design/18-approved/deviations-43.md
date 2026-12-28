@@ -8,7 +8,7 @@ The shots of the suite's run at b9f0bc8 were compared with the nine boards (WO-0
 custom; SH-08-notif-pre, denied) in both modes, by an agent that did not write the code. The rows without a measurement are read
 from the code, the boards' markup, `motion.json` and the motion board MO-rest. The count per board is in #43's pull request.
 
-What deviations-42 holds for the screen behind these boards, such as the Plan note that is not drawn (#44) and the 34 pt the test
+What deviations-42 holds for the screen behind these boards, such as the 34 pt the test
 window lacks at the foot, is not repeated here.
 
 | Board | Element | Difference | Reason | Owner |

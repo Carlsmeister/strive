@@ -13,7 +13,8 @@ side, so within about 1 pt. 40 in all at #48. #81 closed the text widths, marked
 of that line on the two WO-03 boards, so 38 remained. The shots of the suite run at 523bee3, with #81 in, were then compared with their
 boards on all 67 WO boards in both modes, these nine included. The widths #81 closed hold but for one, the 123 key's on WO-05-plates, which
 is a line again. The focus card's values are now under 1 pt off on six boards, read as deviations-42's intro says, so those are closed too:
-38 + 1 − 6, so 33 remain.
+38 + 1 − 6, so 33 remained. #44 draws Bench Press BB's Plan note, whose line on 4 boards is gone, so 29 remain. That is read from the code
+and the sample data, and not compared on a shot yet. Where a measurement below still has rows about 20 pt higher for the note, it is from before.
 
 **What this file leaves to deviations-42.** Six of the nine boards (WO-01-picked, WO-02-s2, WO-03-strip, WO-03-end, WO-04-new,
 WO-13-moved) are #42's too, and every deviations-42 row on them not marked "Closed by #48" or "Closed by #81" still stands there and is
@@ -27,9 +28,9 @@ closed on those three); every other difference is a line of its own.
 
 | Boards | Remaining differences |
 |---|---|
-| WO-01, WO-02, WO-03 | 01-picked 2 · 02-s2 2 · 03-strip 2 · 03-end 1 |
+| WO-01, WO-02, WO-03 | 01-picked 2 · 02-s2 1 · 03-strip 1 · 03-end 1 |
 | WO-04, WO-05 | 04-new 3 · 04-heavy 7 · 05-plates 7 |
-| WO-13 | 13-moved 4 · 13-warmup 5 |
+| WO-13 | 13-moved 3 · 13-warmup 4 |
 
 But for the lines below, the plates line, the dock's bar line, the Plates key and its plate mode, and WO-13-moved's 55 × 3 rung match their boards: the
 sleeve's plates, sizes and colours (the last keyed plate `primary` on WO-05-plates), "per side", the wrap on WO-04-heavy, the
@@ -42,7 +43,6 @@ sleeve's plates, sizes and colours (the last keyed plate `primary` on WO-05-plat
 | WO-01-picked, WO-02-s2, WO-04-new, WO-04-heavy, WO-05-plates, WO-13-warmup | The focus card's values, up and down | **Closed by #81:** the text takes San Francisco's optical size, and the values ink 0.7 pt higher at their top (242.3 against 243.0) and 0.3 at their foot (270.3 against 270.7), in both modes. Was: 1.0 pt higher at their top (242.0 against 243.0, foot 270.3 against 270.7 on WO-04-heavy, WO-05-plates and WO-13-warmup, dark-HC), as deviations-42 measured on WO-02-s2. The two WO-03 boards draw no large values | As deviations-42's WO-02-s2: the line placement | Closed by #81 |
 | WO-13-moved | The focus card's "55", up and down | It inks 1.0 pt higher at its top (242.7 against 243.7) and 0.3 at its foot (270.3 against 270.7), in both modes | As deviations-42's WO-13-moved: the line placement | #42 |
 | WO-01-picked, WO-02-s2, WO-03-strip, WO-04-new, WO-04-heavy, WO-05-plates, WO-13-moved, WO-13-warmup | The sleeve's screen-reader description | The sleeve under a set and in the dock carries a description listing the plates, where the board hides the drawing (`aria-hidden`), so VoiceOver reads the plates twice: once from the sleeve, once from the text beside it | Controller ruling: kept. The plan mandates it and the acceptance test reads it | #48 |
-| WO-02-s2, WO-03-strip, WO-13-moved, WO-13-warmup | Bench Press BB's Plan note | "Plan Skulderbladen ihop." is not drawn, so the rows below it sit 20 pt higher (WO-02-s2's set 2 badge 750.0–778.0 against 769.7–797.7, so its centre 764 against 784; the plates line's text 796.7–808.7 against 816.3–828.3) | No template cue exists in the data, and the sample fixture cannot carry one: `ExerciseHeader`'s `plan` has no caller until #44 (P3) | #44 |
 | WO-03-end | The list's end | The board shows set 2 with its plates line at the top; the shot shows the overview there, 222 pt higher, so the plates line is off screen. WO-03-strip shows it drawn | As deviations-42's WO-03-end: the list keeps 320 pt under "Discard workout" where the board keeps 48 | Carl to settle |
 | WO-04-new, WO-04-heavy, WO-05-plates | The dock's foot | The dock sits 34–35 pt lower (WO-04-heavy's top 497 against 463, WO-05-plates' 370 against 335), so the shot shows more above it: Bench Press BB's or Deadlift BB's header on WO-04-new and heavy, the RIR row on WO-05-plates. Inside the dock every gap and height matches with the shot moved up 34 | The test window has no home-indicator inset; on a phone `navigationBarsPadding` adds it (deviations-42) | Test harness (no home-indicator inset) |
 | WO-04-heavy, WO-05-plates | The dock's top edge | Both draw the light hairline along the dock's top on the same path, but the board's fades down the 28 pt corners towards the screen's edge and the shot's holds. In dark-HC, the left corner's stroke stays above luma 45 all the way down in the shot (WO-05-plates 374.7–396.7 pt, WO-04-heavy 502.7–524.7) and drops under it after 8–15 pt on the board (340.3–355.3, 468.3–483.3) | As deviations-42's WO-04-new, which counts it there: the board's `.dock` keeps only `.glass`'s top border, which Chrome tapers round the radius; `glass` strokes its hairline at one width and one colour | #42 |

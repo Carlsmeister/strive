@@ -30,16 +30,21 @@ Finished workouts can be exported from You as Strive JSON, since the last export
 ADR 0014). It ran on Carl's iPhone 13 Pro Max on 2026-12-27, saved to Files. Not checked on Android, and
 the training log's reader is not built.
 Own exercises are built (#60, part 1, ADR 0015): create one from the library or while adding exercises to
-a workout, edit, archive and restore any, and delete one that no workout has. It ran on Carl's iPhone 13 Pro
-Max on 2026-12-28. Not checked on Android. The library, the picker and the Swap list are built to their boards,
+a workout, edit, archive and restore any, and delete one that no workout and no template has. It ran on Carl's
+iPhone 13 Pro Max on 2026-12-28. Not checked on Android. The library, the picker and the Swap list are built to their boards,
 with sorting and last performance (#60, part 2), and were shot and compared with them in the simulator on
 2026-12-28. They ran on the same iPhone that day, and are not checked on Android. An exercise's About is built to its
 boards (#60, part 3), with a drawn figure of the worked muscles until illustrations exist (#40). It was shot and
 compared with them in the simulator on 2026-12-28. Not yet run on a phone.
+Templates are built in part (#44, part 1, ADR 0016): save a workout as one from its summary or its edit, see them on
+Plan, and start a workout from one, with its cue and its goals for reps and RIR. Not yet run in the simulator or on a
+phone, and not compared with their boards.
 Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
-(#97, part 2), templates, hints, records, programmes, runs, and the export of runs, CSV and GPX (#70,
-part 2). Home, Plan and You remain placeholders. Plan leads to the library, and You to History, export,
-backup, restore and its undo. Run still opens a placeholder.
+(#97, part 2), duplicating, sharing, archiving and deleting a template, templates under Start and the alert that
+updates one after a workout (#44, part 2), the template editor (#61), hints, records, programmes, runs, and the
+export of runs, CSV and GPX (#70, part 2). Home and You remain placeholders. Plan has its templates and leads to
+the library, without the week and the programme (#47). You leads to History, export, backup, restore and its undo.
+Run still opens a placeholder.
 CI checks every pull request (#32). The design is prototyped in `docs/design/`.
 Beside those, this repository holds the plan: issue templates, the
 Definition of Done and the architecture decision records.

@@ -198,7 +198,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   Catalogue: logging dock, workout title bar, superset.
 - **Built:** partly: `workout/WorkoutScreen.kt`, `workout/Focus.kt` (LargeHeader, FocusCard, SetRow,
   RestLine, ExerciseOverview), `workout/Parts.kt` (SwipeToDelete), `workout/PlateViews.kt` (Sleeve, PlatesLine: the
-  plates per side under the next set of an exercise with a bar, #48). Not built: record stars (#46), the plan's cue (#44), the progression rule (#45: "up/down" now compares the
+  plates per side under the next set of an exercise with a bar, #48). The plan's cue
+  and a template's note as its workout opens are built (#44, part 1), not yet run in the simulator or on a phone. Not built: record stars (#46), the progression rule (#45: "up/down" now compares the
   planned weight with last time), opening exercise detail from the workout (O-02).
 
 **WO-03 · Active workout, scrolled**
@@ -402,8 +403,9 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Source:** #17 Q28, Q29, choice 7 (U1 top + U3 exercises), decision 32 (no volume tile); #42, #46.
 - **Built:** partly: `workout/SummaryScreen.kt` (headline, tiles, RPE, note, folded exercises with their best set against last
   time, editable start and end, the ISO week), `App.kt` (the push in). Its flow and shot tests ran in the simulator on
-  2026-12-25. Not yet run on a phone. Not built: records (shows "–", #46), the goal under Avg RIR, "Nailed it.", Save as
-  template and Done → WO-22 (#44), week · block from the programme (#47), the name in the headline (#63).
+  2026-12-25. Not yet run on a phone. The goal under Avg RIR, "Nailed it." and Save as
+  template are built since (#44, part 1), not yet run in the simulator or on a phone. Not built: records (shows "–", #46),
+  Done → WO-22 (#44, part 2), week · block from the programme (#47), the name in the headline (#63).
 
 **WO-22 · Update template alert**
 - **Purpose:** carry a changed structure back into the template.
@@ -420,7 +422,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   appears in Plan's Templates.
 - **States:** from the summary of an empty workout; from session detail's edit mode.
 - **Source:** #17 Q29, Q30.
-- **Built:** not built.
+- **Built:** `plan/SaveTemplate.kt` (SaveTemplatePrompt), opened from `workout/SummaryScreen.kt` and
+  `workout/EditScreen.kt` (#44, part 1). Not yet run in the simulator or on a phone.
 
 **WO-24 · Session detail**
 - **Purpose:** one past workout, as logged; the summary reopened from History.
@@ -429,7 +432,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** strength workout; a run opens RU-05 instead; with records; with a note.
 - **Source:** #17 Q29, Q30; #14 inventory.
 - **Built:** partly: `workout/SummaryScreen.kt` (after = false), with Edit. Its flow and shot tests ran in the simulator on
-  2026-12-25. Not yet run on a phone. Not built: records (#46), the goal under Avg RIR (#44), week · block (#47), runs (#67).
+  2026-12-25. Not yet run on a phone. The goal under Avg RIR is built since (#44, part 1),
+  not yet run in the simulator or on a phone. Not built: records (#46), week · block (#47), runs (#67).
 
 **WO-25 · Session detail, editing**
 - **Purpose:** correct a past workout.
@@ -440,8 +444,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** editing; delete alert; unsaved changes on Cancel.
 - **Source:** #17 Q30.
 - **Built:** partly: `workout/EditScreen.kt`, over a copy of the workout until Done (ADR 0012), with the workout's own rows and
-  `workout/Dock.kt`. Its flow and shot tests ran in the simulator on 2026-12-25. Not yet run on a phone. Not built: Save as
-  template (#44), week · block (#47).
+  `workout/Dock.kt`. Its flow and shot tests ran in the simulator on 2026-12-25. Not yet run on a phone. Save as template is
+  built since (#44, part 1), not yet run in the simulator or on a phone. Not built: week · block (#47).
 
 **WO-26 · History**
 - **Purpose:** what Carl did, by week, like a diary.
@@ -486,7 +490,9 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   yet" with Create template and Start empty workout).
 - **Source:** #17 Q38–Q41, Q47, choices 8 (and correction), 13 (W2); #47; #14 (Plan becomes Coach
   later); sketch "First use on Plan"; catalogue: week card, template cards and today's card.
-- **Built:** placeholder with a Library button only (`App.kt`).
+- **Built:** partly: `plan/PlanScreen.kt` (the row of template cards, the first-use card, the library's row and the disabled
+  import), #44, part 1. Not yet run in the simulator or on a phone. Not built: the cards' and the heading's ⋯ (#44, part 2), + and
+  Create template (#61), the week card, the day card and the programme (#47).
 
 **PL-02 · Plan menus**
 - **Purpose:** change the week without leaving Plan.
@@ -515,7 +521,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** a template with a superset; never done; opened from a day in the week card (PL-01) or
   from a card.
 - **Source:** #17 Q25, Q27, choice 8.
-- **Built:** not built.
+- **Built:** partly: `plan/TemplateScreen.kt`, with its target lines from `plan/PlanLogic.kt` (#44, part 1). It rises where the
+  card should zoom open. Not yet run in the simulator or on a phone. Not built: ⋯ (#44, part 2), Edit (#61).
 
 **PL-05 · Template editor**
 - **Purpose:** build and change a template with the workout's own rows.
@@ -1345,7 +1352,7 @@ glass with the 64 pt amber ring (#16 Q7).
   `docs/design/17-strength/muscle-prompts.md`, `bench-press.jpg`.
 - Built screens: `workout/WorkoutScreen.kt`, `workout/Focus.kt`, `workout/Dock.kt`,
   `workout/Rest.kt`, `workout/Parts.kt`, `workout/SummaryScreen.kt`, `workout/EditScreen.kt`,
-  `workout/HistoryScreen.kt`, `library/LibraryScreen.kt`, `library/LibraryFilter.kt`, `library/ExerciseScreen.kt`, `App.kt`.
+  `workout/HistoryScreen.kt`, `plan/PlanScreen.kt`, `plan/TemplateScreen.kt`, `library/LibraryScreen.kt`, `library/LibraryFilter.kt`, `library/ExerciseScreen.kt`, `App.kt`.
 - To render a sketch: copy `docs/design/` to a temp directory and serve it with
   `python3 -m http.server` (brief).
 
