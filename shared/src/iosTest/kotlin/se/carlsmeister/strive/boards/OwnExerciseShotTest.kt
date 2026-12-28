@@ -34,6 +34,7 @@ import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.equipment_bodyweight
 import strive.shared.generated.resources.exercise_name
 import strive.shared.generated.resources.exercise_options
+import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.instructions_hint
 import strive.shared.generated.resources.library
 import strive.shared.generated.resources.muscle_chest
@@ -126,20 +127,28 @@ private val Plank = ExerciseDraft(
     steps = "Lie on your side, top leg on a bench, bottom leg free.\nLift your hips until your body is straight.\nHold, then switch sides.",
 )
 
-/** The library from Plan after [fill], with today's workout discarded, as the boards have no bar over the tab bar. Then [arrange]. */
+/** The library from Plan after [fill], with today's workout discarded, or ended as [end] does. Then [arrange]. */
 @OptIn(ExperimentalTestApi::class)
-private fun libraryBoard(id: String, waitFor: String, fill: suspend (AppGraph) -> Unit = {}, arrange: suspend ComposeUiTest.() -> Unit) =
-    boardShots(id, DarkModes, waitFor, arrange = { graph ->
-        fill(graph)
-        graph.sessions.discard(today(graph).id)
-        val bar = clickLabel(getString(Res.string.back_to_workout))
-        waitUntil("the workout's bar to go", 10_000) { onAllNodes(bar).fetchSemanticsNodes().isEmpty() }
-        tap(Res.string.tab_plan)
-        tap(Res.string.library)
-        val chest = hasText(getString(Res.string.muscle_chest))
-        waitUntil("the library's list", 10_000) { onAllNodes(chest).fetchSemanticsNodes().isNotEmpty() }
-        arrange()
-    }) { ShellBoard() }
+internal fun libraryBoard(
+    id: String, waitFor: String, fill: suspend (AppGraph) -> Unit = {}, end: suspend (AppGraph) -> Unit = { it.sessions.discard(today(it).id) },
+    arrange: suspend ComposeUiTest.() -> Unit,
+) = boardShots(id, DarkModes, waitFor, arrange = { graph ->
+    fill(graph)
+    endToday(graph, end)
+    tap(Res.string.tab_plan)
+    tap(Res.string.library)
+    val chest = hasText(getString(Res.string.muscle_chest))
+    waitUntil("the library's list", 10_000) { onAllNodes(chest).fetchSemanticsNodes().isNotEmpty() }
+    arrange()
+}) { ShellBoard() }
+
+/** Ends today's workout and waits for its bar to go: no board of the library has one, and a new workout is opened from its own. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.endToday(graph: AppGraph, end: suspend (AppGraph) -> Unit) {
+    end(graph)
+    val bar = clickLabel(getString(Res.string.back_to_workout))
+    waitUntil("the workout's bar to go", 10_000) { onAllNodes(bar).fetchSemanticsNodes().isEmpty() }
+}
 
 /** Copenhagen Plank filled in over the picker of the open Push A, then [arrange]. */
 @OptIn(ExperimentalTestApi::class)
@@ -147,16 +156,25 @@ private fun pickerBoard(id: String, waitFor: String, arrange: suspend ComposeUiT
     boardShots(id, DarkModes, waitFor, arrange = { graph ->
         openTheWorkout()
         graph.toasts.dismiss()
-        onNode(hasScrollToIndexAction()).performScrollToKey("end")
-        waitForIdle()
-        tap(Res.string.add_exercises)
+        openPicker()
         tap(Res.string.new_short)
         fillInPlank()
         arrange()
     }) { ShellBoard() }
 
+/** From the open workout to its picker, until the list is there and the workout, which has a list too, is gone from under it. */
 @OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.fillInPlank() {
+internal suspend fun ComposeUiTest.openPicker() {
+    onNode(hasScrollToIndexAction()).performScrollToKey("end")
+    waitForIdle()
+    tap(Res.string.add_exercises)
+    val chest = hasText(getString(Res.string.muscle_chest))
+    val finish = hasText(getString(Res.string.finish))
+    waitUntil("the picker's list", 10_000) { onAllNodes(chest).fetchSemanticsNodes().isNotEmpty() && onAllNodes(finish).fetchSemanticsNodes().isEmpty() }
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.fillInPlank() {
     fillInMovement()
     tickSecondary()
     tap(Res.string.done)
@@ -200,7 +218,7 @@ private fun ComposeUiTest.write(field: SemanticsMatcher, text: String) {
 }
 
 @OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.tapIcon(label: StringResource) {
+internal suspend fun ComposeUiTest.tapIcon(label: StringResource) {
     val icon = hasContentDescription(getString(label))
     waitUntil("the icon to tap", 10_000) { onAllNodes(icon).fetchSemanticsNodes().isNotEmpty() }
     onNode(icon).performClick()

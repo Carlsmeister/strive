@@ -6,8 +6,12 @@ import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.ExerciseType
 import se.carlsmeister.strive.data.Mark
 import se.carlsmeister.strive.data.Muscle
+import se.carlsmeister.strive.data.Performance
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class LibraryFilterTest {
     private fun exercise(
@@ -84,15 +88,63 @@ class LibraryFilterTest {
     }
 
     @Test
-    fun theSwapAlternativeComesFirst() {
-        val d = exercise("D", pattern = "Armar")
-        val a = exercise("A", mark = Mark.Sub).copy(alternativeId = d.id)
-        val b = exercise("B", mark = Mark.Sub)
-        val c = exercise("C")
-        assertEquals(listOf(d, b), alternatives(listOf(a, b, c, d), a))
-        val same = exercise("D", mark = Mark.Sub)
-        assertEquals(listOf(same, b), alternatives(listOf(a, b, c, same), a))
-        assertEquals(listOf(b), alternatives(listOf(a, b, c), a))
+    fun eachMuscleSortsByNameUseOrLastUse() {
+        val (a, b, c, d) = listOf("A", "B", "C", "D").map { exercise(it) }
+        val log = mapOf(b.id to Performance(1, 300, emptyList()), c.id to Performance(5, 100, emptyList()))
+        fun order(sort: Sort) = filter(listOf(d, c, b, a), LibraryFilter(), sort, log).getValue(Muscle.Chest)
+        assertEquals(listOf(a, b, c, d), order(Sort.Name))
+        assertEquals(listOf(c, b, a, d), order(Sort.MostUsed))
+        assertEquals(listOf(b, c, a, d), order(Sort.LastUsed))
+    }
+
+    @Test
+    fun aSearchMatchesNamesAndAliasesOnly() {
+        assertTrue(bench.matches(" bänk ") && bench.matches("press"))
+        assertFalse(bench.matches("zercher") || bench.matches("Skivstång"))
+        assertEquals("Bänkpress", bench.aliasFor("bänk"))
+        assertNull(bench.aliasFor("press")) // the name matches too
+        assertNull(bench.aliasFor(" "))
+    }
+
+    @Test
+    fun alternativesAreItsOwnFirstThenItsPattern() {
+        val own = exercise("Z", pattern = "Armar", mark = Mark.No)
+        val a = exercise("A").copy(alternativeId = own.id)
+        val b = exercise("B")
+        val c = exercise("C", mark = Mark.Sub)
+        val stretch = exercise("Stretch", category = Category.Mobility)
+        val other = exercise("Other", pattern = "Armar")
+        assertEquals(listOf(own, b, c), alternatives(listOf(c, stretch, other, a, b, own), a))
+        val same = own.copy(pattern = a.pattern)
+        assertEquals(listOf(same, b, c), alternatives(listOf(a, b, c, same), a))
+        assertEquals(listOf(b, c), alternatives(listOf(a, b, c), a)) // its own is archived, so not in the list
+    }
+
+    /** A swap refuses another type once a set is logged (#92), and one pattern may hold two muscles, as "Armar" does. */
+    @Test
+    fun alternativesOfItsTypeThenItsMuscleComeFirst() {
+        val a = exercise("A")
+        val dip = exercise("B").copy(type = ExerciseType.BodyweightReps)
+        val biceps = exercise("C", primary = Muscle.Biceps)
+        val far = exercise("D", primary = Muscle.Biceps).copy(type = ExerciseType.BodyweightReps)
+        val y = exercise("y")
+        val z = exercise("Z")
+        assertEquals(listOf(y, z, biceps, dip, far), alternatives(listOf(far, dip, z, a, biceps, y), a))
+    }
+
+    @Test
+    fun theSearchAndTheFilterNarrowTheAlternatives() {
+        val own = exercise("Dip", pattern = "Armar", mark = Mark.No)
+        val a = exercise("A").copy(alternativeId = own.id)
+        val b = exercise("Press")
+        val no = exercise("Fly", mark = Mark.No)
+        fun shown(f: LibraryFilter) = listed(listOf(own, no, b), a, f)
+        assertEquals(listOf(own, b), shown(LibraryFilter()))
+        assertEquals(listOf(own), shown(LibraryFilter(query = "dip")))
+        assertEquals(listOf(b), shown(LibraryFilter(chip = Chip.Pattern(b.pattern))))
+        assertEquals(emptyList(), shown(LibraryFilter(equipment = setOf("Kabel"))))
+        val stretch = exercise("Stretch", category = Category.Mobility)
+        assertEquals(listOf(stretch), listed(listOf(stretch), a, LibraryFilter()))
     }
 
     @Test

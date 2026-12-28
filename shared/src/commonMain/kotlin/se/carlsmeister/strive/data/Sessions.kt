@@ -38,6 +38,9 @@ internal enum class SetKind(val key: String, val letter: String?, val numbered: 
     }
 }
 
+/** What the log holds of an exercise: the finished [workouts] that log a working set of it, when the last of them ended, and that one's logged working sets. */
+internal data class Performance(val workouts: Int, val endedAt: Long, val sets: List<WorkoutSet>)
+
 /** A rest after set [setId], or a free rest when null. [over] from the moment it ran out until it leaves the screen. */
 internal data class Rest(val startedAt: Long, val seconds: Int, val setId: Long? = null, val over: Boolean = false) {
     val endsAt get() = startedAt + seconds * 1_000L
@@ -173,6 +176,9 @@ internal interface Sessions {
      */
     fun previous(sessionId: Long): Flow<Map<Long, List<WorkoutSet>>>
 
+    /** Every exercise's [Performance] by its id; one without a logged working set in a finished workout is missing. An edit's copy does not count. */
+    fun performances(): Flow<Map<Long, Performance>>
+
     /** The exercises done most recently, archived ones left out, newest first, at most [count]: id and name. */
     fun recent(count: Long): Flow<List<Pair<Long, String>>>
 
@@ -291,6 +297,13 @@ internal class SqlSessions(
     override fun previous(sessionId: Long) = queries.previousSets(sessionId) { exerciseId, id, weight, reps, seconds, metres, rir, done, kind, rest ->
         exerciseId to WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
     }.asFlow().mapToList(io).map { rows -> rows.groupBy({ it.first }, { it.second }) }
+
+    override fun performances() = queries.performances { exerciseId, workouts, endedAt, id, weight, reps, seconds, metres, rir, done, kind, rest ->
+        val set = WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
+        exerciseId to Performance(workouts.toInt(), endedAt!!, listOf(set))
+    }.asFlow().mapToList(io).map { rows ->
+        rows.groupBy({ it.first }, { it.second }).mapValues { (_, each) -> each.first().copy(sets = each.flatMap { it.sets }) }
+    }
 
     override fun recent(count: Long) = queries.recentExercises(count, ::Pair).asFlow().mapToList(io)
 

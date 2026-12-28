@@ -63,12 +63,18 @@ import org.jetbrains.compose.resources.stringResource
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.clear_text
 
-/** `.chip`: a capsule small button that filters; a chosen one (`.chip.on`) fills teal. It presses as a button does. */
+/**
+ * `.chip`: a capsule small button that filters; a chosen one (`.chip.on`) fills teal. It presses as a button does. [trailing] is an
+ * `.ic.s16` after the text, and [description] what a screen reader says in the text's place.
+ */
 @Composable
-internal fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: ImageVector? = null,
+                        description: String? = null) {
     val colors = MaterialTheme.colorScheme
+    val ink = if (selected) colors.onPrimary else colors.onSurface
     Box(
-        modifier.heightIn(min = 36.dp).pressable(true, onClick).semantics { this.selected = selected }.clip(ShapeFull)
+        modifier.heightIn(min = 36.dp).pressable(true, onClick)
+            .semantics { this.selected = selected; if (description != null) contentDescription = description }.clip(ShapeFull)
             .background(if (selected) colors.primary else colors.surfaceContainerHigh)
             .padding(horizontal = StriveTheme.spacing.s16),
         contentAlignment = Alignment.Center,
@@ -77,7 +83,10 @@ internal fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, mo
         // `.chip` sets `font:`, which resets `.strive`'s tabular-nums.
         val weight = if (selected) FontWeight(600) else base.fontWeight
         val style = base.copy(fontWeight = weight, fontFeatureSettings = null)
-        Text(text, color = if (selected) colors.onPrimary else colors.onSurface, style = style, maxLines = 1, softWrap = false)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(text, color = ink, style = style, maxLines = 1, softWrap = false)
+            if (trailing != null) Icon(trailing, contentDescription = null, Modifier.size(16.dp), tint = ink)
+        }
     }
 }
 

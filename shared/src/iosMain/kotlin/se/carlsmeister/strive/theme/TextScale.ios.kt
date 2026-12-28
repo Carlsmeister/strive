@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import platform.Foundation.NSNotificationCenter
@@ -41,6 +42,9 @@ internal fun textScale(category: UIContentSizeCategory?): Float = (bodyPoints[ca
 
 private fun currentCategory() = UIApplication.sharedApplication.preferredContentSizeCategory
 
+/** A font scale regardless of the phone's text size, for the tests that look at large text; null follows the phone. */
+internal val LocalTextScale = staticCompositionLocalOf<Float?> { null }
+
 // shortcut: Compose Multiplatform 1.12 ignores iOS's text size setting; 1.13 scales it itself, so delete this then (#30).
 @Composable
 internal actual fun ProvideTextScale(content: @Composable () -> Unit) {
@@ -53,5 +57,5 @@ internal actual fun ProvideTextScale(content: @Composable () -> Unit) {
         onDispose { center.removeObserver(observer) }
     }
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, textScale(category)), content = content)
+    CompositionLocalProvider(LocalDensity provides Density(density.density, LocalTextScale.current ?: textScale(category)), content = content)
 }

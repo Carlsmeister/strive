@@ -246,7 +246,6 @@
     <string name="exercise_settings">Övningens inställningar</string>
     <string name="exercise_details">Om övningen</string>
     <string name="swap">Byt</string>
-    <string name="swap_exercise">Byt övning</string>
     <string name="alternatives">Alternativ</string>
     <string name="step">Steg</string>
     <string name="bar">Stång</string>
@@ -378,4 +377,27 @@
     <string name="archived_hidden">Arkiverad · dold i biblioteket</string>
     <string name="archived_line">Historiken finns kvar. Återställ lägger tillbaka övningen i biblioteket och övningsväljaren.</string>
     <string name="restore">Återställ</string>
+    <!-- The library, the picker and the Swap list (#60) -->
+    <string name="search_count">Sök bland %1$d övningar</string>
+    <string name="sort">Sortera</string>
+    <string name="sort_by">Sortera efter</string>
+    <string name="sort_name">A–Ö</string>
+    <string name="sort_most">Mest använda</string>
+    <string name="sort_last">Senast använda</string>
+    <plurals name="match_count"><item quantity="one">%1$d övning matchar, namn och alias</item><item quantity="other">%1$d övningar matchar, namn och alias</item></plurals>
+    <string name="also_called">även %1$s</string>
+    <string name="no_match_line">Inget i biblioteket heter ”%1$s”, varken som namn eller alias.</string>
+    <string name="no_match_hidden">Det som matchar är arkiverat, eller döljs av ett val i raden eller av filtret.</string>
+    <string name="create_named">Skapa ”%1$s”</string>
+    <string name="filter_on">Filter, på</string>
+    <string name="filter_clear">Rensa</string>
+    <string name="remove_filter">Ta bort filtret %1$s</string>
+    <string name="no_hidden">Nej döljs tills du bockar i det.</string>
+    <string name="superset_none">Superset</string>
+    <string name="add_none">Lägg till</string>
+    <string name="superset_needs_two">Superset kräver två övningar</string>
+    <string name="swap_named">Byt %1$s</string>
+    <string name="swap_line">Bytalternativet först, sedan samma mönster. Seten finns kvar.</string>
+    <string name="swap_line_pattern">Samma mönster. Seten finns kvar.</string>
+    <string name="swap_none">Inga alternativ att visa. Ändra %1$s i biblioteket: sätt I mina program till Byt och välj ett alternativ.</string>
 </resources>

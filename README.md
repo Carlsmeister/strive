@@ -30,8 +30,10 @@ Finished workouts can be exported from You as Strive JSON, since the last export
 ADR 0014). It ran on Carl's iPhone 13 Pro Max on 2026-12-27, saved to Files. Not checked on Android, and
 the training log's reader is not built.
 Own exercises are built (#60, part 1, ADR 0015): create one from the library or while adding exercises to
-a workout, edit, archive and restore any, and delete one that no workout has. Not yet run on a phone. The
-library's sorting, last performance and drawn muscle figure are not built.
+a workout, edit, archive and restore any, and delete one that no workout has. It ran on Carl's iPhone 13 Pro
+Max on 2026-12-28. Not checked on Android. The library, the picker and the Swap list are built to their boards,
+with sorting and last performance (#60, part 2), and were shot and compared with them in the simulator on
+2026-12-28. Not yet run on a phone. The drawn muscle figure on an exercise's About is not built.
 Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
 (#97, part 2), templates, hints, records, programmes, runs, and the export of runs, CSV and GPX (#70,
 part 2). Home, Plan and You remain placeholders. Plan leads to the library, and You to History, export,
