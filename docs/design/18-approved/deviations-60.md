@@ -62,6 +62,7 @@ all" its four relatives too. "The form" is the sheet on EX-09 and EX-10 but EX-1
 | EX-05-mark | The menu's place | Under its row, 6 pt from it, its top at 488, or over it when there is no room below. The board pins its top at 150. Its width, 286, its right edge and its rows' heights are the board's. It covers the instructions and the tab bar, where the board's covers the segments and the photo, so in dark the board's glass is lighter, up to (70, 70, 72) against (27, 27, 29) | As EX-09-menu: the shared `GlassMenu` | #86 |
 | EX-05, all | Instructions and tips | The library's own, such as one tip for Bench Press BB, where the board has two. Their line counts differ too, so in dark the tab bar has other text behind it and is lighter on EX-05-incline, 37 against 21 at its foot, and on EX-05-noillo, 41 against 32 | They come from `exercises.json` | Not a difference |
 | EX-05-incline, EX-05-noillo, EX-10-archived, EX-10-unused behind the form | "Front" and "Back" under the figure | 13 pt against 13.75 | The board scales its 11 px text with the drawing, by 1.25. The app's is body-small | #60, by design |
+| EX-05, EX-05-incline, mark, noillo, EX-10-archived, scrolled to the end | The page's foot | 24 pt, so on EX-05-foot the last line ends about 26 pt over the tab bar. The board's `.body` has 140 px, which by its CSS leaves 57 | The page ends clear of what is really under it, as deviations-59's page's foot | #60, by design |
 | EX-01 to EX-04 | The photo on Bench Press BB's row | The muscle glyph, as on every other row | No illustration is made yet | #40 |
 | EX-01 to EX-04 | The exercises listed | The whole library, so others stand between the board's rows: Chest starts with Alternating Floor Press and Archer Push Ups, where the board starts with Bench Press BB. The field says 558, or 559 on EX-03-created with the new one, where the boards say 553. Some of the boards' exercises are not in the library under that name, such as Assisted Pull Up Machine, which is Assisted Pull-Up Machine, and Push Up, which is Push-Up. There is no Pec Deck Machine, no T-Bar Row Machine and none of the 11 names on EX-01-mobility. On EX-01-chip a Chest block stands first. Where rows run on behind the glass and the board's list ends or has a gap, the glass is lighter in dark: the tab bar on EX-01-chip, up to (41, 41, 43) against (17, 17, 18), and on EX-01-mobility, (37, 37, 38) against (29, 29, 31), and the picker's bar on EX-03-two, (39, 39, 41) against (21, 21, 22) at its top and (40, 39, 40) against (16, 16, 17) at its foot. In dark-HC it is at most 5 levels | The library has 558 exercises; a board draws a few of the 553 it names | Not a difference |
 | EX-01-search | The matches for "row" | 35, where the board says 7. All 35 match by name, so no row shows a line such as the board's "also Inverted Row" | As above. The app has that exercise as Inverted Row | Not a difference |
@@ -92,8 +93,8 @@ catch it. Every one has a row above.
 
 **Differences left per board of part 3 and EX-10-archived,** dark-HC / dark, counted the same way: a row counts where the pair of pictures
 shows it, whoever owns it. EX-05 4/4, incline 6/7, mark 6/6, noillo 6/6, sheet 4/4; EX-10-archived 7/8. EX-05-sheet has 2 more in
-`deviations-58.md`. Three rows name a board whose pictures do not show them, and are not counted there: Shoulders on EX-05, mark and sheet,
-Unit on EX-05-incline, and ⋯'s menu on EX-05-sheet.
+`deviations-58.md`. Four rows name a board whose pictures do not show them, and are not counted there: Shoulders on EX-05, mark and sheet,
+Unit on EX-05-incline, ⋯'s menu on EX-05-sheet, and the page's foot on every board it names.
 
 **What no board draws, and the app has:**
 
@@ -126,5 +127,6 @@ Unit on EX-05-incline, and ⋯'s menu on EX-05-sheet.
 | An exercise's page, once its name has scrolled away | The name stands in the bar at the top | The page still says what it is about |
 | The sheet over a workout, on an archived exercise | The card with Restore, under the segments, where EX-10-archived has it over them | The segments stay while the rest scrolls. It can be archived from there, with ⋯ › Edit |
 | The sheet over a workout, on a tap on another tab | The scroll goes to the top at once, so About jumps to its top as it fades out | The tabs share one scroll, and from far down one the next would fade in above what shows |
+| An exercise's page, on a tap on another tab | The scroll goes to the top along with the 250 ms fade, or at once under Reduce Motion | A shorter tab would snap to the top once the fade is over |
 | History, Chart and Records | Still "No workouts yet", now under the segments | Their boards, EX-06 to EX-08, are #46's |
 | Instructions | Written in the app's language, and read in the other when that one is empty. **So clearing them in one language shows the other's text** | The board has one field for two languages |
