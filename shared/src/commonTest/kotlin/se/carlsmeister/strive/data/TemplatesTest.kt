@@ -102,7 +102,7 @@ class TemplatesTest {
         val template = templates.create("Push A", "", listOf(
             PlannedExercise(bench, listOf(PlannedSet(SetKind.Warmup, 10..10), working, working), "Skulderbladen ihop."),
             PlannedExercise(incline, listOf(PlannedSet(reps = 8..12)), superset = 1),
-            PlannedExercise(row, listOf(PlannedSet(reps = 8..12)), superset = 1),
+            PlannedExercise(row, listOf(PlannedSet(reps = 10..15)), superset = 1),
         ))
         val id = templates.start(template, 9)!!
         val open = sessions.open().first()!!
@@ -118,6 +118,10 @@ class TemplatesTest {
                 WorkoutSet(0, 80.0, 6, rest = 120, repGoal = 6..8, rirGoal = 2..3),
             ),
             open.exercises.first().sets.map { it.copy(id = 0) },
+        )
+        assertEquals(
+            listOf(listOf(WorkoutSet(0, reps = 8, repGoal = 8..12)), listOf(WorkoutSet(0, reps = 10, repGoal = 10..15))),
+            open.exercises.drop(1).map { e -> e.sets.map { it.copy(id = 0) } },
         )
     }
 
