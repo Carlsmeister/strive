@@ -126,7 +126,11 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
     var ending by remember { mutableStateOf(false) }
 
     // Read fresh, as the last write may not have reached the screen, and without an exercise waiting on Undo. Null once the edit has ended.
-    suspend fun edited() = sessions.workout(-id).first()?.without(toasts.hidden.value)
+    suspend fun edited(): Workout? {
+        // Before the workout: a hold that ends between the two reads deletes the exercise first, so it is hidden here or gone there.
+        val hidden = toasts.hidden.value
+        return sessions.workout(-id).first()?.without(hidden)
+    }
 
     // Save, drop and delete settle the toast once the choice is made and not before, so Undo outlives a question answered with Keep editing or Cancel.
     fun save(how: Finish) = endings.launch {

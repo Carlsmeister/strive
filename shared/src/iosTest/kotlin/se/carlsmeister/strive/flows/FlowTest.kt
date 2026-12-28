@@ -28,6 +28,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -107,6 +108,7 @@ import strive.shared.generated.resources.mark_none
 import strive.shared.generated.resources.col_seconds
 import strive.shared.generated.resources.field_reps
 import strive.shared.generated.resources.finish
+import strive.shared.generated.resources.off_script
 import strive.shared.generated.resources.hide
 import strive.shared.generated.resources.keep_going
 import strive.shared.generated.resources.exercise_library
@@ -131,6 +133,9 @@ import strive.shared.generated.resources.restored
 import strive.shared.generated.resources.undo
 import strive.shared.generated.resources.rir
 import strive.shared.generated.resources.save
+import strive.shared.generated.resources.save_as_template
+import strive.shared.generated.resources.save_as_template_body
+import strive.shared.generated.resources.template_saved
 import strive.shared.generated.resources.save_change
 import strive.shared.generated.resources.save_without
 import strive.shared.generated.resources.session_note
@@ -1141,12 +1146,21 @@ class FlowTest {
         tap(s(Res.string.finish))
         see(s(Res.string.done))
         type("Sov 7 h")
-        val focusedNote = hasSetTextAction() and isFocused()
+        // By its text, as the field in Save as template's prompt has the focus too.
+        val focusedNote = hasSetTextAction() and hasText("Sov 7 h") and isFocused()
+        val save = hasText(s(Res.string.save_as_template)) and hasClickAction()
         val stuck = listOf<Pair<String, suspend () -> Unit>>(
             "the Week row" to { tapOnText(s(Res.string.week_row)) },
             "an RPE segment" to { tapSegment("7") },
             "an exercise row" to { tap("Bench Press BB") },
-            "a time row" to { tap(s(Res.string.ended)) },
+            "a time row" to {
+                tap(s(Res.string.ended))
+                see(s(Res.string.change_end))
+                tap(s(Res.string.cancel))
+                gone(hasText(s(Res.string.change_end)))
+            },
+            // Last, as its prompt stays open.
+            "Save as template" to { test.onNode(save).performScrollTo(); tap(s(Res.string.save_as_template)) },
         ).filter { (_, tapOutside) ->
             // The second tap is one inside the focused note, which keeps it.
             repeat(2) {
@@ -1159,7 +1173,7 @@ class FlowTest {
         }.map { it.first }
         assertEquals(emptyList(), stuck, "taps that left the note focused")
         see("80 × 8")
-        see(s(Res.string.change_end))
+        see(s(Res.string.save_as_template_body))
         waitUntilTrue { graph.sessions.history().first().single().let { it.rpe == 7 && it.note == "Sov 7 h" } }
     }
 
@@ -1378,6 +1392,37 @@ class FlowTest {
         tap(s(Res.string.done))
         backReads(s(Res.string.all_activities))
         assertEquals(listOf(80.0 to 8, null to 9), loads(past()))
+    }
+
+    /** The notification opens the workout over the edit's picker, which then lies between the tabs and the summary. */
+    @Test
+    fun aTemplateSavedOverAnEditsPickerShowsInPlanAndLeavesTheEditOpen() = flow {
+        pastSet()
+        val edited = past().id
+        tap(s(Res.string.workout))
+        openTheEdit()
+        val extra = graph.sessions.start("Extra", now())
+        graph.sessions.add(extra, listOf(graph.named(Bench).single().id))
+        val set = graph.sessions.workout(extra).first()!!.exercises.single().sets.single()
+        graph.sessions.saveSet(set.copy(weight = 80.0, reps = 8, done = true))
+        bar()
+        tap(s(Res.string.add_exercises))
+        search("Chest Dips") // the picker is open
+        opening.value = true
+        tap(s(Res.string.finish))
+        see(s(Res.string.off_script))
+        test.onNode(hasText(s(Res.string.save_as_template)) and hasClickAction()).performScrollTo()
+        tap(s(Res.string.save_as_template))
+        see(s(Res.string.save_as_template_body))
+        tap(s(Res.string.save))
+        // Plan is not even composed while the picker covers the tabs.
+        see(s(Res.string.template_saved))
+        tab(s(Res.string.tab_plan)).assertIsSelected()
+        see("Extra")
+        assertEquals(listOf("Extra"), graph.templates.all().first().map { it.name })
+        tap(s(Res.string.tab_you))
+        seeTag("set Bench Press BB 1 cell 1")
+        assertTrue(graph.sessions.workout(-edited).first() != null, "the edit's copy is still there")
     }
 
     /** An end picked past midnight is saved on the next day, and the sheet says so before Save. */

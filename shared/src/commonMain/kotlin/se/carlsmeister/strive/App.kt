@@ -348,7 +348,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 SummaryScreen(route.id, safe, after = true, parent = null, saves = scope, onClose = { root.pop() }, onSaved = {
                                     // Not when Done closed it meanwhile.
                                     if (root.last() == route) {
-                                        // To the tabs, past an edit's picker or swap that lay under the workout: Plan would not show behind it.
+                                        // To the tabs, past an edit's picker or swap, or a template's preview, that lay under the workout: Plan
+                                        // would not show behind it.
                                         while (root.last() != Tabs) root.pop()
                                         val plan = stacks.getValue(Tab.Plan)
                                         while (plan.size > 1) plan.pop()
