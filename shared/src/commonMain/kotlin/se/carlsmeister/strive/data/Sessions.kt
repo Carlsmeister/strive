@@ -394,7 +394,7 @@ internal class SqlSessions(
             if (kind == SetKind.Warmup) {
                 if (set.kind != SetKind.Warmup.key) queries.clearGoalsOf(id)
                 val sets = queries.setsOf(id).executeAsList()
-                // Rechecked here: a set deleted or logged since the read above keeps what it has.
+                // Rechecked here: a set deleted since the read above is left gone, and one logged since keeps its weight and reps.
                 val now = sets.firstOrNull { it.id == id } ?: return@transaction
                 if (!now.done) plates?.let { nextWarmup(sets, id, it) }?.let { queries.setLoad(it.weight, it.reps.toLong(), id) }
                 warmupOrder(sets.map { WorkoutSet(it.id, done = it.done) }, id).forEachIndexed { i, s -> queries.setPosition(i.toLong(), s) }

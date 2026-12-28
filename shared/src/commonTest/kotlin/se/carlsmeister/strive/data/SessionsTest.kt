@@ -578,6 +578,27 @@ class SessionsTest {
     }
 
     @Test
+    fun aSwapToAnotherTypeThatCountsRepsKeepsTheGoals() = runTest {
+        val driver = memoryDriver()
+        val (db, sessions) = sessions(driver)
+        val bench = sessions.benchAt100(db, done = false)
+        driver.asFromATemplate()
+        assertTrue(sessions.swap(bench.id, db.exercise("Push-up", "reps")))
+        assertEquals(goals, sessions.only().sets.single().goals())
+    }
+
+    @Test
+    fun anExerciseAddedFromLastTimeLeavesThatDaysGoalsBehind() = runTest {
+        val driver = memoryDriver()
+        val (db, sessions) = sessions(driver)
+        val bench = db.exercise("Bench Press BB")
+        sessions.finished(1, bench)
+        driver.asFromATemplate()
+        sessions.add(sessions.start("Pass", 2), listOf(bench), lastTime = true)
+        assertEquals(Triple(80.0, 8, noGoals), sessions.only().sets.single().let { Triple(it.weight, it.reps, it.goals()) })
+    }
+
+    @Test
     fun anAddedSetKeepsTheGoals() = runTest {
         val driver = memoryDriver()
         val (db, sessions) = sessions(driver)

@@ -51,8 +51,9 @@ each write does with the cue and the goals in the KDoc of `Sessions` (`data/Sess
 
 - **Easier:** changing or deleting a template needs no thought for the workouts done from it.
 - **Harder:** a corrected goal never reaches a workout already started.
-- **A new column for what a workout keeps** must be added to `copyExercise`, or to `copySets`,
-  `copyTargets` and `insertSet`, or an edit, Do it again or an added set loses it.
+- **A new column for what a workout keeps** must be carried by every way to copy it, or an edit, Do it
+  again or an added set loses it: on `session`, by `copySession` and `again`; on `session_exercise`, by
+  `copyExercise` and `again`; on `workout_set`, by `copySets`, `copyTargets` and `insertSet`.
 - **Not built:** the editor (#61), and the step in weight from one time to the next (#45), which
   `template_exercise.progression` is for. Part 2 of #44: archiving, which `template.archived` is for,
   deleting, and carrying a workout's changes back to its template.
