@@ -60,9 +60,9 @@ internal fun SurfaceCard(
     }
 }
 
-/** `.empty`: a glyph, a title, a [line] and an [action], centred. */
+/** `.empty`: a glyph, a title, a [line] and an [action], centred; the action stands `.empty .btn`'s 8 dp further down. */
 @Composable
-internal fun EmptyState(icon: ImageVector, title: String, line: String?, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
+internal fun EmptyState(icon: ImageVector, title: String, line: String?, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     val space = StriveTheme.spacing
     val type = MaterialTheme.typography
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
@@ -74,7 +74,7 @@ internal fun EmptyState(icon: ImageVector, title: String, line: String?, modifie
         Text(title, textAlign = TextAlign.Center, style = type.titleMedium.css())
         // `.empty p`'s max-width: 30ch, as on Food.
         if (line != null) Text(line, Modifier.widthIn(max = 283.dp), textAlign = TextAlign.Center, color = grey, style = type.bodyMedium.css())
-        action()
+        if (action != null) Box(Modifier.padding(top = space.s8)) { action() }
     }
 }
 

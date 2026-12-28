@@ -6,12 +6,16 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
@@ -37,6 +41,7 @@ import strive.shared.generated.resources.remove_filter
 import strive.shared.generated.resources.sort
 import strive.shared.generated.resources.sort_most
 import strive.shared.generated.resources.sort_name
+import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.unsaved_question
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -71,6 +76,20 @@ class LibraryFlowTest {
         tapIcon(Res.string.sort)
         see(inMenu(Res.string.sort_most) and isSelected())
         assertEquals(false, shows(inMenu(Res.string.sort_name) and isSelected()))
+    }
+
+    @Test
+    fun aTapOnAPinnedHeadingOpensNothing() = flow {
+        openLibrary()
+        // The seventh row under Chest comes to the top, under its heading.
+        onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(10)
+        waitForIdle()
+        val chest = hasText(getString(Res.string.muscle_chest))
+        assertTrue(shows(chest) && !shows(button("Alternating Floor Press")))
+        onNode(chest).performTouchInput { click() }
+        waitForIdle()
+        // The library's own back label: an opened exercise's reads "Library", and its page may name the muscle too.
+        assertTrue(shows(hasTestTag("back") and hasText(getString(Res.string.tab_plan))))
     }
 
     @Test

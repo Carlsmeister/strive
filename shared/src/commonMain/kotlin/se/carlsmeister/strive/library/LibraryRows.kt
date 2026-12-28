@@ -38,6 +38,7 @@ import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.ui.css
 import se.carlsmeister.strive.ui.listRow
+import se.carlsmeister.strive.ui.panel
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.also_called
 import strive.shared.generated.resources.archived
@@ -115,11 +116,11 @@ private fun CheckCircle(on: Boolean) {
     ) { if (on) Icon(StriveIcons.Check, contentDescription = null, Modifier.size(16.dp), tint = colors.onPrimary) }
 }
 
-/** `.lhead`: a muscle's name, opaque, as its rows scroll under it. */
+/** `.lhead`: a muscle's name, opaque to the eye and to a tap, as its rows scroll under it. */
 @Composable
 internal fun LibraryHeading(title: String) = Text(
     title,
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+    Modifier.fillMaxWidth().panel().background(MaterialTheme.colorScheme.background)
         .padding(start = StriveTheme.spacing.s32, top = StriveTheme.spacing.s8, end = StriveTheme.spacing.s32, bottom = StriveTheme.spacing.s4)
         .semantics { heading() },
     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall.css(),

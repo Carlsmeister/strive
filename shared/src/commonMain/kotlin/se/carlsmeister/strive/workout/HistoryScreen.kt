@@ -193,6 +193,5 @@ private fun NoWorkouts(onStart: () -> Unit) =
     // The board's 120 px, under the body's 16 px gap: 104 over `.empty`'s own 32.
     EmptyState(StriveIcons.Lift, stringResource(Res.string.no_workouts), stringResource(Res.string.no_workouts_line), Modifier.padding(top = 104.dp)) {
         // 186 dp is the board's button: its label and 32 px each side.
-        ActionButton(stringResource(Res.string.start_a_workout), onStart, Modifier.padding(top = StriveTheme.spacing.s8).widthIn(min = 186.dp),
-            kind = ActionKind.Filled)
+        ActionButton(stringResource(Res.string.start_a_workout), onStart, Modifier.widthIn(min = 186.dp), kind = ActionKind.Filled)
     }

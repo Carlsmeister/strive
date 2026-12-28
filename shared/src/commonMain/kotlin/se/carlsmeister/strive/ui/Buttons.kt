@@ -58,7 +58,8 @@ internal enum class ActionKind { Filled, Tinted, Danger, Text }
 /**
  * `.btn` (#16 B3): rounded and wide, a capsule when [small]. It never sets its own width: a caller fills the row, as `.btn`'s
  * 100 % does, or sets it in a [ButtonRow], as `.btnrow` does. Disabled is `.btn.dis`: faded and not tappable. [icon] is an `.ic.s20`
- * before the text. [busy] has `.spinner` there, and is not tappable either. [inset] is its side padding where a board sets its own.
+ * before the text. [busy] has `.spinner` there, and is not tappable either. [inset] is its side padding, or for [ActionKind.Text] the
+ * padding on all four sides.
  */
 @Composable
 internal fun ActionButton(

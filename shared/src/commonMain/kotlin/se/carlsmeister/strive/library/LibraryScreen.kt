@@ -297,10 +297,11 @@ private fun NoMatch(query: String, hidden: Boolean, onCreate: ((String) -> Unit)
     StriveIcons.Search, stringResource(Res.string.no_match),
     if (hidden) stringResource(Res.string.no_match_hidden) else if (query.isNotEmpty()) stringResource(Res.string.no_match_line, query) else null,
     Modifier.padding(horizontal = StriveTheme.spacing.s16),
-) {
-    if (query.isNotEmpty() && !hidden && onCreate != null) ActionButton(stringResource(Res.string.create_named, query), { onCreate(query) },
-        Modifier.padding(top = StriveTheme.spacing.s8), ActionKind.Filled, icon = StriveIcons.Plus, inset = StriveTheme.spacing.s24)
-}
+    if (query.isEmpty() || hidden || onCreate == null) null else ({
+        ActionButton(stringResource(Res.string.create_named, query), { onCreate(query) }, kind = ActionKind.Filled, icon = StriveIcons.Plus,
+            inset = StriveTheme.spacing.s24)
+    }),
+)
 
 /** EX-02: Clear takes back what the sheet can tick and leaves the search and the chip. */
 @OptIn(ExperimentalLayoutApi::class)
