@@ -1,6 +1,7 @@
 package se.carlsmeister.strive.flows
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -17,11 +18,14 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isOn
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.toSize
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -76,6 +80,7 @@ import strive.shared.generated.resources.swap_none
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_start
 import strive.shared.generated.resources.unsaved_question
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -285,6 +290,37 @@ class LibraryFlowTest {
         tap(button(Bench))
         tap(button("Bench Press DB"))
         nothingTicked()
+    }
+
+    /** 3.1 is iOS's largest accessibility size, where the bar has Superset over Add. */
+    @Test
+    fun thePickersBarFitsAtTheLargestTextSize() = flow(fontScale = 3.1f) {
+        startWorkout()
+        tap(Res.string.add_exercises)
+        // Through the row's own action, as the bar may lie over its middle.
+        val row = button("Alternating Floor Press")
+        see(row)
+        onNode(row).performSemanticsAction(SemanticsActions.OnClick)
+        val line = hasText(getString(Res.string.superset_needs_two))
+        see(line)
+        waitForIdle()
+        fun bounds(what: SemanticsMatcher) = onNode(what).fetchSemanticsNode().boundsInRoot
+        val labels = listOf(Res.string.superset_count, Res.string.add_count).map { getString(it, 1) }
+        val (superset, add) = labels.map { bounds(button(it)) }
+        assertTrue(superset.bottom <= add.top, "Superset $superset above Add $add")
+        val screen = bounds(isRoot())
+        for (label in labels) {
+            val text = onNode(hasText(label), useUnmergedTree = true).fetchSemanticsNode()
+            // Not clipped, as boundsInRoot is.
+            val drawn = Rect(text.positionInRoot, text.size.toSize())
+            assertTrue(drawn.left >= 0 && drawn.top >= 0 && drawn.right <= screen.right && drawn.bottom <= screen.bottom, "'$label' $drawn inside $screen")
+            val layouts = mutableListOf<TextLayoutResult>()
+            text.config[SemanticsActions.GetTextLayoutResult].action!!(layouts)
+            val lines = with(layouts.single().layoutInput) { drawn.height / with(density) { style.lineHeight.toPx() } }
+            assertEquals(1, lines.roundToInt(), "lines of '$label', $drawn")
+        }
+        val seen = minOf(bounds(row).bottom, bounds(line).top) - maxOf(bounds(row).top, bounds(hasSetTextAction()).bottom)
+        assertTrue(seen >= 44 * 3, "$seen px of the first row between the search and the bar, a touch is ${44 * 3}")
     }
 
     /** The list puts the exercises a logged set can follow first (#92). */

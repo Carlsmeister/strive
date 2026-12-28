@@ -87,5 +87,5 @@ without an illustration.
 | The picker's rows | A timed exercise done per side says "per side". The library does not say it | EX-03-search has it, and no board of the library does |
 | The Swap list | The search, a chip and the filter narrow the alternatives too. The marks never hide the exercise's own | One search for the whole list |
 | The Swap list, on an exercise the logged sets do not fit | The list closes, and a toast says "Logged sets don't fit that exercise" | The swap is refused after the tap (#92) |
-| The library, the picker and the Swap list, at a font scale over 1.5 | The last performance stands under the name, and the picker's bar has Superset over Add | Side by side they leave each other no room. No test or shot covers it |
+| The library, the picker and the Swap list, at a font scale over 1.5 | The last performance stands under the name, and the picker's bar has Superset over Add | Side by side they leave each other no room. `LibraryFlowTest.thePickersBarFitsAtTheLargestTextSize` covers the bar; no shot covers any of it |
 | Instructions | Written in the app's language, and read in the other when that one is empty. **So clearing them in one language shows the other's text** | The board has one field for two languages |

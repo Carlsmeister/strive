@@ -1,5 +1,6 @@
 package se.carlsmeister.strive.flows
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.PlatformInsets
@@ -29,6 +30,7 @@ import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.memoryDriver
 import se.carlsmeister.strive.data.stop
+import se.carlsmeister.strive.theme.LocalTextScale
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.library
@@ -39,9 +41,12 @@ import kotlin.time.Clock
 
 internal const val Bench = "Bench Press BB"
 
-/** The app with an empty log, once the library is seeded, on a screen of [size] whose lowest [keyboard] px the keyboard covers. */
+/**
+ * The app with an empty log, once the library is seeded, on a screen of [size] whose lowest [keyboard] px the keyboard covers, with the
+ * phone's text size at [fontScale].
+ */
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class, InternalComposeUiApi::class)
-internal fun flow(size: Size = Size(1284f, 2778f), keyboard: Int = 0, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
+internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboard: Int = 0, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
     check(wallClock === Clock.System) { "a test left the clock pinned" }
     clearLeftOverLanguage()
     val graph = AppGraph(memoryDriver())
@@ -51,7 +56,7 @@ internal fun flow(size: Size = Size(1284f, 2778f), keyboard: Int = 0, block: sus
             override val ime = PlatformInsets(bottom = keyboard)
         }
         runInternalSkikoComposeUiTest(size.width.toInt(), size.height.toInt(), Density(3f), windowInsets = insets) {
-            setContent { App(graph) }
+            setContent { CompositionLocalProvider(LocalTextScale provides fontScale) { App(graph) } }
             waitFor { graph.library().isNotEmpty() }
             block(graph)
         }
