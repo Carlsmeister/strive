@@ -95,7 +95,7 @@ internal fun MuscleFigure(primary: Muscle, secondary: List<Muscle>, modifier: Mo
 /** The two bodies alone. */
 @Composable
 internal fun Bodies(primary: Muscle?, secondary: List<Muscle>, modifier: Modifier = Modifier) =
-    // Larger, "Front" and "Back" would grow up over the legs.
+    // At the largest text sizes "Front" and "Back" would grow up over the legs.
     TextSizeUpTo(1.5f) {
         val colors = MaterialTheme.colorScheme
         val style = MaterialTheme.typography.bodySmall.css()
