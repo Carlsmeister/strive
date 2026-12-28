@@ -24,6 +24,7 @@ never edited after it is accepted; a new record supersedes it and says so.
 - [0013. The rest's Live Activity](0013-rest-live-activity.md) (#97)
 - [0014. Strive JSON, the training log's export](0014-strive-json.md) (#70)
 - [0015. Own and edited exercises: the seed's name as the key](0015-own-and-edited-exercises.md) (#60)
+- [0016. Templates: a link and the workout's own copy of the goals](0016-templates.md) (#44)
 
 ## Template
 

@@ -88,11 +88,13 @@ class MigrationTest {
         }
     }
 
+    /** The library, the history and the open workout. */
+    private suspend fun StriveDatabase.log() = SqlSessions(this).let { sessions ->
+        SqlExercises(this).all().first() to (sessions.history().first() to sessions.open().first())
+    }
+
     @Test
     fun theLogSurvivesTheMigrationToOwnExercises() = runTest {
-        suspend fun StriveDatabase.log() = SqlSessions(this).let { sessions ->
-            SqlExercises(this).all().first() to (sessions.history().first() to sessions.open().first())
-        }
         val old = fileDriver(name, StriveDatabase.Schema)
         val database = StriveDatabase(old)
         listOf("Bench Press BB" to "chest", "Squat BB" to "quads").forEach { (name, muscle) ->
@@ -121,6 +123,60 @@ class MigrationTest {
             val seedNames = StriveDatabase(migrated).exerciseQueries.seedNames().executeAsList()
             assertEquals(before, after)
             assertEquals(listOf("Bench Press BB", "Squat BB"), seedNames.sorted())
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun theLogSurvivesTheMigrationToTemplates() = runTest {
+        fun SqlDriver.numbers(sql: String) = executeQuery(null, sql, {
+            val out = mutableListOf<Long?>()
+            while (it.next().value) out += it.getLong(0)
+            QueryResult.Value(out.toList())
+        }, 0).value
+        val rests = "SELECT actual_rest_seconds FROM workout_set ORDER BY id"
+
+        val old = fileDriver(name, StriveDatabase.Schema)
+        val database = StriveDatabase(old)
+        listOf("Bench Press BB" to "chest", "Squat BB" to "quads").forEach { (name, muscle) ->
+            database.exerciseQueries.insertSeed(name, "", muscle, "", "", "Skivstång", "weight_reps", false, 2.5, 20.0, "strength",
+                "", "", "", "")
+        }
+        val sessions = SqlSessions(database)
+        val (bench, squat) = SqlExercises(database).all().first().sortedBy { it.name }.map { it.id }
+        val done = sessions.start("Done", 0)
+        sessions.add(done, listOf(bench, squat), superset = true)
+        sessions.add(done, listOf(squat))
+        val (first, second, skipped) = sessions.workout(done).first()!!.exercises
+        sessions.addSet(first.id)
+        val (warmup, work) = sessions.workout(done).first()!!.exercises.first().sets
+        sessions.saveSet(warmup.copy(weight = 40.0, reps = 10, rest = 60, done = true))
+        sessions.setKind(warmup.id, SetKind.Warmup)
+        sessions.saveSet(work.copy(weight = 80.0, reps = 8, rir = 2, rest = 90, done = true))
+        sessions.setActualRest(work.id, 95)
+        sessions.saveSet(second.sets.single().copy(weight = 100.0, reps = 5, done = true))
+        sessions.skip(skipped.id, true)
+        sessions.setExerciseNote(first.id, "Felt strong")
+        sessions.setNote(done, "Good one")
+        sessions.setRpe(done, 7)
+        sessions.finish(done, Finish.WithoutThem, 1)
+        val open = sessions.start("Open", 2)
+        sessions.add(open, listOf(bench))
+        val logged = sessions.workout(open).first()!!.exercises.single()
+        sessions.saveSet(logged.sets.single().copy(weight = 82.5, reps = 8, done = true))
+        sessions.addSet(logged.id)
+        val before = database.log()
+        val restsBefore = old.numbers(rests)
+        old.downgradeTo(8)
+        old.close()
+
+        val migrated = fileDriver(name, StriveDatabase.Schema)
+        try {
+            assertEquals(before, StriveDatabase(migrated).log())
+            assertEquals(listOf<Long?>(null, null, 95, null, null), restsBefore)
+            assertEquals(restsBefore, migrated.numbers(rests))
+            assertEquals(listOf<Long?>(0), migrated.numbers("SELECT COUNT(*) FROM template"))
         } finally {
             migrated.close()
         }

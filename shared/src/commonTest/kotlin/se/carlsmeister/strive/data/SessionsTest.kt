@@ -544,6 +544,81 @@ class SessionsTest {
         sessions.finish(sessions.open().first()!!.id, Finish.LogAsTheyStand, now = 1)
         assertEquals(listOf(SetKind.Normal), sessions.history().first().single().exercises.single().sets.map { it.kind })
     }
+
+    private val goals: Pair<IntRange?, IntRange?> = 8..10 to 1..2
+    private val noGoals: Pair<IntRange?, IntRange?> = null to null
+
+    private fun WorkoutSet.goals() = repGoal to rirGoal
+
+    /** Gives every workout in the log what one started from template 7 has: the link, a cue on each exercise and [goals] on each set. */
+    private fun SqlDriver.asFromATemplate() {
+        execute(null, "UPDATE session SET template_id = 7", 0)
+        execute(null, "UPDATE session_exercise SET cue = 'Slow down'", 0)
+        execute(null, "UPDATE workout_set SET reps_min = 8, reps_max = 10, rir_min = 1, rir_max = 2", 0)
+    }
+
+    @Test
+    fun aSwapDropsTheCue() = runTest {
+        val driver = memoryDriver()
+        val (db, sessions) = sessions(driver)
+        val bench = sessions.benchAt100(db, done = false)
+        driver.asFromATemplate()
+        assertTrue(sessions.swap(bench.id, db.exercise("Incline Press BB")))
+        assertEquals("" to goals, sessions.only().let { it.cue to it.sets.single().goals() })
+    }
+
+    @Test
+    fun aSwapToATimedExerciseDropsTheGoals() = runTest {
+        val driver = memoryDriver()
+        val (db, sessions) = sessions(driver)
+        val bench = sessions.benchAt100(db, done = false)
+        driver.asFromATemplate()
+        assertTrue(sessions.swap(bench.id, db.exercise("Plank", "time")))
+        assertEquals(noGoals, sessions.only().sets.single().goals())
+    }
+
+    @Test
+    fun anAddedSetKeepsTheGoals() = runTest {
+        val driver = memoryDriver()
+        val (db, sessions) = sessions(driver)
+        val bench = sessions.benchAt100(db, done = true)
+        driver.asFromATemplate()
+        sessions.addSet(bench.id)
+        assertEquals(listOf(goals, goals), sessions.only().sets.map { it.goals() })
+    }
+
+    @Test
+    fun aWorkingSetMadeAWarmUpDropsItsGoals() = runTest {
+        val driver = memoryDriver()
+        val (db, sessions) = sessions(driver)
+        val bench = sessions.benchAt100(db, done = true)
+        repeat(2) { sessions.addSet(bench.id) }
+        driver.asFromATemplate()
+        val (logged, planned) = sessions.only().sets
+        sessions.setKind(logged.id, SetKind.Warmup)
+        sessions.setKind(planned.id, SetKind.Warmup)
+        assertEquals(listOf(noGoals, noGoals, goals), sessions.only().sets.map { it.goals() })
+
+        driver.asFromATemplate()
+        sessions.setKind(planned.id, SetKind.Warmup)
+        assertEquals(List(3) { goals }, sessions.only().sets.map { it.goals() })
+    }
+
+    @Test
+    fun aWorkoutEditedOrDoneAgainKeepsItsTemplateTheCueAndTheGoals() = runTest {
+        val driver = memoryDriver()
+        val (db, sessions) = sessions(driver)
+        sessions.benchAt100(db, done = true)
+        driver.asFromATemplate()
+        val id = sessions.open().first()!!.id
+        sessions.finish(id, Finish.WithoutThem, now = 1)
+        suspend fun kept(id: Long) = sessions.workout(id).first()!!.let { w -> w.exercises.single().let { Triple(w.templateId, it.cue, it.sets.single().goals()) } }
+        val copy = kept(sessions.edit(id))
+        val again = kept(sessions.again(id, now = 2)!!)
+        sessions.saveEdit(id, Finish.WithoutThem)
+        val expected = Triple(7L, "Slow down", goals)
+        assertEquals(mapOf("edit" to expected, "again" to expected, "saved" to expected), mapOf("edit" to copy, "again" to again, "saved" to kept(id)))
+    }
 }
 class SessionChangesTest {
     private fun StriveDatabase.exercise(name: String): Long {

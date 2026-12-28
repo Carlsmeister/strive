@@ -24,6 +24,9 @@ internal data class WorkoutSet(
     val kind: SetKind = SetKind.Normal,
     /** Seconds of rest after the set; null for the default in Settings (Q10). */
     val rest: Int? = null,
+    /** The reps and the RIR its template aims at, kept with the set so that a change to the template leaves it (ADR 0016); null for none. */
+    val repGoal: IntRange? = null,
+    val rirGoal: IntRange? = null,
 )
 
 /**
@@ -68,6 +71,8 @@ internal data class SessionExercise(
     val perSide: Boolean = false,
     /** The exercise's weight unit; null for the app default. */
     val unit: WeightUnit? = null,
+    /** The template's cue for the exercise, "Plan" over its sets; empty for none. */
+    val cue: String = "",
 )
 
 /** A workout with its exercises and sets, open while [endedAt] is null. Times are epoch milliseconds. */
@@ -79,6 +84,8 @@ internal data class Workout(
     val note: String,
     val rpe: Int?,
     val exercises: List<SessionExercise>,
+    /** The template it was started from, which may be gone since; null for none. */
+    val templateId: Long? = null,
 ) {
     val sets get() = exercises.filterNot { it.skipped }.sumOf { it.sets.size }
     val logged get() = exercises.filterNot { it.skipped }.sumOf { e -> e.sets.count { it.done } }
@@ -205,7 +212,7 @@ internal interface Sessions {
     /** Takes the exercise out of its superset; one left alone is no superset. */
     suspend fun leaveSuperset(sessionExerciseId: Long)
 
-    /** A copy of the exercise's last set and its rest, a working set, not logged and without its RIR (Q8). */
+    /** A copy of the exercise's last set, its rest and its goals, a working set, not logged and without its RIR (Q8). */
     suspend fun addSet(sessionExerciseId: Long)
 
     suspend fun saveSet(set: WorkoutSet)
@@ -215,7 +222,8 @@ internal interface Sessions {
     /**
      * Changes a set's type; an unlogged set made a warm-up moves up to be the next set to do (#17 choice 4) and takes Q22's next rung
      * (O-03) when there is one; otherwise, on an exercise that is not weight × reps, with no working weight or with no rung left, it keeps
-     * its values. A logged set, or one already a warm-up, keeps its values.
+     * its values. A logged set, or one already a warm-up, keeps its values. A set that becomes a warm-up, logged or not, loses its goals:
+     * they were a working set's.
      */
     suspend fun setKind(id: Long, kind: SetKind)
 
@@ -230,7 +238,8 @@ internal interface Sessions {
     /**
      * Swaps the exercise for another, keeping its sets (Q8). False, with nothing changed, when a set is logged and the other exercise is
      * of another type, its weights read in another unit, or both are time exercises and only one is per side (#92). Before the first log
-     * such a swap keeps only what still holds: never the weight, and of the rest what the new type records.
+     * such a swap keeps only what still holds: never the weight, and of the rest what the new type records, so the goals go when it counts
+     * no reps. Every swap drops the cue, which is about the exercise that left.
      */
     suspend fun swap(sessionExerciseId: Long, exerciseId: Long): Boolean
 
@@ -272,8 +281,8 @@ internal interface Sessions {
     suspend fun dropEdits()
 
     /**
-     * An open workout like [id], which may be an edit's copy: its name, exercises, supersets and sets, unlogged, without RIR or notes, a
-     * skipped exercise as a normal one. Null, with nothing started, while one is open.
+     * An open workout like [id], which may be an edit's copy: its name, template, exercises with their cues, supersets and sets with their
+     * goals, unlogged, without RIR or notes, a skipped exercise as a normal one. Null, with nothing started, while one is open.
      */
     suspend fun again(id: Long, now: Long): Long?
 }
@@ -311,7 +320,7 @@ internal class SqlSessions(
 
     override suspend fun start(name: String, now: Long) = withContext(io) {
         queries.transactionWithResult {
-            queries.insertSession(name, now)
+            queries.insertSession(name, now, null)
             queries.lastId().executeAsOne()
         }
     }
@@ -335,7 +344,9 @@ internal class SqlSessions(
 
     /** One empty set when the exercise has none. */
     private fun giveASet(sessionExerciseId: Long) {
-        if (queries.lastSet(sessionExerciseId).executeAsOneOrNull() == null) queries.insertSet(sessionExerciseId, null, null, null, null, null)
+        if (queries.lastSet(sessionExerciseId).executeAsOneOrNull() == null) {
+            queries.insertSet(sessionExerciseId, null, null, null, null, null, null, null, null, null)
+        }
     }
 
     override fun previousNote(exerciseId: Long, sessionId: Long) =
@@ -359,7 +370,10 @@ internal class SqlSessions(
     override suspend fun addSet(sessionExerciseId: Long) = write {
         queries.transaction {
             val last = queries.lastSet(sessionExerciseId).executeAsOneOrNull()
-            queries.insertSet(sessionExerciseId, last?.weight, last?.reps, last?.seconds, last?.metres, last?.rest_seconds)
+            queries.insertSet(
+                sessionExerciseId, last?.weight, last?.reps, last?.seconds, last?.metres, last?.rest_seconds,
+                last?.reps_min, last?.reps_max, last?.rir_min, last?.rir_max,
+            )
         }
     }
 
@@ -378,6 +392,7 @@ internal class SqlSessions(
         queries.transaction {
             queries.setKind(kind.key, id)
             if (kind == SetKind.Warmup) {
+                if (set.kind != SetKind.Warmup.key) queries.clearGoalsOf(id)
                 val sets = queries.setsOf(id).executeAsList()
                 // Rechecked here: a set deleted or logged since the read above keeps what it has.
                 val now = sets.firstOrNull { it.id == id } ?: return@transaction
@@ -417,8 +432,10 @@ internal class SqlSessions(
                         set.metres.takeIf { type == ExerciseType.Distance }, set.rir?.toLong().takeIf { countsReps }, set.done, set.rest?.toLong(), set.id,
                     )
                 }
+                if (!countsReps) queries.clearGoals(sessionExerciseId)
             }
             queries.swapExercise(exerciseId, sessionExerciseId)
+            queries.setCue("", sessionExerciseId)
             true
         }
     }
@@ -518,11 +535,12 @@ internal class SqlSessions(
         queries.transactionWithResult {
             val from = stored(id)
             if (from == null || queries.openRows().executeAsList().isNotEmpty()) return@transactionWithResult null
-            queries.insertSession(from.name, now)
+            queries.insertSession(from.name, now, from.templateId)
             val again = queries.lastId().executeAsOne()
             place(from.exercises.map { e ->
                 queries.insertExercise(again, e.exerciseId)
                 val added = queries.lastId().executeAsOne()
+                queries.setCue(e.cue, added)
                 queries.copyTargets(target = added, source = e.id)
                 giveASet(added)
                 Slot(added, e.superset)
@@ -540,7 +558,10 @@ private class Row(
     val step: Double?, val bar: Double?, val pinned: String?,
     val setId: Long?, val weight: Double?, val reps: Long?, val seconds: Long?, val metres: Double?, val rir: Long?, val done: Boolean?,
     val kind: String?, val rest: Long?, val perSide: Boolean?, val unit: String?,
+    val templateId: Long?, val cue: String?, val repsMin: Long?, val repsMax: Long?, val rirMin: Long?, val rirMax: Long?,
 )
+
+private fun range(min: Long?, max: Long?) = if (min == null || max == null) null else min.toInt()..max.toInt()
 
 /** Groups the rows, already in workout, exercise and set order, back into workouts. */
 private fun workouts(rows: List<Row>): List<Workout> = rows.groupBy { it.id }.values.map { workout ->
@@ -551,11 +572,11 @@ private fun workouts(rows: List<Row>): List<Workout> = rows.groupBy { it.id }.va
             e.seId!!, e.exerciseId!!, e.exerciseName!!, ExerciseType.of(e.type!!), e.step, e.seNote!!,
             exercise.filter { it.setId != null }.map {
                 WorkoutSet(it.setId!!, it.weight, it.reps?.toInt(), it.seconds?.toInt(), it.metres, it.rir?.toInt(), it.done!!, SetKind.of(it.kind!!),
-                    it.rest?.toInt())
+                    it.rest?.toInt(), range(it.repsMin, it.repsMax), range(it.rirMin, it.rirMax))
             },
             pinned = e.pinned.orEmpty(), bar = e.bar, skipped = e.skipped!!, superset = e.superset, perSide = e.perSide == true,
-            unit = WeightUnit.of(e.unit),
+            unit = WeightUnit.of(e.unit), cue = e.cue!!,
         )
     }
-    Workout(w.id, w.name, w.startedAt, w.endedAt, w.note, w.rpe?.toInt(), exercises)
+    Workout(w.id, w.name, w.startedAt, w.endedAt, w.note, w.rpe?.toInt(), exercises, w.templateId)
 }

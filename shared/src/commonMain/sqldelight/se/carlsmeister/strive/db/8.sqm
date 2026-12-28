@@ -1,0 +1,40 @@
+import kotlin.Boolean;
+
+-- Version 8 to 9: templates (#44, ADR 0016), and what a workout keeps of the one it was started from; none for every workout so far.
+CREATE TABLE template (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    archived INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+CREATE TABLE template_exercise (
+    id INTEGER NOT NULL PRIMARY KEY,
+    template_id INTEGER NOT NULL REFERENCES template(id),
+    exercise_id INTEGER NOT NULL REFERENCES exercise(id),
+    position INTEGER NOT NULL,
+    cue TEXT NOT NULL DEFAULT '',
+    superset INTEGER,
+    progression INTEGER AS Boolean NOT NULL DEFAULT 1
+);
+CREATE TABLE template_set (
+    id INTEGER NOT NULL PRIMARY KEY,
+    template_exercise_id INTEGER NOT NULL REFERENCES template_exercise(id),
+    position INTEGER NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'normal',
+    reps_min INTEGER,
+    reps_max INTEGER,
+    rir_min INTEGER,
+    rir_max INTEGER,
+    weight REAL,
+    metres REAL,
+    seconds INTEGER,
+    rest_seconds INTEGER
+);
+CREATE INDEX template_exercise_template ON template_exercise(template_id);
+CREATE INDEX template_set_exercise ON template_set(template_exercise_id);
+ALTER TABLE session ADD COLUMN template_id INTEGER;
+ALTER TABLE session_exercise ADD COLUMN cue TEXT NOT NULL DEFAULT '';
+ALTER TABLE workout_set ADD COLUMN reps_min INTEGER;
+ALTER TABLE workout_set ADD COLUMN reps_max INTEGER;
+ALTER TABLE workout_set ADD COLUMN rir_min INTEGER;
+ALTER TABLE workout_set ADD COLUMN rir_max INTEGER;
