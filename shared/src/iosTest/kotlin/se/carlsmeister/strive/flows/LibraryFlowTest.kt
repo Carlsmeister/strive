@@ -61,6 +61,7 @@ import strive.shared.generated.resources.swap
 import strive.shared.generated.resources.swap_line
 import strive.shared.generated.resources.swap_line_pattern
 import strive.shared.generated.resources.swap_named
+import strive.shared.generated.resources.swap_none
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_start
 import strive.shared.generated.resources.unsaved_question
@@ -187,13 +188,13 @@ class LibraryFlowTest {
         see(hasText(getString(Res.string.finish)))
     }
 
-    /** The Swap list for Bench Press BB, the one exercise of a started workout. */
-    private suspend fun ComposeUiTest.openSwapList(graph: AppGraph) {
+    /** The Swap list for [name], the one exercise of a started workout. */
+    private suspend fun ComposeUiTest.openSwapList(graph: AppGraph, name: String = Bench) {
         startWorkout()
-        graph.sessions.add(graph.sessions.open().first()!!.id, listOf(graph.named(Bench).single().id))
+        graph.sessions.add(graph.sessions.open().first()!!.id, listOf(graph.named(name).single().id))
         tapIcon(Res.string.exercise_options)
         tap(Res.string.swap)
-        see(hasText(getString(Res.string.swap_named, Bench)))
+        see(hasText(getString(Res.string.swap_named, name)))
         // The workout names the exercise too, until the list has risen over it.
         val finish = hasText(getString(Res.string.finish))
         waitFor { !shows(finish) }
@@ -251,6 +252,18 @@ class LibraryFlowTest {
         search("Bench Press DB")
         see(hasText(getString(Res.string.swap_line_pattern)))
         assertEquals(false, shows(ownFirst))
+    }
+
+    /** Without a pattern or an alternative of its own there is nothing to suggest (EX-04-none). */
+    @Test
+    fun theSwapListSaysHowToGiveAnExerciseAnAlternative() = flow { graph ->
+        graph.exercises.create(ExerciseDraft("Zz Press", Muscle.Chest), swedish = false)
+        openSwapList(graph, "Zz Press")
+        val card = hasText(getString(Res.string.swap_none, "Zz Press"))
+        see(card)
+        search("zz")
+        see(hasText("Zz Press"))
+        assertEquals(false, shows(card))
     }
 
     @Test

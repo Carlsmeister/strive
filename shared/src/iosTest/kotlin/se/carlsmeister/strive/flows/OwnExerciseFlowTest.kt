@@ -172,7 +172,7 @@ class OwnExerciseFlowTest {
     }
 
     @Test
-    fun saveStaysOffForATakenName()= flow { graph ->
+    fun saveStaysOffForATakenName() = flow { graph ->
         openLibrary()
         tapIcon(Res.string.new_exercise)
         typeName("bench press bb")

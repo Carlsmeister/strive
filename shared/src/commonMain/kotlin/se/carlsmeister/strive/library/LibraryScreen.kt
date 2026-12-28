@@ -284,13 +284,19 @@ private fun PickBar(count: Int, source: HazeState, onSuperset: (() -> Unit)?, on
             Modifier.panel().background(MaterialTheme.colorScheme.surfaceContainerHighest, ShapeFull).padding(horizontal = space.s12, vertical = space.s4),
             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.css(), textAlign = TextAlign.Center,
         )
-        // Border-box, as the tab bar: the hairline edge takes its room inside the capsule, before the 8 dp padding.
-        ButtonRow(Modifier.fillMaxWidth().panel().glass(source, StriveTheme.glass, shape = ShapeFull).padding(space.s8 + StriveTheme.borders.hairline)) {
+        // At the largest text sizes the two labels do not fit side by side, so there the buttons stand one over the other.
+        val stacked = LocalDensity.current.fontScale > 1.5f
+        val buttons: @Composable () -> Unit = {
+            val width = if (stacked) Modifier.fillMaxWidth() else Modifier
             ActionButton(if (count == 0) stringResource(Res.string.superset_none) else stringResource(Res.string.superset_count, count),
-                { onSuperset?.invoke() }, enabled = count > 1 && onSuperset != null, bar = true)
+                { onSuperset?.invoke() }, width, enabled = count > 1 && onSuperset != null, bar = true)
             ActionButton(if (count == 0) stringResource(Res.string.add_none) else stringResource(Res.string.add_count, count),
-                onAdd, kind = ActionKind.Filled, enabled = count > 0, bar = true)
+                onAdd, width, kind = ActionKind.Filled, enabled = count > 0, bar = true)
         }
+        // Border-box, as the tab bar: the hairline edge takes its room inside the glass, before the 8 dp padding.
+        val glass = Modifier.fillMaxWidth().panel().glass(source, StriveTheme.glass, shape = if (stacked) MaterialTheme.shapes.extraLarge else ShapeFull)
+            .padding(space.s8 + StriveTheme.borders.hairline)
+        if (stacked) Column(glass, Arrangement.spacedBy(space.s8)) { buttons() } else ButtonRow(glass, content = buttons)
     }
 
 /** ⋯ and its menu (EX-01-sort): the order within each muscle, [chosen] by its index in [Sort]. */
