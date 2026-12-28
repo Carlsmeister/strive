@@ -92,6 +92,7 @@ import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.export.ExportScreen
 import se.carlsmeister.strive.library.ExerciseScreen
 import se.carlsmeister.strive.library.LibraryScreen
+import se.carlsmeister.strive.plan.PlanScreen
 import se.carlsmeister.strive.theme.StriveTheme
 import org.jetbrains.compose.resources.stringResource
 import strive.shared.generated.resources.Res
@@ -374,6 +375,9 @@ private fun TabsScreen(
                         NavEntry(screen, metadata = if (screen is EditSession) crossFade() else emptyMap()) { Page {
                             when (screen) {
                                 Stub(Tab.Food, 1) -> FoodScreen(padding)
+                                // The library is pushed once, however fast the taps come.
+                                Stub(Tab.Plan, 1) -> PlanScreen(padding, onTemplate = null, onStartWorkout = onStartWorkout,
+                                    onLibrary = { if (stack.last() == screen) stack += Library })
                                 is Stub -> {
                                     val title = stringResource(screen.tab.title)
                                     fun named(depth: Int) = if (depth == 1) title else "$title $depth"
@@ -383,7 +387,6 @@ private fun TabsScreen(
                                         back = if (screen.depth > 1) named(screen.depth - 1) else null,
                                         onBack = { stack.pop() },
                                         next = { stack += Stub(screen.tab, screen.depth + 1) },
-                                        library = if (screen.tab == Tab.Plan && screen.depth == 1) ({ stack += Library }) else null,
                                         activities = if (screen.tab == Tab.You && screen.depth == 1) ({ stack += History }) else null,
                                         // Pushed once, however fast the taps come.
                                         export = if (screen.tab == Tab.You && screen.depth == 1 && LocalFiles.current != null)
@@ -493,7 +496,6 @@ private fun Placeholder(
     onBack: () -> Unit = {},
     close: (() -> Unit)? = null,
     next: (() -> Unit)? = null,
-    library: (() -> Unit)? = null,
     activities: (() -> Unit)? = null,
     export: (() -> Unit)? = null,
     backup: BackupActions? = null,
@@ -507,7 +509,6 @@ private fun Placeholder(
         back?.let { BackLabel(it, onBack) }
         Text(title, style = MaterialTheme.typography.headlineMedium)
         next?.let { Button(it) { Text(stringResource(Res.string.next_screen)) } }
-        library?.let { Button(it) { Text(stringResource(Res.string.library)) } }
         activities?.let { Button(it) { Text(stringResource(Res.string.all_activities)) } }
         export?.let { Button(it) { Text(stringResource(Res.string.export)) } }
         backup?.let {

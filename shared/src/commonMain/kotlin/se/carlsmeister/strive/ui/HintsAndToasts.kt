@@ -37,9 +37,9 @@ import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveTheme
 
 /**
- * `.toast`: a capsule in inverse-surface confirming what just happened, on one line; an [icon] first (16 dp, in the text's colour
- * unless [iconTint], at [iconSize]) and an [action] last, tapped across a touch while the capsule keeps its height. A tap
- * beside the action stops at the capsule. Only the toast itself: the workout's hold and Undo live in `WorkoutToasts`.
+ * `.toast`: a capsule in inverse-surface confirming what just happened, on one line, or wrapped onto up to [lines]; an [icon] first
+ * (16 dp, in the text's colour unless [iconTint], at [iconSize]) and an [action] last, tapped across a touch while the capsule keeps its
+ * height. A tap beside the action stops at the capsule. Only the toast itself: its hold and Undo live in `WorkoutToasts`.
  */
 @Composable
 internal fun Toast(
@@ -50,6 +50,7 @@ internal fun Toast(
     action: String? = null,
     onAction: () -> Unit = {},
     iconSize: Dp = 16.dp,
+    lines: Int = 1,
 ) {
     val colors = MaterialTheme.colorScheme
     // `.toast` sets `font:`, which resets `.strive`'s tabular-nums.
@@ -62,7 +63,7 @@ internal fun Toast(
     ) {
         if (icon != null) Icon(icon, contentDescription = null, Modifier.size(iconSize), tint = iconTint.takeOrElse { colors.inverseOnSurface })
         // Weighted, so the action is measured first at full size and a long name ends in an ellipsis instead.
-        Text(text, Modifier.weight(1f, fill = false), color = colors.inverseOnSurface, style = style, maxLines = 1, softWrap = false,
+        Text(text, Modifier.weight(1f, fill = false), color = colors.inverseOnSurface, style = style, maxLines = lines, softWrap = lines > 1,
             overflow = TextOverflow.Ellipsis)
         // WO-02-removed's Undo: `margin: 0 -6 0 6` around `padding: 0 6`, so its tap area runs 6 into the capsule's end padding.
         if (action != null) Box(

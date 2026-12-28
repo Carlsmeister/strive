@@ -42,8 +42,9 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * How long a workout toast shows; board shots raise it so a toast never ends (P5). A Removed toast under a screen reader holds until acted
-     * on, or until the activity is recreated (a rotation, a language change), when [prepare] writes the removal.
+     * How long a toast of [toasts] shows; board shots raise it so a toast never ends (P5). A template's note shows twice as long. A Removed
+     * toast under a screen reader holds until acted on, or until the activity is recreated (a rotation, a language change), when [prepare]
+     * writes the removal.
      */
     internal var toastHoldMillis = 4_000L
     internal val toasts = WorkoutToasts(scope, sessions::removeExercise) { holdFor(it, toastHoldMillis, screenReaderRunning()) }

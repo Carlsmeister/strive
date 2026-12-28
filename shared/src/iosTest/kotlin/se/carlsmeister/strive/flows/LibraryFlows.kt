@@ -36,9 +36,9 @@ import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.edit
+import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.finish
-import strive.shared.generated.resources.library
 import strive.shared.generated.resources.save
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_start
@@ -122,7 +122,7 @@ internal fun ComposeUiTest.search(query: String) {
 @OptIn(ExperimentalTestApi::class)
 internal suspend fun ComposeUiTest.openLibrary() {
     tap(Res.string.tab_plan)
-    tap(Res.string.library)
+    tap(Res.string.exercise_library)
     see(button(Bench))
 }
 

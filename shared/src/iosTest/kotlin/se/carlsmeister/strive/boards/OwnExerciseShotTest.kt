@@ -32,11 +32,11 @@ import strive.shared.generated.resources.done
 import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.equipment_bodyweight
+import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.exercise_name
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.instructions_hint
-import strive.shared.generated.resources.library
 import strive.shared.generated.resources.muscle_chest
 import strive.shared.generated.resources.muscle_core
 import strive.shared.generated.resources.muscle_glutes
@@ -136,7 +136,7 @@ internal fun libraryBoard(
     fill(graph)
     endToday(graph, end)
     tap(Res.string.tab_plan)
-    tap(Res.string.library)
+    tap(Res.string.exercise_library)
     val chest = hasText(getString(Res.string.muscle_chest))
     waitUntil("the library's list", 10_000) { onAllNodes(chest).fetchSemanticsNodes().isNotEmpty() }
     arrange()

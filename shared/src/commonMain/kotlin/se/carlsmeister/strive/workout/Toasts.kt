@@ -12,27 +12,35 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the toast on the open workout and on a past one's edit says. */
+/** What the toast on the open workout, on a past one's edit and on Plan says; Plan shows only [TemplateSaved]. */
 internal sealed interface WorkoutToast {
     data object Restored : WorkoutToast
     data class Removed(val name: String, val sessionExerciseId: Long) : WorkoutToast
     data class Swapped(val name: String) : WorkoutToast
     /** The swap would have reread logged sets (#92). */
     data object SwapRefused : WorkoutToast
+    /** The template's note, as its workout opens (WO-02-s1). */
+    data class TemplateNote(val text: String) : WorkoutToast
+    data object TemplateSaved : WorkoutToast
 }
 
 /**
- * How long [toast] holds: [millis], except a Removed toast while a screen reader runs, which holds until Undo, another toast or
- * `settle`. VoiceOver cannot reach Undo within a few seconds, and the removal deletes logged sets for good.
+ * How long [toast] holds: [millis], with two exceptions. A Removed toast while a screen reader runs holds until Undo, another toast or
+ * `settle`: VoiceOver cannot reach Undo within a few seconds, and the removal deletes logged sets for good. A template's note holds twice
+ * as long, since it is read, not glanced at.
  */
-internal fun holdFor(toast: WorkoutToast, millis: Long, screenReader: Boolean) =
-    if (screenReader && toast is WorkoutToast.Removed) Long.MAX_VALUE else millis
+internal fun holdFor(toast: WorkoutToast, millis: Long, screenReader: Boolean) = when {
+    screenReader && toast is WorkoutToast.Removed -> Long.MAX_VALUE
+    // The board shots hold a toast for Long.MAX_VALUE, which doubled would overflow.
+    toast is WorkoutToast.TemplateNote -> if (millis > Long.MAX_VALUE / 2) Long.MAX_VALUE else millis * 2
+    else -> millis
+}
 
 /** Whether VoiceOver (iOS) or TalkBack (Android) is running, read as a toast is shown. */
 internal expect fun screenReaderRunning(): Boolean
 
 /**
- * The one toast of the open workout and a past one's edit, and its hold (P4, P5). A removed exercise is only hidden while its
+ * The one toast of the open workout, a past one's edit and Plan, and its hold (P4, P5). A removed exercise is only hidden while its
  * toast shows; its rows are deleted when the toast ends, is replaced, or is settled, so Undo and a
  * killed app both bring it back.
  */

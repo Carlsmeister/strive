@@ -208,6 +208,7 @@ import strive.shared.generated.resources.skipped_note
 import strive.shared.generated.resources.skip_named
 import strive.shared.generated.resources.include_named
 import strive.shared.generated.resources.swap
+import strive.shared.generated.resources.template_saved
 import strive.shared.generated.resources.time_sets
 import strive.shared.generated.resources.log_and_save
 import strive.shared.generated.resources.save_without
@@ -663,9 +664,9 @@ internal fun BoxScope.DockOverlay(open: Pair<SessionExercise, Int>?, onClose: ()
 }
 
 /**
- * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo, Swapped and SwapRefused (#92) [bottom] above
- * the screen's foot: 40 (WO-02-removed, WO-02-swap), clear of the rest card, or in an edit clear of the tab bar. Its hold runs on the
- * graph, so this only draws it.
+ * The one toast (P4) of a workout, an edit or Plan: Restored (WO-02-s16) and a template's note (WO-02-s1) under the bar, Removed with its
+ * Undo, Swapped, SwapRefused (#92) and TemplateSaved (PL-01-saved) [bottom] above the screen's foot: 40 (WO-02-removed, WO-02-swap), clear
+ * of the rest card, or in an edit and on Plan clear of the tab bar. Its hold runs on the graph, so this only draws it.
  */
 @Composable
 internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -> Unit) {
@@ -677,8 +678,8 @@ internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () 
     Overlay(
         toast != null,
         // Under the 52 pt bar, as the board's 106 is past its 54 pt status bar.
-        if (t is WorkoutToast.Restored) Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-            .padding(start = StriveTheme.spacing.s16, top = 52.dp, end = StriveTheme.spacing.s16).fillMaxWidth()
+        if (t is WorkoutToast.Restored || t is WorkoutToast.TemplateNote) Modifier.align(Alignment.TopCenter)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(start = StriveTheme.spacing.s16, top = 52.dp, end = StriveTheme.spacing.s16).fillMaxWidth()
         else Modifier.align(Alignment.BottomCenter).padding(bottom = bottom),
         fadeIn(Motion.fade()), fadeOut(Motion.fade()),
     ) {
@@ -689,6 +690,8 @@ internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () 
                 action = stringResource(Res.string.undo), onAction = onUndo)
             is WorkoutToast.Swapped -> Toast(stringResource(Res.string.swapped_for, t.name), icon = StriveIcons.Swap)
             WorkoutToast.SwapRefused -> Toast(stringResource(Res.string.swap_refused), icon = StriveIcons.Swap)
+            is WorkoutToast.TemplateNote -> Toast(t.text, Modifier.fillMaxWidth(), StriveIcons.Note, iconSize = 18.dp, lines = 4)
+            WorkoutToast.TemplateSaved -> Toast(stringResource(Res.string.template_saved), icon = StriveIcons.Check)
         }
     }
 }

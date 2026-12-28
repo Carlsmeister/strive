@@ -47,12 +47,12 @@ import strive.shared.generated.resources.choose
 import strive.shared.generated.resources.done
 import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.exercise_details
+import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.figure_line
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.in_my_programmes
 import strive.shared.generated.resources.instructions
-import strive.shared.generated.resources.library
 import strive.shared.generated.resources.mark_sub
 import strive.shared.generated.resources.mark_sub_line
 import strive.shared.generated.resources.mark_test
@@ -151,7 +151,10 @@ class AboutFlowTest {
     fun aLongTypeLeavesRoomForItsLabelAtTheLargestTextSize() = flow(fontScale = 3.1f) { graph ->
         // Not openLibrary, which waits for Bench: at this size it lies below the fold.
         tap(Res.string.tab_plan)
-        tap(Res.string.library)
+        // Through its own action: at this size Plan's row lies below the fold too, or under the tab bar.
+        val library = button(getString(Res.string.exercise_library))
+        see(library)
+        onNode(library).performSemanticsAction(SemanticsActions.OnClick)
         openPage(graph.library().first { !it.archived && it.type == ExerciseType.BodyweightReps }.name)
         val screen = onNode(isRoot()).fetchSemanticsNode().size.width
         val (label, value) = listOf(Res.string.settings_type, ExerciseType.BodyweightReps.label).map { text ->

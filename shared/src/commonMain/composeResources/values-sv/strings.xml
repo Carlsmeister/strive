@@ -407,4 +407,18 @@
     <string name="swap_line">Bytalternativet först, sedan samma mönster. Seten finns kvar.</string>
     <string name="swap_line_pattern">Samma mönster. Seten finns kvar.</string>
     <string name="swap_none">Inga alternativ att visa. Ändra %1$s i biblioteket: sätt I mina program till Byt och välj ett alternativ.</string>
+    <!-- Plan and its templates (#44) -->
+    <string name="templates">Mallar</string>
+    <string name="no_templates">Inga mallar än</string>
+    <string name="no_templates_line">En mall är övningarna du tränar. Avsluta ett pass och spara det som mall.</string>
+    <string name="start_empty">Starta tomt pass</string>
+    <plurals name="exercise_count"><item quantity="one">%1$d övning</item><item quantity="other">%1$d övningar</item></plurals>
+    <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d set</item></plurals>
+    <string name="about_minutes">ungefär %1$d min</string>
+    <string name="last_done">Senast %1$s</string>
+    <string name="never_done">Aldrig gjord</string>
+    <string name="template_saved">Sparat som mall</string>
+    <string name="exercise_library">Övningsbibliotek</string>
+    <string name="import_strong">Importera från Strong</string>
+    <string name="import_later">Kommer med importen</string>
 </resources>

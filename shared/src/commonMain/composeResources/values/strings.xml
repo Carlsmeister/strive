@@ -407,4 +407,18 @@
     <string name="swap_line">Its Swap alternative first, then the same pattern. The sets stay.</string>
     <string name="swap_line_pattern">The same pattern. The sets stay.</string>
     <string name="swap_none">No alternatives to show. Edit %1$s in the library: set In my programmes to Swap and choose its alternative.</string>
+    <!-- Plan and its templates (#44) -->
+    <string name="templates">Templates</string>
+    <string name="no_templates">No templates yet</string>
+    <string name="no_templates_line">A template holds the exercises you train. Finish a workout and save it as one.</string>
+    <string name="start_empty">Start empty workout</string>
+    <plurals name="exercise_count"><item quantity="one">%1$d exercise</item><item quantity="other">%1$d exercises</item></plurals>
+    <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d sets</item></plurals>
+    <string name="about_minutes">about %1$d min</string>
+    <string name="last_done">Last done %1$s</string>
+    <string name="never_done">Never done</string>
+    <string name="template_saved">Saved as template</string>
+    <string name="exercise_library">Exercise library</string>
+    <string name="import_strong">Import from Strong</string>
+    <string name="import_later">Comes with import</string>
 </resources>

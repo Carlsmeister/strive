@@ -50,6 +50,7 @@ internal enum class RowTone { Plain, Action, Danger, Locked }
  * `.row.center`. [pullDown] is `.val.teal` with `ic-updown`: the value opens a pull-down (WO-12). [chip] draws the value as a `.chip`: a
  * tap changes it (WO-21's times). [glyph] follows the value in its own grey (EX-09, EX-10). [elastic] is for a long value: the title
  * wraps beside it, and past 220 dp, its chevron included, the value ends in an ellipsis. [leadingSize] is the [leading] glyph's own.
+ * [line] is `.row small`, in grey under the title.
  */
 @Composable
 internal fun ListRow(
@@ -65,6 +66,7 @@ internal fun ListRow(
     glyph: ImageVector? = null,
     elastic: Boolean = false,
     leadingSize: Dp = 18.dp,
+    line: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -87,7 +89,10 @@ internal fun ListRow(
         }
         // `.row` sets `font:`, which resets `.strive`'s tabular-nums; `.val` inherits the reset.
         val style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = null)
-        Text(text, Modifier.weight(1f), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
+        Column(Modifier.weight(1f)) {
+            Text(text, Modifier.fillMaxWidth(), color = ink, style = style, textAlign = if (centered) TextAlign.Center else null)
+            if (line != null) Text(line, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.css())
+        }
         if (value != null || chevron) {
             // shortcut: beside a full 220 dp "Secondary" breaks on 375 pt or less, or on 390 in 15 % larger text; measure the title's words when it matters.
             Row(if (elastic) Modifier.widthIn(max = 220.dp) else Modifier, Arrangement.spacedBy(space.s4, Alignment.End), Alignment.CenterVertically) {

@@ -109,6 +109,7 @@ import strive.shared.generated.resources.field_reps
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.hide
 import strive.shared.generated.resources.keep_going
+import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.library
 import strive.shared.generated.resources.log
 import strive.shared.generated.resources.log_and_save
@@ -935,7 +936,7 @@ class FlowTest {
             }
             tapDesc(s(Res.string.set_type, "1")); openMenu("set")          // the set badge
             tapDesc(s(Res.string.minimise)); bar()
-            tap(s(Res.string.tab_plan)); tap(s(Res.string.library)); search("Bench Press BB"); tap("Bench Press BB")
+            tap(s(Res.string.tab_plan)); tap(s(Res.string.exercise_library)); search("Bench Press BB"); tap("Bench Press BB")
             tap(s(Res.string.mark_none)); openMenu("mark")                  // In my programmes; a fresh graph has no mark set
         }
     }
@@ -967,7 +968,7 @@ class FlowTest {
 
     @Test
     fun backClosesAMenuAndLeavesTheScreenWhereItWas() = flow {
-        tap(s(Res.string.tab_plan)); tap(s(Res.string.library)); search("Bench Press BB"); tap("Bench Press BB")
+        tap(s(Res.string.tab_plan)); tap(s(Res.string.exercise_library)); search("Bench Press BB"); tap("Bench Press BB")
         tap(s(Res.string.mark_none))
         wait("the menu") { test.onAllNodes(hasTestTag("glass-menu")).fetchSemanticsNodes().size == 1 }
         back()
@@ -3177,13 +3178,13 @@ class FlowTest {
         tap(s(Res.string.tab_plan))
         tab(s(Res.string.tab_plan)).assertIsSelected()
         tab(s(Res.string.tab_home)).assertIsNotSelected()
-        tap(s(Res.string.library))
+        tap(s(Res.string.exercise_library))
         see("Bench Press BB")
     }
 
     @Test
     fun backNamesTheParentInTheLibrary() = flow {
-        tap(s(Res.string.tab_plan)); tap(s(Res.string.library))
+        tap(s(Res.string.tab_plan)); tap(s(Res.string.exercise_library))
         backReads(s(Res.string.tab_plan))
         test.onNode(hasTestTag("back")).assert(clickLabel(s(Res.string.back))) // VoiceOver: "Plan", and a tap goes back
         shot("22-library")
