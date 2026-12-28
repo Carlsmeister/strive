@@ -11,7 +11,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** The app's schema plus a test-only next version that adds a column, the way a real `.sqm` would. */
 private object SchemaNext : SqlSchema<QueryResult.Value<Unit>> {
@@ -21,6 +23,19 @@ private object SchemaNext : SqlSchema<QueryResult.Value<Unit>> {
         driver.execute(null, "ALTER TABLE setting ADD COLUMN note TEXT", 0)
         return QueryResult.Unit
     }
+}
+
+/** The app's schema, whose migration does all its work and then fails. */
+private object SchemaFailing : SqlSchema<QueryResult.Value<Unit>> by StriveDatabase.Schema {
+    override fun migrate(driver: SqlDriver, oldVersion: Long, newVersion: Long, vararg callbacks: AfterVersion): QueryResult.Value<Unit> {
+        StriveDatabase.Schema.migrate(driver, oldVersion, newVersion, *callbacks)
+        error("half way")
+    }
+}
+
+/** Opens a version-8 file as it is. */
+private object SchemaEight : SqlSchema<QueryResult.Value<Unit>> by StriveDatabase.Schema {
+    override val version = 8L
 }
 
 class MigrationTest {
@@ -128,15 +143,17 @@ class MigrationTest {
         }
     }
 
-    @Test
-    fun theLogSurvivesTheMigrationToTemplates() = runTest {
-        fun SqlDriver.numbers(sql: String) = executeQuery(null, sql, {
-            val out = mutableListOf<Long?>()
-            while (it.next().value) out += it.getLong(0)
-            QueryResult.Value(out.toList())
-        }, 0).value
-        val rests = "SELECT actual_rest_seconds FROM workout_set ORDER BY id"
+    /** The first column of each row, whole numbers. */
+    private fun SqlDriver.numbers(sql: String) = executeQuery(null, sql, {
+        val out = mutableListOf<Long?>()
+        while (it.next().value) out += it.getLong(0)
+        QueryResult.Value(out.toList())
+    }, 0).value
 
+    private val rests = "SELECT actual_rest_seconds FROM workout_set ORDER BY id"
+
+    /** Writes a version-8 file with a finished and an open workout; returns its log and its [rests]. */
+    private suspend fun versionEight(): Pair<Any, List<Long?>> {
         val old = fileDriver(name, StriveDatabase.Schema)
         val database = StriveDatabase(old)
         listOf("Bench Press BB" to "chest", "Squat BB" to "quads").forEach { (name, muscle) ->
@@ -170,13 +187,39 @@ class MigrationTest {
         val restsBefore = old.numbers(rests)
         old.downgradeTo(8)
         old.close()
+        return before to restsBefore
+    }
 
+    @Test
+    fun theLogSurvivesTheMigrationToTemplates() = runTest {
+        val (before, restsBefore) = versionEight()
         val migrated = fileDriver(name, StriveDatabase.Schema)
         try {
             assertEquals(before, StriveDatabase(migrated).log())
             assertEquals(listOf<Long?>(null, null, 95, null, null), restsBefore)
             assertEquals(restsBefore, migrated.numbers(rests))
             assertEquals(listOf<Long?>(0), migrated.numbers("SELECT COUNT(*) FROM template"))
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun aMigrationThatFailsHalfWayLeavesTheLogAsItWas() = runTest {
+        val (before, _) = versionEight()
+        val failure = assertFails { fileDriver(name, SchemaFailing).numbers("PRAGMA user_version") }
+        assertTrue("half way" in failure.stackTraceToString(), "failed otherwise: $failure")
+
+        val untouched = fileDriver(name, SchemaEight)
+        try {
+            assertEquals(listOf<Long?>(8), untouched.numbers("PRAGMA user_version"))
+            assertEquals(listOf<Long?>(0), untouched.numbers("SELECT COUNT(*) FROM sqlite_master WHERE name = 'template'"))
+        } finally {
+            untouched.close()
+        }
+        val migrated = fileDriver(name, StriveDatabase.Schema)
+        try {
+            assertEquals(before, StriveDatabase(migrated).log())
         } finally {
             migrated.close()
         }
