@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -148,8 +149,30 @@ class OwnExerciseFlowTest {
         assertEquals(false, shows(none))
     }
 
+    /** EX-03-search: under its muscle alone, still New, and per side though it is no time exercise. */
     @Test
-    fun saveStaysOffForATakenName() = flow { graph ->
+    fun aSearchInThePickerListsACreatedExerciseOnce() = flow {
+        tapIcon(Res.string.tab_start)
+        tapIcon(Res.string.bubble_empty_desc)
+        tap(Res.string.add_exercises)
+        tap(Res.string.new_short)
+        typeName(Plank)
+        choose(Res.string.primary_muscle, Res.string.muscle_core)
+        val perSide = hasContentDescription(getString(Res.string.per_side))
+        onNode(perSide).performScrollTo()
+        tap(perSide)
+        save()
+        val created = hasText(getString(Res.string.created_by_you))
+        see(created)
+        search(Plank)
+        waitFor { !shows(created) }
+        onNode(button(Plank)).assert(hasText(getString(Res.string.new_short)) and hasText(getString(Res.string.per_side_short)))
+        // The heading, not the pattern's chip of the same name.
+        assertTrue(shows(hasText(getString(Res.string.muscle_core)) and !hasClickAction()))
+    }
+
+    @Test
+    fun saveStaysOffForATakenName()= flow { graph ->
         openLibrary()
         tapIcon(Res.string.new_exercise)
         typeName("bench press bb")

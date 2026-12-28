@@ -1,9 +1,11 @@
 package se.carlsmeister.strive.flows
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
@@ -18,22 +20,33 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
+import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.ExerciseDraft
 import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.Mark
 import se.carlsmeister.strive.data.Muscle
+import se.carlsmeister.strive.data.draft
 import strive.shared.generated.resources.Res
+import strive.shared.generated.resources.add_count
+import strive.shared.generated.resources.add_exercises
+import strive.shared.generated.resources.add_none
+import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.chip_mobility
 import strive.shared.generated.resources.create_named
 import strive.shared.generated.resources.done
 import strive.shared.generated.resources.equipment_dumbbells
+import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.filter
 import strive.shared.generated.resources.filter_clear
 import strive.shared.generated.resources.filter_on
+import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.mark_no
+import strive.shared.generated.resources.match_count
 import strive.shared.generated.resources.muscle_chest
+import strive.shared.generated.resources.no_match
 import strive.shared.generated.resources.no_match_hidden
 import strive.shared.generated.resources.no_match_line
 import strive.shared.generated.resources.pattern_horizontal_press
@@ -41,7 +54,15 @@ import strive.shared.generated.resources.remove_filter
 import strive.shared.generated.resources.sort
 import strive.shared.generated.resources.sort_most
 import strive.shared.generated.resources.sort_name
+import strive.shared.generated.resources.superset_count
+import strive.shared.generated.resources.superset_needs_two
+import strive.shared.generated.resources.superset_none
+import strive.shared.generated.resources.swap
+import strive.shared.generated.resources.swap_line
+import strive.shared.generated.resources.swap_line_pattern
+import strive.shared.generated.resources.swap_named
 import strive.shared.generated.resources.tab_plan
+import strive.shared.generated.resources.tab_start
 import strive.shared.generated.resources.unsaved_question
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -158,5 +179,95 @@ class LibraryFlowTest {
         see(off)
         assertEquals(false, shows(on) || shows(remove))
         searchAndPatternStand()
+    }
+
+    private suspend fun ComposeUiTest.startWorkout() {
+        tapIcon(Res.string.tab_start)
+        tapIcon(Res.string.bubble_empty_desc)
+        see(hasText(getString(Res.string.finish)))
+    }
+
+    /** The Swap list for Bench Press BB, the one exercise of a started workout. */
+    private suspend fun ComposeUiTest.openSwapList(graph: AppGraph) {
+        startWorkout()
+        graph.sessions.add(graph.sessions.open().first()!!.id, listOf(graph.named(Bench).single().id))
+        tapIcon(Res.string.exercise_options)
+        tap(Res.string.swap)
+        see(hasText(getString(Res.string.swap_named, Bench)))
+        // The workout names the exercise too, until the list has risen over it.
+        val finish = hasText(getString(Res.string.finish))
+        waitFor { !shows(finish) }
+    }
+
+    @Test
+    fun thePickersButtonsFollowTheTicks() = flow {
+        startWorkout()
+        tap(Res.string.add_exercises)
+        see(button(Bench))
+        val line = hasText(getString(Res.string.superset_needs_two))
+        val superset = button(getString(Res.string.superset_none))
+        val add = button(getString(Res.string.add_none))
+        fun nothingTicked() {
+            see(add)
+            onNode(superset).assertIsNotEnabled()
+            onNode(add).assertIsNotEnabled()
+            assertEquals(false, shows(line))
+        }
+        nothingTicked()
+        // On the disabled button and beside it: neither ticks the row behind the bar.
+        onNode(add).performTouchInput { click() }
+        onNode(add).performTouchInput { click(Offset(-12f, centerY)) }
+        waitForIdle()
+        nothingTicked()
+        // Both rows then stand at the top, clear of the bar.
+        search("Bench Press")
+        tap(button(Bench))
+        see(line)
+        onNode(button(getString(Res.string.add_count, 1))).assertIsEnabled()
+        onNode(button(getString(Res.string.superset_count, 1))).assertIsNotEnabled()
+        tap(button("Bench Press DB"))
+        val two = button(getString(Res.string.add_count, 2))
+        see(two)
+        onNode(two).assertIsEnabled()
+        onNode(button(getString(Res.string.superset_count, 2))).assertIsEnabled()
+        assertEquals(false, shows(line))
+        tap(button(Bench))
+        tap(button("Bench Press DB"))
+        nothingTicked()
+    }
+
+    @Test
+    fun aSearchThatFindsOnlyTheAlternativeDoesNotSayNoMatch() = flow { graph ->
+        val own = graph.exercises.create(ExerciseDraft("Zz Press", Muscle.Chest, mark = Mark.No), swedish = false)
+        val bench = graph.named(Bench).single()
+        assertTrue(graph.exercises.update(bench.id, bench.draft(false).copy(alternativeId = own), swedish = false))
+        openSwapList(graph)
+        val ownFirst = hasText(getString(Res.string.swap_line))
+        search("zz")
+        see(button("Zz Press"))
+        see(hasText(getPluralString(Res.plurals.match_count, 1, 1)))
+        assertTrue(shows(ownFirst))
+        assertEquals(false, shows(hasText(getString(Res.string.no_match))))
+        search("Bench Press DB")
+        see(hasText(getString(Res.string.swap_line_pattern)))
+        assertEquals(false, shows(ownFirst))
+    }
+
+    @Test
+    fun theSwapListLeavesOutAnArchivedExercise() = flow { graph ->
+        graph.exercises.setArchived(graph.named("Bench Press DB").single().id, true)
+        openSwapList(graph)
+        search("Bench Press DB")
+        see(button("Close-Grip Bench Press DB"))
+        assertEquals(false, shows(button("Bench Press DB")))
+    }
+
+    @Test
+    fun theExerciseBeingSwappedCannotBeChosen() = flow { graph ->
+        openSwapList(graph)
+        search(Bench)
+        val row = hasText(Bench) and !hasSetTextAction()
+        see(row)
+        onNode(row).assertHasNoClickAction().assertIsNotEnabled()
     }
 }

@@ -3,7 +3,6 @@ package se.carlsmeister.strive.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,8 +38,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.intl.Locale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -47,15 +51,18 @@ import se.carlsmeister.strive.data.Category
 import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.data.Mark
+import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.ShapeFull
 import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
+import se.carlsmeister.strive.theme.glass
 import se.carlsmeister.strive.ui.ActionButton
 import se.carlsmeister.strive.ui.ActionKind
 import se.carlsmeister.strive.ui.BlockRow
+import se.carlsmeister.strive.ui.ButtonRow
 import se.carlsmeister.strive.ui.ChoiceChip
 import se.carlsmeister.strive.ui.EmptyState
 import se.carlsmeister.strive.ui.GlassMenu
@@ -70,10 +77,12 @@ import se.carlsmeister.strive.ui.NavText
 import se.carlsmeister.strive.ui.RoundButton
 import se.carlsmeister.strive.ui.RoundKind
 import se.carlsmeister.strive.ui.css
-import se.carlsmeister.strive.workout.Btn
+import se.carlsmeister.strive.ui.panel
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.add_count
 import strive.shared.generated.resources.add_exercises
+import strive.shared.generated.resources.add_none
+import strive.shared.generated.resources.alternatives
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.chip_conditioning
 import strive.shared.generated.resources.chip_mobility
@@ -100,17 +109,22 @@ import strive.shared.generated.resources.sort_by
 import strive.shared.generated.resources.sort_last
 import strive.shared.generated.resources.sort_most
 import strive.shared.generated.resources.sort_name
-import strive.shared.generated.resources.swap_exercise
-import strive.shared.generated.resources.alternatives
 import strive.shared.generated.resources.superset_count
+import strive.shared.generated.resources.superset_needs_two
+import strive.shared.generated.resources.superset_none
+import strive.shared.generated.resources.swap_line
+import strive.shared.generated.resources.swap_line_pattern
+import strive.shared.generated.resources.swap_named
+import strive.shared.generated.resources.swap_none
 
 /**
  * The exercise library (#17 L1, EX-01): one list with a sticky heading per muscle, search, a sort menu, pattern chips, a filter sheet and +
  * for a new exercise, which a search that nothing matches offers too, with its words as the name. Given [pick] it is the add-exercise
- * picker (Q19): rows tick in the order tapped, and the bar at the bottom hands them over with Add, or as one superset with Superset given
- * [onSuperset] (queue item 7); an exercise made with New is ticked and stands first (EX-03-created). Given [swapFor] as well it swaps that
- * exercise (Q8): one tap picks, and its swap alternative comes first, then the exercises of the same category and pattern. [parent] names
- * the screen back goes to; the picker has none, as it ends in Cancel.
+ * picker (Q19, EX-03): rows tick in the order tapped, and the bar at the bottom hands them over with Add, or two or more as one superset
+ * with Superset given [onSuperset] (queue item 7). An exercise made here is ticked, says New and stands first; a search that finds it
+ * lists it under its muscle alone. Given [swapFor] as well it swaps that exercise (Q8, EX-04): one tap picks. Its alternatives come first,
+ * its own and then those of its category and pattern, or a card says how to give it one; it stands faded under its muscle; and there is no
+ * way to make an exercise. [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
  */
 @Composable
 internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Long) -> Unit, onBack: () -> Unit, pick: ((List<Long>) -> Unit)? = null,
@@ -123,6 +137,7 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
     val library by remember { graph.exercises.library() }.collectAsState(null)
     val performances by remember { graph.sessions.performances() }.collectAsState(null)
     val all = remember(library) { if (pick == null) library else library?.filterNot { it.archived } }
+    val swapped = remember(library) { library?.firstOrNull { it.id == swapFor } }
     var filter by rememberSaveable(stateSaver = LibraryFilterSaver) { mutableStateOf(LibraryFilter()) }
     var order by rememberSaveable { mutableIntStateOf(0) }
     var sheet by remember { mutableStateOf(false) }
@@ -144,19 +159,25 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
     val sides = Modifier.padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction))
 
     val ticks = pick != null && swapFor == null
-    val picking = ticks && picked.isNotEmpty()
-    // In a tab the shell's source is this screen; the picker routes have none, so the screen is its own, for the sheets' glass.
+    // The tallest the bar and the line over it have been, so the list's end does not move when the line goes.
+    var barHeight by remember { mutableIntStateOf(0) }
+    // In a tab the shell's source is this screen; the picker routes have none, so the column is its own, for the bar's glass and the
+    // sheets'. The bar stands beside it: glass cannot lie in what it blurs.
     val own = rememberHazeState()
     val shell = LocalGlassSource.current
-    Box(Modifier.fillMaxSize().then(if (shell == null) Modifier.hazeSource(own).background(MaterialTheme.colorScheme.background) else Modifier)) {
-        Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).then(sides)) {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().then(if (shell == null) Modifier.hazeSource(own).background(MaterialTheme.colorScheme.background) else Modifier)
+                .padding(top = padding.calculateTopPadding()).then(sides),
+        ) {
             if (pick == null) {
                 NavBar(if (titleGone) stringResource(Res.string.library) else "", back = parent, onBack = onBack, glassed = list.canScrollBackward) {
                     SortMenu(order) { order = it; list.requestScrollToItem(0) }
                     RoundButton(StriveIcons.Plus, stringResource(Res.string.new_exercise), { form = "" }, kind = RoundKind.Teal)
                 }
             } else {
-                NavBar(stringResource(if (swapFor != null) Res.string.swap_exercise else Res.string.add_exercises),
+                // The Swap list has no title until the first read, which gives the name.
+                NavBar(if (swapFor == null) stringResource(Res.string.add_exercises) else swapped?.let { stringResource(Res.string.swap_named, it.name) }.orEmpty(),
                     cancel = stringResource(Res.string.cancel), onBack = onBack, glassed = list.canScrollBackward) {
                     if (swapFor == null) NavText(stringResource(Res.string.new_short), { form = "" })
                 }
@@ -165,20 +186,19 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
             val exercises = all ?: return@Column
             val log = performances ?: return@Column
             val sections = remember(exercises, filter, order, log) { filter(exercises, filter, Sort.entries[order], log) }
-            val suggested = remember(everything, exercises, filter, swapFor) {
-                everything.firstOrNull { it.id == swapFor }?.let { listed(alternatives(exercises, it), it, filter) }.orEmpty()
-            }
+            val mates = remember(exercises, swapped) { swapped?.let { alternatives(exercises, it) }.orEmpty() }
+            val suggested = remember(mates, swapped, filter) { swapped?.let { listed(mates, it, filter) }.orEmpty() }
             val searching = filter.query.isNotBlank()
-            val matches = if (searching) (sections.values.flatten() + suggested).distinctBy { it.id }.size else 0
+            // EX-03-search draws no count in the picker.
+            val matches = if (searching && !ticks) (sections.values.flatten() + suggested).distinctBy { it.id }.size else 0
             val swedish = Locale.current.language == "sv"
-            val row: @Composable (Exercise, Boolean) -> Unit = { e, new ->
+            val row: @Composable (Exercise) -> Unit = { e ->
                 ExerciseRow(e, log[e.id]?.text(e.type, swedish), filter.query,
                     onClick = { if (pick == null) onOpen(e.id) else if (ticks) toggle(e.id) else pick(listOf(e.id)) },
-                    picked = if (ticks) e.id in picked else null, created = new)
+                    picked = if (ticks) e.id in picked else null, created = e.id in created, faded = e.id == swapFor)
             }
-            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(
-                top = space.s8, bottom = padding.calculateBottomPadding() + if (picking) StriveTheme.sizes.touch + space.s32 else 0.dp,
-            )) {
+            val foot = if (ticks) space.s12 + with(LocalDensity.current) { barHeight.toDp() } else 0.dp
+            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = space.s8, bottom = padding.calculateBottomPadding() + foot)) {
                 if (pick == null) item(key = "title") { LargeTitle(stringResource(Res.string.library), Modifier.padding(horizontal = space.s16)) }
                 item(key = "search") {
                     SearchRow(filter, exercises.size, ::change, onFilter = { sheet = true }, Modifier.padding(top = if (pick == null) space.s16 else 0.dp))
@@ -192,26 +212,16 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
                     NoMatch(filter.query.trim(), hidden = searching && everything.any { it.matches(filter.query) },
                         onCreate = if (swapFor == null) ({ form = it }) else null)
                 }
-                block("created", Res.string.created_by_you, mine) { row(it, true) }
-                block("alternatives", Res.string.alternatives, suggested) { row(it, false) }
-                for ((muscle, those) in sections) block(muscle.key, muscle.label, those) { row(it, false) }
+                if (swapped != null && mates.isEmpty() && !searching) item(key = "no alternatives") { NoAlternatives(swapped.name) }
+                block("created", Res.string.created_by_you, if (searching) mine.filter { it !in sections[it.primary].orEmpty() } else mine, row = row)
+                block("alternatives", Res.string.alternatives, suggested,
+                    note = if (suggested.firstOrNull()?.id == swapped?.alternativeId) Res.string.swap_line else Res.string.swap_line_pattern, row = row)
+                for ((muscle, those) in sections) block(muscle.key, muscle.label, those, row = row)
             }
         }
-        // Queue item 7's bar: Superset (n) beside Lägg till (n) once something is ticked; a superset takes two.
-        if (picking) Row(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding()).then(sides).padding(space.s16).fillMaxWidth()
-                .background(StriveTheme.glass.thick, ShapeFull).padding(space.s8),
-            horizontalArrangement = Arrangement.spacedBy(space.s8),
-        ) {
-            val colors = MaterialTheme.colorScheme
-            Btn({ onSuperset?.invoke(picked) }, Modifier.weight(1f).height(StriveTheme.sizes.touch), container = colors.surfaceContainerHighest,
-                content = colors.primary, shape = ShapeFull, enabled = picked.size > 1 && onSuperset != null) {
-                Text(stringResource(Res.string.superset_count, picked.size), style = MaterialTheme.typography.titleSmall)
-            }
-            Btn({ pick(picked) }, Modifier.weight(1f).height(StriveTheme.sizes.touch), container = colors.primary, content = colors.onPrimary, shape = ShapeFull) {
-                Text(stringResource(Res.string.add_count, picked.size), style = MaterialTheme.typography.titleSmall)
-            }
-        }
+        if (ticks) PickBar(picked.size, own, onSuperset = onSuperset?.let { { it(picked) } }, onAdd = { pick(picked) },
+            Modifier.align(Alignment.BottomCenter).padding(bottom = padding.calculateBottomPadding() + space.s12).then(sides).padding(horizontal = space.s16)
+                .onSizeChanged { barHeight = maxOf(barHeight, it.height) })
     }
     CompositionLocalProvider(LocalGlassSource provides (shell ?: own)) {
         if (sheet) FilterSheet(filter, onChange = ::change, onDone = { sheet = false })
@@ -227,16 +237,61 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
     }
 }
 
-/** [exercises] as one block under a heading that stays while they scroll; nothing when there are none. */
-private fun LazyListScope.block(key: String, title: StringResource, exercises: List<Exercise>, row: @Composable (Exercise) -> Unit) {
+/** [exercises] as one block under a heading that stays while they scroll, with a [note] under it; nothing when there are none. */
+private fun LazyListScope.block(key: String, title: StringResource, exercises: List<Exercise>, note: StringResource? = null, row: @Composable (Exercise) -> Unit) {
     if (exercises.isEmpty()) return
     stickyHeader(key = key) { LibraryHeading(stringResource(title)) }
     itemsIndexed(exercises, key = { _, e -> "$key ${e.id}" }) { i, e ->
         val last = i == exercises.lastIndex
         val side = StriveTheme.spacing.s16
-        Box(Modifier.padding(start = side, end = side, bottom = if (last) side else 0.dp)) { BlockRow(i == 0, last, inset = 72.dp) { row(e) } }
+        Box(Modifier.padding(start = side, end = side, bottom = if (last && note == null) side else 0.dp)) {
+            BlockRow(i == 0, last, inset = 72.dp) { row(e) }
+        }
+    }
+    if (note != null) item(key = "$key note") {
+        val space = StriveTheme.spacing
+        Text(stringResource(note), Modifier.padding(start = space.s32, top = space.s8, end = space.s32, bottom = space.s16),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.css())
     }
 }
+
+/** EX-04-none: nothing to suggest for the exercise [name], and how to change that. */
+@Composable
+private fun NoAlternatives(name: String) {
+    val space = StriveTheme.spacing
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.padding(start = space.s16, end = space.s16, bottom = space.s16).fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large).padding(space.s16),
+        horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(StriveIcons.Swap, contentDescription = null, Modifier.size(20.dp), tint = grey)
+        Text(stringResource(Res.string.swap_none, name), color = grey, style = MaterialTheme.typography.bodyMedium.css())
+    }
+}
+
+/**
+ * `.pickbar`, glass over the list that is [source]: Superset, which takes two of the [count] ticked, and Add, which takes one. At one
+ * ticked a line over it says what Superset waits for.
+ */
+@Composable
+private fun PickBar(count: Int, source: HazeState, onSuperset: (() -> Unit)?, onAdd: () -> Unit, modifier: Modifier) =
+    Column(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+        val space = StriveTheme.spacing
+        // Both panels take the taps that no button does, or they would tick the row behind.
+        if (count == 1) Text(
+            stringResource(Res.string.superset_needs_two),
+            Modifier.panel().background(MaterialTheme.colorScheme.surfaceContainerHighest, ShapeFull).padding(horizontal = space.s12, vertical = space.s4),
+            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.css(), textAlign = TextAlign.Center,
+        )
+        // Border-box, as the tab bar: the hairline edge takes its room inside the capsule, before the 8 dp padding.
+        ButtonRow(Modifier.fillMaxWidth().panel().glass(source, StriveTheme.glass, shape = ShapeFull).padding(space.s8 + StriveTheme.borders.hairline)) {
+            ActionButton(if (count == 0) stringResource(Res.string.superset_none) else stringResource(Res.string.superset_count, count),
+                { onSuperset?.invoke() }, enabled = count > 1 && onSuperset != null, bar = true)
+            ActionButton(if (count == 0) stringResource(Res.string.add_none) else stringResource(Res.string.add_count, count),
+                onAdd, kind = ActionKind.Filled, enabled = count > 0, bar = true)
+        }
+    }
 
 /** ⋯ and its menu (EX-01-sort): the order within each muscle, [chosen] by its index in [Sort]. */
 @Composable

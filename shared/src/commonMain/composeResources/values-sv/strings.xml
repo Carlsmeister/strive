@@ -246,7 +246,6 @@
     <string name="exercise_settings">Övningens inställningar</string>
     <string name="exercise_details">Om övningen</string>
     <string name="swap">Byt</string>
-    <string name="swap_exercise">Byt övning</string>
     <string name="alternatives">Alternativ</string>
     <string name="step">Steg</string>
     <string name="bar">Stång</string>
@@ -394,4 +393,11 @@
     <string name="filter_clear">Rensa</string>
     <string name="remove_filter">Ta bort filtret %1$s</string>
     <string name="no_hidden">Nej döljs tills du bockar i det.</string>
+    <string name="superset_none">Superset</string>
+    <string name="add_none">Lägg till</string>
+    <string name="superset_needs_two">Superset kräver två övningar</string>
+    <string name="swap_named">Byt %1$s</string>
+    <string name="swap_line">Bytalternativet först, sedan samma mönster. Seten finns kvar.</string>
+    <string name="swap_line_pattern">Samma mönster. Seten finns kvar.</string>
+    <string name="swap_none">Inga alternativ att visa. Ändra %1$s i biblioteket: sätt I mina program till Byt och välj ett alternativ.</string>
 </resources>

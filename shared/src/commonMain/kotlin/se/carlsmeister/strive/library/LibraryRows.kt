@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -66,6 +67,8 @@ internal fun ExerciseRow(exercise: Exercise, last: String?, query: String, onCli
     Row(
         Modifier.alpha(if (faded) .5f else 1f)
             .then(if (picked != null) Modifier.semantics { role = Role.Checkbox; toggleableState = ToggleableState(picked) } else Modifier)
+            // Without a click it is not merged by itself, and VoiceOver would read each text alone.
+            .then(if (faded) Modifier.semantics(mergeDescendants = true) { disabled() } else Modifier)
             .heightIn(min = 60.dp).listRow(if (faded) null else onClick, padding = PaddingValues(horizontal = space.s16, vertical = space.s8)),
         horizontalArrangement = Arrangement.spacedBy(space.s12), verticalAlignment = Alignment.CenterVertically,
     ) {

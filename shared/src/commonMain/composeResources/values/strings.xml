@@ -246,7 +246,6 @@
     <string name="exercise_settings">Exercise settings</string>
     <string name="exercise_details">Exercise details</string>
     <string name="swap">Swap</string>
-    <string name="swap_exercise">Swap exercise</string>
     <string name="alternatives">Alternatives</string>
     <string name="step">Step</string>
     <string name="bar">Bar</string>
@@ -394,4 +393,11 @@
     <string name="filter_clear">Clear</string>
     <string name="remove_filter">Remove the %1$s filter</string>
     <string name="no_hidden">No is hidden until you tick it.</string>
+    <string name="superset_none">Superset</string>
+    <string name="add_none">Add</string>
+    <string name="superset_needs_two">A superset needs two exercises</string>
+    <string name="swap_named">Swap %1$s</string>
+    <string name="swap_line">Its Swap alternative first, then the same pattern. The sets stay.</string>
+    <string name="swap_line_pattern">The same pattern. The sets stay.</string>
+    <string name="swap_none">No alternatives to show. Edit %1$s in the library: set In my programmes to Swap and choose its alternative.</string>
 </resources>
