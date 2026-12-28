@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotSelected
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -48,6 +49,7 @@ import strive.shared.generated.resources.figure_line
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.in_my_programmes
 import strive.shared.generated.resources.instructions
+import strive.shared.generated.resources.library
 import strive.shared.generated.resources.mark_sub
 import strive.shared.generated.resources.mark_sub_line
 import strive.shared.generated.resources.mark_test
@@ -60,8 +62,10 @@ import strive.shared.generated.resources.primary
 import strive.shared.generated.resources.restore
 import strive.shared.generated.resources.save
 import strive.shared.generated.resources.secondary
+import strive.shared.generated.resources.settings_type
 import strive.shared.generated.resources.sticky_note
 import strive.shared.generated.resources.tab_history
+import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_records
 import strive.shared.generated.resources.tips
 import kotlin.test.Test
@@ -137,6 +141,31 @@ class AboutFlowTest {
             openPage(graph.library().first { !it.archived && it.type == ExerciseType.BodyweightReps && it.step == null }.name)
             see(hasText("2.5 lb"))
         }
+    }
+
+    /** 3.1 is iOS's largest accessibility size, where the value alone is wider than the row. */
+    @Test
+    fun aLongTypeLeavesRoomForItsLabelAtTheLargestTextSize() = flow(fontScale = 3.1f) { graph ->
+        // Not openLibrary, which waits for Bench: at this size it lies below the fold.
+        tap(Res.string.tab_plan)
+        tap(Res.string.library)
+        openPage(graph.library().first { !it.archived && it.type == ExerciseType.BodyweightReps }.name)
+        val screen = onNode(isRoot()).fetchSemanticsNode().size.width
+        val (label, value) = listOf(Res.string.settings_type, ExerciseType.BodyweightReps.label).map { text ->
+            val node = onNode(hasText(getString(text)), useUnmergedTree = true).fetchSemanticsNode()
+            // Not clipped, as boundsInRoot is.
+            val left = node.positionInRoot.x
+            assertTrue(left >= 0 && left + node.size.width <= screen, "'${getString(text)}' from $left, ${node.size.width} wide, on $screen")
+            node.size.width
+        }
+        assertTrue(label >= 60 * 3, "the label is $label px wide beside a value of $value px")
+    }
+
+    @Test
+    fun aScreenReaderReadsARowsTitleAndValueTogether() = flow {
+        openLibrary()
+        openPage(Bench)
+        assertTrue(shows(hasText(getString(Res.string.primary)) and hasText(getString(Muscle.Chest.label))))
     }
 
     @Test

@@ -256,7 +256,7 @@ private fun About(e: Exercise, alternative: Exercise?, unit: WeightUnit, illustr
         ListGroup(stringResource(Res.string.muscles_equipment)) {
             ListBlock(listOfNotNull(
                 row(Res.string.primary, stringResource(e.primary.label)),
-                if (e.secondary.isEmpty()) null else row(Res.string.secondary, muscleNames(e.secondary), elastic = true),
+                if (e.secondary.isEmpty()) null else row(Res.string.secondary, muscleNames(e.secondary)),
                 if (e.equipment.isEmpty()) null else row(Res.string.equipment, Equipment[e.equipment]?.let { stringResource(it) } ?: e.equipment),
             ))
         }
@@ -296,8 +296,8 @@ private fun AlternativeRow(e: Exercise, alternative: Exercise?) {
     }
 }
 
-private fun row(title: StringResource, value: String, elastic: Boolean = false): @Composable () -> Unit =
-    { ListRow(stringResource(title), value = value, elastic = elastic) }
+private fun row(title: StringResource, value: String): @Composable () -> Unit =
+    { ListRow(stringResource(title), Modifier.semantics(mergeDescendants = true) {}, value = value, elastic = true) }
 
 /** `.card` around the instructions or the tips, 8 dp between their lines. */
 @Composable
