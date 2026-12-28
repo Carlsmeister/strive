@@ -8,6 +8,8 @@ import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.EXERCISE_SEED
 import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.Mark
+import se.carlsmeister.strive.data.PlannedExercise
+import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.SqlExercises
 import se.carlsmeister.strive.data.WorkoutSet
@@ -21,12 +23,75 @@ internal expect suspend fun exerciseSeed(): String
 
 /**
  * Carl's sample data (`docs/design/18-approved/inventory.md` section 5), the state every board shot loads: Monday 9 November 2026 at
- * 17:26:13, 24:13 into today's Push A, with last Monday's Push A finished behind it. [history] and [finishToday] add to it for the boards
- * that need more. Written through the app's own calls only.
+ * 17:26:13, 24:13 into today's Push A, with last Monday's Push A finished behind it, both started from the first of the five [templates].
+ * [history] and [finishToday] add to it for the boards that need more. Written through the app's own calls, but for one write: [history]
+ * links its workouts to their templates itself, since the app starts none from a template while today's is open.
  */
 internal object SampleData {
     val zone = TimeZone.of("Europe/Stockholm")
     val now: Instant = LocalDateTime(2026, 11, 9, 17, 26, 13).toInstant(zone)
+
+    /** A template as the inventory writes it, its exercises by name; their ids are 0 until [load] looks them up. */
+    class SampleTemplate(val name: String, val note: String, val exercises: List<Pair<String, PlannedExercise>>)
+
+    /** The inventory's templates, in the boards' order. A rest it does not give is null, the default in Settings. */
+    val templates = listOf(
+        SampleTemplate(
+            "Push A", "Kontrollerad nedfirning, två sekunder.",
+            listOf(
+                "Bench Press BB" to plan(listOf(PlannedSet(SetKind.Warmup, 10..10, rest = 120)) + aims(3, 6..8, 2..3, rest = 120), "Skulderbladen ihop."),
+                "Incline Press DB" to plan(aims(3, 8..10, 2..2, rest = 90), superset = 1),
+                "Lateral Raise DB" to plan(aims(3, 12..15, 1..2, rest = 90), superset = 1),
+                // To failure is the last set's goal, so it has no RIR.
+                "Tricep Dips" to plan(
+                    listOf(PlannedSet(reps = 8..12, rir = 2..2, weight = 10.0, rest = 90), PlannedSet(SetKind.Failure, 8..12, weight = 10.0, rest = 90)),
+                ),
+                // The drop set's reps are PL-05-edit's; the inventory gives none.
+                "Tricep Pushdown" to plan(aims(2, 10..12, 2..2, rest = 90) + PlannedSet(SetKind.Drop, 10..12, rest = 90)),
+            ),
+        ),
+        SampleTemplate(
+            "Pull A", "",
+            listOf(
+                "Deadlift BB" to plan(listOf(PlannedSet(SetKind.Warmup)) + aims(3, 5..5, 2..2)),
+                "Lat Pulldown Cable" to plan(aims(3, 8..10, 2..2)),
+                "Seated Row Cable" to plan(aims(3, 10..12, 2..2)),
+                "Curl DB" to plan(aims(3, 10..12, 1..2)),
+            ),
+        ),
+        SampleTemplate(
+            "Ben A", "",
+            listOf(
+                "Squat BB" to plan(listOf(PlannedSet(SetKind.Warmup)) + aims(3, 6..8, 2..3)),
+                "Romanian Deadlift DB" to plan(aims(3, 8..10, 2..2)),
+                "Leg Press" to plan(aims(3, 10..12, 2..2)),
+                "Standing Calf Raise Machine" to plan(aims(4, 12..15, 1..1)),
+            ),
+        ),
+        // The inventory gives Push B and Armar no reps and no kinds of set: these are the fixture's own.
+        SampleTemplate(
+            "Push B", "",
+            listOf(
+                "Overhead Press BB" to plan(aims(3, 8..10)),
+                "Incline Press BB" to plan(aims(3, 8..10)),
+                "Fly Cable" to plan(aims(3, 8..10)),
+                "Tricep Pushdown" to plan(aims(2, 10..12) + PlannedSet(SetKind.Drop, 10..12)),
+            ),
+        ),
+        SampleTemplate(
+            "Armar", "",
+            listOf(
+                "Curl DB" to plan(aims(3, 10..12)),
+                "Hammer Curl DB" to plan(aims(3, 10..12)),
+                "Tricep Pushdown" to plan(aims(2, 10..12) + PlannedSet(SetKind.Drop, 10..12)),
+            ),
+        ),
+    )
+
+    private fun plan(sets: List<PlannedSet>, cue: String = "", superset: Long? = null) = PlannedExercise(0, sets, cue, superset)
+
+    /** [count] working sets that aim at the same. */
+    private fun aims(count: Int, reps: IntRange, rir: IntRange? = null, rest: Int? = null) = List(count) { PlannedSet(reps = reps, rir = rir, rest = rest) }
 
     /** Pins [wallClock] at [now] and writes the data; returns today's open workout's id. The caller resets [wallClock] after. */
     suspend fun load(graph: AppGraph): Long {
@@ -35,6 +100,10 @@ internal object SampleData {
         }
         seed(graph)
         marks(graph)
+        // Last to first, since the app lists the newest first.
+        templates.asReversed().forEach { t ->
+            graph.templates.create(t.name, t.note, t.exercises.map { (name, plan) -> plan.copy(exerciseId = graph.id(name)) })
+        }
         lastMonday(graph)
         return today(graph)
     }
@@ -116,46 +185,55 @@ internal object SampleData {
             "Squat BB" to sets(105.0, 6, 6, 6), "Romanian Deadlift DB" to sets(32.0, 10, 10, 10, 10), "Leg Press" to sets(100.0, 12, 12, 10),
             "Standing Calf Raise Machine" to sets(25.0, 14, 12, 12, 12),
         )
-        val pushA = pushA(
-            graph, at(26, 17, 5, month = 10),
-            listOf(set(40.0, 10, kind = SetKind.Warmup)) + sets(80.0, 8, 8, 7),
-            sets(26.0, 9, 8, 8),
-            sets(10.0, 12, 12, 11),
-            sets(10.0, 8, 8),
-            pushdown,
+        val pushA = workout(
+            graph, "Push A", at(26, 17, 5, month = 10),
+            listOf(
+                "Bench Press BB" to listOf(set(40.0, 10, kind = SetKind.Warmup)) + sets(80.0, 8, 8, 7), "Incline Press DB" to sets(26.0, 9, 8, 8),
+                "Lateral Raise DB" to sets(10.0, 12, 12, 11), "Tricep Dips" to sets(10.0, 8, 8), "Tricep Pushdown" to pushdown,
+            ),
             done = true,
         )
+        val (_, incline, lateral) = graph.sessions.workout(pushA).first()!!.exercises
+        graph.sessions.superset(incline.id, lateral.id)
         graph.sessions.finish(pushA, Finish.WithoutThem, at(26, 18, 2, month = 10))
+        graph.alone {
+            it.execute(null, "UPDATE session SET template_id = (SELECT id FROM template WHERE name = session.name) WHERE template_id IS NULL", 0)
+        }
     }
 
     /** Logs the rest of today's Push A, the workout [load] returned as [id], and finishes it at 18:06 as the app does. */
     suspend fun finishToday(graph: AppGraph, id: Long) {
         val s = graph.sessions
-        val logged = listOf(
-            listOf(set(40.0, 10), set(80.0, 8, 2), set(82.5, 8, 2), set(82.5, 7, 1)),
-            listOf(set(26.0, 10, 2), set(26.0, 10, 2), set(26.0, 9, 1)),
-            listOf(set(10.0, 14, 2), set(10.0, 13, 1), set(10.0, 12, 1)),
-            listOf(set(10.0, 10, 2), set(10.0, 9, 0)),
-            listOf(set(30.0, 12, 2), set(30.0, 11, 1), set(20.0, 12)),
+        fill(
+            graph, id,
+            listOf(
+                listOf(set(40.0, 10), set(80.0, 8, 2), set(82.5, 8, 2), set(82.5, 7, 1)),
+                listOf(set(26.0, 10, 2), set(26.0, 10, 2), set(26.0, 9, 1)),
+                listOf(set(10.0, 14, 2), set(10.0, 13, 1), set(10.0, 12, 1)),
+                listOf(set(10.0, 10, 2), set(10.0, 9, 0)),
+                listOf(set(30.0, 12, 2), set(30.0, 11, 1), set(20.0, 12)),
+            ),
+            done = true,
         )
-        val exercises = s.workout(id).first()!!.exercises
-        check(exercises.map { it.sets.size } == logged.map { it.size }) { "today's sets are not the ones load wrote" }
-        exercises.flatMap { it.sets }.zip(logged.flatten()) { planned, set ->
-            s.saveSet(planned.copy(weight = set.weight, reps = set.reps, rir = set.rir, done = true))
-        }
         s.finish(id, Finish.WithoutThem, at(9, 18, 6))
         s.setRpe(id, 8)
         s.setNote(id, "Sov 7 h. Axeln okej.")
     }
 
-    /** Push A started at [startedAt], Incline Press DB and Lateral Raise DB as one superset; [sets] in the exercises' order. */
+    /** Push A started from its template at [startedAt]; [sets] in the exercises' order. */
     private suspend fun pushA(graph: AppGraph, startedAt: Long, vararg sets: List<WorkoutSet>, done: Boolean = false): Long {
-        val names = listOf("Bench Press BB", "Incline Press DB", "Lateral Raise DB", "Tricep Dips", "Tricep Pushdown")
-        check(names.size == sets.size) { "Push A has ${names.size} exercises, not ${sets.size}" }
-        val id = workout(graph, "Push A", startedAt, names.zip(sets), done)
-        val (_, incline, lateral) = graph.sessions.workout(id).first()!!.exercises
-        graph.sessions.superset(incline.id, lateral.id)
+        val id = graph.templates.start(graph.templates.all().first().first { it.name == "Push A" }.id, startedAt)!!
+        fill(graph, id, sets.toList(), done)
         return id
+    }
+
+    /** Gives the sets workout [id] has the values of [sets], every one logged if [done]; their kinds, rests and goals stay the template's. */
+    private suspend fun fill(graph: AppGraph, id: Long, sets: List<List<WorkoutSet>>, done: Boolean) {
+        val exercises = graph.sessions.workout(id).first()!!.exercises
+        check(exercises.map { it.sets.size } == sets.map { it.size }) { "Push A's sets are not the ones its template opens" }
+        exercises.flatMap { it.sets }.zip(sets.flatten()) { opened, set ->
+            graph.sessions.saveSet(opened.copy(weight = set.weight, reps = set.reps, rir = set.rir, done = done || set.done))
+        }
     }
 
     /** A workout with [exercises] and their sets in order, every set logged if [done]; rest 2:00 on the first exercise, 1:30 on the others. */
