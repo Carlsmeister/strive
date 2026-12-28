@@ -7,10 +7,10 @@
 ## Context
 
 A template is a workout to start again and again: its exercises in order, with a cue, and target sets
-with ranges of reps and RIR. A workout started from one shows the cue and the goals while it is done and
-in its summary afterwards. The template will change: #61 edits it, and part 2 of #44 can delete it. The
-workout must read the same after that, since a summary says how it went against the goal that held that
-day.
+with ranges of reps and RIR. A workout started from one shows the cue while it is done and the RIR goal
+in its summary afterwards. The rep goal is stored and not shown yet (#45). The template will change: #61
+edits it, and part 2 of #44 can delete it. The workout must read the same after that, since a summary
+says how it went against the goal that held that day.
 
 The log is on a phone and has no other copy than its backups, so the migration may lose nothing.
 
