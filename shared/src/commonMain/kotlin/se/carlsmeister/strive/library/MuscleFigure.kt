@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
@@ -102,7 +105,7 @@ internal fun Bodies(primary: Muscle?, secondary: List<Muscle>, modifier: Modifie
             primary?.let { "${stringResource(Res.string.primary)}: ${stringResource(it.label)}" },
             if (secondary.isEmpty()) null else "${stringResource(Res.string.secondary)}: ${muscleNames(secondary)}",
         ).joinToString(". ")
-        Canvas(modifier.size(170.dp, 165.dp), spoken) {
+        Canvas(modifier.size(170.dp, 165.dp).semantics { role = Role.Image }, spoken) {
             // The boards' `viewBox`, 136 × 132 units.
             val unit = 1.25.dp.toPx()
             sides.forEachIndexed { i, side ->

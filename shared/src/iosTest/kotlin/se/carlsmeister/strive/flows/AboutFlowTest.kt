@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -13,6 +14,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.boards.inEnglish
@@ -30,16 +33,21 @@ import se.carlsmeister.strive.library.line
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.about_settings
 import strive.shared.generated.resources.alternative
+import strive.shared.generated.resources.change_in_edit
 import strive.shared.generated.resources.equipment
+import strive.shared.generated.resources.exercise_details
+import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.figure_line
 import strive.shared.generated.resources.in_my_programmes
 import strive.shared.generated.resources.instructions
 import strive.shared.generated.resources.mark_test
 import strive.shared.generated.resources.mark_test_line
 import strive.shared.generated.resources.mark_yes_line
+import strive.shared.generated.resources.no_workouts
 import strive.shared.generated.resources.primary
 import strive.shared.generated.resources.secondary
 import strive.shared.generated.resources.sticky_note
+import strive.shared.generated.resources.tab_history
 import strive.shared.generated.resources.tips
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -93,7 +101,6 @@ class AboutFlowTest {
         }
     }
 
-    /** One without a step reads 2.5, as the form does. */
     @Test
     fun anExerciseWithoutAUnitFollowsTheAppsDefault() = inEnglish {
         flow { graph ->
@@ -103,10 +110,37 @@ class AboutFlowTest {
             graph.settings.put(UNIT_KEY, "lb")
             for (text in listOf("2 lb", "lb")) see(hasText(text))
             assertEquals(false, shows(inKg))
-            tap(hasTestTag("back"))
+        }
+    }
+
+    /** As the form and the workout's settings read it. */
+    @Test
+    fun anExerciseWithoutAStepReadsTwoAndAHalf() = inEnglish {
+        flow { graph ->
+            graph.settings.put(UNIT_KEY, "lb")
+            openLibrary()
             openPage(graph.library().first { !it.archived && it.type == ExerciseType.BodyweightReps && it.step == null }.name)
             see(hasText("2.5 lb"))
         }
+    }
+
+    /** In the sheet over a workout the tabs stay over the scroll, so one can be chosen from far down About. */
+    @Test
+    fun aTabChosenFarDownTheSheetShowsAtOnce() = flow { graph ->
+        startWorkout()
+        graph.sessions.add(graph.sessions.open().first()!!.id, listOf(graph.named(Bench).single().id))
+        tapIcon(Res.string.exercise_options)
+        tap(Res.string.exercise_details)
+        val last = hasText(getString(Res.string.change_in_edit))
+        see(last)
+        onNode(last).performScrollTo()
+        waitForIdle()
+        mainClock.autoAdvance = false
+        onNode(button(getString(Res.string.tab_history))).performClick()
+        // Within the fade, which takes 250 ms.
+        mainClock.advanceTimeBy(100)
+        onNode(hasText(getString(Res.string.no_workouts))).assertIsDisplayed()
+        mainClock.autoAdvance = true
     }
 
     @Test

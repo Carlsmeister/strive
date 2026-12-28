@@ -120,7 +120,13 @@ internal fun ExerciseScreen(id: Long, padding: PaddingValues, parent: String?, o
     val top = with(LocalDensity.current) { space.s8.toPx() }
     var titleHeight by remember { mutableIntStateOf(0) }
     val titleGone by remember(top) { derivedStateOf { scroll.value > titleHeight + top } }
-    val tabs: @Composable () -> Unit = { SegmentedTabs(Tabs.map { stringResource(it) }, tab, { tab = it }, Modifier.fillMaxWidth()) }
+    val scope = rememberCoroutineScope()
+    fun choose(i: Int) {
+        // In the sheet the tabs do not scroll away, so from far down one the next would fade in above what shows.
+        if (parent == null && i != tab) scope.launch { scroll.scrollTo(0) }
+        tab = i
+    }
+    val tabs: @Composable () -> Unit = { SegmentedTabs(Tabs.map { stringResource(it) }, tab, ::choose, Modifier.fillMaxWidth()) }
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
         if (parent != null) NavBar(if (titleGone) exercise?.name.orEmpty() else "", back = parent, onBack = onBack, glassed = scroll.canScrollBackward) {
             ExerciseMenu(id, onDeleted)
