@@ -606,7 +606,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   chip (stretches); sort menu open; no illustration (placeholder); no history (no last performance).
 - **Source:** #17 Q34, choices 11 (L1), 12b (R1); decisions 36, 37; #41; catalogue: library list.
 - **Built:** `library/LibraryScreen.kt`, `library/LibraryRows.kt`, `library/LibraryFilter.kt` (#60, parts 1 and 2),
-  with +, the sort menu and last performance. An archived exercise is found only by searching. Every row has the
+  with +, the sort menu and last performance. Part 2 was shot and compared with its boards in the simulator on
+  2026-12-28. It has not yet run on a phone. An archived exercise is found only by searching. Every row has the
   muscle glyph: the illustrations wait for #40.
 
 **EX-02 · Library filter sheet**
@@ -616,7 +617,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   chips (Yes, Swap, Test, Not set, No; No unticked by default). The list updates behind it.
 - **States:** nothing ticked; Dumbbells ticked; No ticked.
 - **Source:** #17 Q34, choice 12b.
-- **Built:** `library/LibraryScreen.kt` (FilterSheet), to its boards (#60, part 2).
+- **Built:** `library/LibraryScreen.kt` (FilterSheet), to its boards (#60, part 2), shot and compared in the simulator
+  on 2026-12-28. Not yet run on a phone.
 
 **EX-03 · Exercise picker (Add exercises)**
 - **Purpose:** add several exercises to a workout or template at once.
@@ -625,7 +627,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** none ticked; one ticked (Superset needs two); three ticked; searching while picking.
 - **Source:** #17 Q35, choice 11; commit 35c2956.
 - **Built:** `library/LibraryScreen.kt` (pick mode), with New and its "Created by you" (#60, part 1), and the rows, the
-  search and the glass bar to the boards (part 2). The illustrations wait for #40. From a template: not built (#61).
+  search and the glass bar to the boards (part 2), shot and compared in the simulator on 2026-12-28. Part 2 has not yet
+  run on a phone. The illustrations wait for #40. From a template: not built (#61).
 
 **EX-04 · Swap exercise**
 - **Purpose:** swap a busy machine for an alternative mid-workout.
@@ -634,7 +637,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   those of its primary muscle, but for one marked No until the filter ticks No; a tap swaps it, keeping the sets.
 - **States:** with alternatives; none.
 - **Source:** #17 Q8, Q15; commit 5226124.
-- **Built:** `library/LibraryScreen.kt` (swapFor), to its boards (#60, part 2). The illustrations wait for #40.
+- **Built:** `library/LibraryScreen.kt` (swapFor), to its boards (#60, part 2), shot and compared in the simulator on
+  2026-12-28. Not yet run on a phone. The illustrations wait for #40.
 
 **EX-05 · Exercise detail · About**
 - **Purpose:** how to do it and how the exercise is set up.
