@@ -311,8 +311,8 @@ private fun SheetFrame(onDismiss: () -> Unit, full: Boolean = false, opaque: Boo
 
 /**
  * [SheetFrame] with its `.sheet-head`: [cancel] at the start, [title] on the sheet's centre, [done] in bold at the end, then [content].
- * [back] is the name of what [onCancel] goes back to, a [BackLabel] in [cancel]'s place (EX-09-muscles). [doneDim] is [done] while it cannot
- * act, and [line] a hairline under the head from edge to edge, for a scrolled [content] (EX-10).
+ * [back] is the name of what [onCancel] goes back to, a [BackLabel] in [cancel]'s place (EX-09-muscles). [cancelDim] is [cancel] and [doneDim]
+ * [done] while it cannot act, and [line] a hairline under the head from edge to edge, for a scrolled [content] (EX-10).
  */
 @Composable
 internal fun HeaderSheet(
@@ -326,6 +326,7 @@ internal fun HeaderSheet(
     opaque: Boolean = false,
     back: String? = null,
     doneDim: Boolean = false,
+    cancelDim: Boolean = false,
     line: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) = SheetFrame(onDismiss, full, opaque) {
@@ -342,7 +343,7 @@ internal fun HeaderSheet(
             Box {
                 // An exercise's long name ends in an ellipsis, so the title keeps its room.
                 if (back != null) BackLabel(back, onCancel, Modifier.widthIn(max = 160.dp))
-                else if (cancel != null) NavText(cancel, onCancel)
+                else if (cancel != null) NavText(cancel, onCancel, dim = cancelDim)
             }
         },
         middle = {

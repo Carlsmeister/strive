@@ -378,4 +378,20 @@
     <string name="archived_hidden">Archived · hidden from the library</string>
     <string name="archived_line">Its history stays. Restore puts it back in the library and the picker.</string>
     <string name="restore">Restore</string>
+    <!-- The library, the picker and the Swap list (#60) -->
+    <string name="search_count">Search %1$d exercises</string>
+    <string name="sort">Sort</string>
+    <string name="sort_by">Sort by</string>
+    <string name="sort_name">A–Z</string>
+    <string name="sort_most">Most used</string>
+    <string name="sort_last">Last used</string>
+    <plurals name="match_count"><item quantity="one">%1$d exercise matches, names and aliases</item><item quantity="other">%1$d exercises match, names and aliases</item></plurals>
+    <string name="also_called">also %1$s</string>
+    <string name="no_match_line">Nothing in the library is called “%1$s”, by name or alias.</string>
+    <string name="no_match_hidden">What matches is archived, or hidden by a chip or the filter.</string>
+    <string name="create_named">Create “%1$s”</string>
+    <string name="filter_on">Filter, on</string>
+    <string name="filter_clear">Clear</string>
+    <string name="remove_filter">Remove the %1$s filter</string>
+    <string name="no_hidden">No is hidden until you tick it.</string>
 </resources>

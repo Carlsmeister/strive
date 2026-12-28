@@ -19,25 +19,15 @@ import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.v2.runSkikoComposeUiTest
-import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
-import se.carlsmeister.strive.App
-import se.carlsmeister.strive.boards.clearLeftOverLanguage
 import se.carlsmeister.strive.boards.inEnglish
-import se.carlsmeister.strive.data.AppGraph
-import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.ExerciseType
-import se.carlsmeister.strive.data.memoryDriver
-import se.carlsmeister.strive.data.stop
-import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.add_count
 import strive.shared.generated.resources.add_exercises
@@ -84,58 +74,14 @@ import strive.shared.generated.resources.unsaved_question
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Clock
 
 /** Creating, editing, archiving and deleting exercises from the library and the picker (#60), through the real screens. */
 @OptIn(ExperimentalTestApi::class)
 class OwnExerciseFlowTest {
-    /** The app with an empty log, once the library is seeded, on a screen of [size]. */
-    private fun flow(size: Size = Size(1284f, 2778f), block: suspend ComposeUiTest.(AppGraph) -> Unit) {
-        check(wallClock === Clock.System) { "a test left the clock pinned" }
-        clearLeftOverLanguage()
-        val graph = AppGraph(memoryDriver())
-        try {
-            runSkikoComposeUiTest(size, Density(3f)) {
-                setContent { App(graph) }
-                waitFor { graph.library().isNotEmpty() }
-                block(graph)
-            }
-        } finally {
-            runBlocking { graph.stop() }
-        }
-    }
-
-    private fun AppGraph.library(): List<Exercise> = runBlocking { exercises.library().first() }
-
-    private fun AppGraph.named(name: String) = library().filter { it.name.equals(name, ignoreCase = true) }
-
-    private fun ComposeUiTest.shows(what: SemanticsMatcher) = onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
-
-    private fun ComposeUiTest.waitFor(condition: () -> Boolean) = waitUntil(timeoutMillis = 10_000, condition = condition)
-
-    private fun ComposeUiTest.see(what: SemanticsMatcher) = waitFor { shows(what) }
-
-    /** Taps the last node that matches: what is drawn last lies on top. */
-    private fun ComposeUiTest.tap(what: SemanticsMatcher) {
-        see(what)
-        onAllNodes(what).onLast().performClick()
-        waitForIdle()
-    }
-
-    // Not a text field that holds the same words, such as the search field after a search.
-    private fun button(text: String) = hasText(text) and hasClickAction() and !hasSetTextAction()
-
-    private suspend fun ComposeUiTest.tap(text: StringResource) = tap(button(getString(text)))
-
-    private suspend fun ComposeUiTest.tapIcon(label: StringResource) = tap(hasContentDescription(getString(label)))
-
-    private suspend fun inMenu(option: StringResource) = button(getString(option)) and hasAnyAncestor(hasTestTag("glass-menu"))
-
     /** Opens the form's pull-down [row] and picks [option]. */
     private suspend fun ComposeUiTest.choose(row: StringResource, option: StringResource) {
         tap(row)
-        tap(inMenu(option))
-        waitFor { !shows(hasTestTag("glass-menu")) }
+        pick(option)
     }
 
     /** The form's name field: its placeholder while empty finds it. */
@@ -147,19 +93,6 @@ class OwnExerciseFlowTest {
     }
 
     private suspend fun ComposeUiTest.save() = tap(button(getString(Res.string.save)) and isEnabled())
-
-    /** Types into the library's search field, the only field once no form is open. */
-    private fun ComposeUiTest.search(query: String) {
-        waitFor { onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
-        onNode(hasSetTextAction()).performTextReplacement(query)
-        waitForIdle()
-    }
-
-    private suspend fun ComposeUiTest.openLibrary() {
-        tap(Res.string.tab_plan)
-        tap(Res.string.library)
-        see(button(Bench))
-    }
 
     /** From the exercise's page to its form. */
     private suspend fun ComposeUiTest.openEdit() {
@@ -365,5 +298,4 @@ class OwnExerciseFlowTest {
     }
 }
 
-private const val Bench = "Bench Press BB"
 private const val Plank = "Copenhagen Plank"

@@ -148,15 +148,18 @@ internal fun ListBlock(rows: List<@Composable () -> Unit>, modifier: Modifier = 
     }
 }
 
-/** One row of a [ListBlock] too long to compose at once, for a lazy list to draw: round at the block's ends, a hairline between rows. */
+/**
+ * One row of a [ListBlock] too long to compose at once, for a lazy list to draw: round at the block's ends, a hairline between rows from
+ * [inset] to the end.
+ */
 @Composable
-internal fun BlockRow(first: Boolean, last: Boolean, row: @Composable () -> Unit) {
+internal fun BlockRow(first: Boolean, last: Boolean, inset: Dp = 16.dp, row: @Composable () -> Unit) {
     val large = MaterialTheme.shapes.large
     val shape = large.copy(
         if (first) large.topStart else ZeroCornerSize, if (first) large.topEnd else ZeroCornerSize,
         if (last) large.bottomEnd else ZeroCornerSize, if (last) large.bottomStart else ZeroCornerSize,
     )
-    Box(Modifier.clip(shape).background(MaterialTheme.colorScheme.surface).then(if (first) Modifier else Modifier.rowLine(16.dp))) { row() }
+    Box(Modifier.clip(shape).background(MaterialTheme.colorScheme.surface).then(if (first) Modifier else Modifier.rowLine(inset))) { row() }
 }
 
 /** `.row + .row::after`: a hairline from [inset] to the end, over the row, so a pressed row keeps its line. */
@@ -170,18 +173,21 @@ private fun Modifier.rowLine(inset: Dp): Modifier {
     }
 }
 
-/** `.group`: lists under a title (`h4`), 8 dp apart, and a [footnote] (`.foot`) under them. EX-10's last group has no [title]. */
+/**
+ * `.group`: lists under a title (`h4`), 8 dp apart, and a [footnote] (`.foot`) under them, both [inset] from the sides. EX-10's last group
+ * has no [title].
+ */
 @Composable
-internal fun ListGroup(title: String?, modifier: Modifier = Modifier, footnote: String? = null, content: @Composable () -> Unit) {
+internal fun ListGroup(title: String?, modifier: Modifier = Modifier, footnote: String? = null, inset: Dp = 16.dp, content: @Composable () -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8)) {
         if (title != null) Text(
-            title, Modifier.padding(horizontal = StriveTheme.spacing.s16).semantics { heading() },
+            title, Modifier.padding(horizontal = inset).semantics { heading() },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = null),
         )
         content()
         if (footnote != null) Text(
-            footnote, Modifier.padding(horizontal = StriveTheme.spacing.s16),
+            footnote, Modifier.padding(horizontal = inset),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = null),
         )

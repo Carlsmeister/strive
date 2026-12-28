@@ -91,17 +91,17 @@ private val Foot = 48.dp
 private val Sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
 
 /**
- * The form as a full-height sheet: a new exercise when [exercise] is null (EX-09), else that one's edit (EX-10), which can also archive it
- * and, when no workout has it, delete it. Nothing of the draft is stored before Save. It closes once a write has answered, by [onSaved] with the
- * exercise's id, [onDeleted], or [onDismiss] after Archive; a write that was refused leaves it open.
+ * The form as a full-height sheet: a new exercise when [exercise] is null (EX-09), called [name] from the start, else that one's edit
+ * (EX-10), which can also archive it and, when no workout has it, delete it. Nothing of the draft is stored before Save. It closes once a
+ * write has answered, by [onSaved] with the exercise's id, [onDeleted], or [onDismiss] after Archive; a write that was refused leaves it open.
  */
 @Composable
-internal fun ExerciseForm(exercise: Exercise?, onDismiss: () -> Unit, onSaved: (Long) -> Unit, onDeleted: () -> Unit = {}) {
+internal fun ExerciseForm(exercise: Exercise?, onDismiss: () -> Unit, onSaved: (Long) -> Unit, onDeleted: () -> Unit = {}, name: String = "") {
     val graph = LocalAppGraph.current
     val exercises = graph.exercises
     val scope = rememberCoroutineScope()
     val swedish = Locale.current.language == "sv"
-    val opened = remember { exercise?.draft(swedish) ?: ExerciseDraft() }
+    val opened = remember { exercise?.draft(swedish) ?: ExerciseDraft(name) }
     var draft by remember { mutableStateOf(opened) }
     fun edit(change: ExerciseDraft.() -> ExerciseDraft) { draft = draft.change() }
     var inner by remember { mutableStateOf<Inner?>(null) }

@@ -54,6 +54,7 @@ import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.TextSizeUpTo
 import se.carlsmeister.strive.ui.ActionButton
 import se.carlsmeister.strive.ui.ActionKind
+import se.carlsmeister.strive.ui.EmptyState
 import se.carlsmeister.strive.ui.LargeTitle
 import se.carlsmeister.strive.ui.ListBlock
 import se.carlsmeister.strive.ui.NavBar
@@ -188,20 +189,10 @@ private fun HistoryRow(w: Workout, unit: WeightUnit, onClick: () -> Unit) {
 
 /** `.empty`, WO-26-empty: first use says so and offers a workout. */
 @Composable
-private fun NoWorkouts(onStart: () -> Unit) {
-    val space = StriveTheme.spacing
-    val type = MaterialTheme.typography
-    val grey = MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        // The board's 120 px, under the body's 16 px gap.
-        Modifier.fillMaxWidth().padding(start = space.s16, top = 136.dp, end = space.s16, bottom = space.s32),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(space.s8),
-    ) {
-        Icon(StriveIcons.Lift, contentDescription = null, Modifier.size(44.dp), tint = grey)
-        Text(stringResource(Res.string.no_workouts), textAlign = TextAlign.Center, style = type.titleMedium.board())
-        // `.empty p`'s max-width: 30ch, as on Food.
-        Text(stringResource(Res.string.no_workouts_line), Modifier.widthIn(max = 283.dp), textAlign = TextAlign.Center, color = grey, style = type.bodyMedium.board())
+private fun NoWorkouts(onStart: () -> Unit) =
+    // The board's 120 px, under the body's 16 px gap: 104 over `.empty`'s own 32.
+    EmptyState(StriveIcons.Lift, stringResource(Res.string.no_workouts), stringResource(Res.string.no_workouts_line), Modifier.padding(top = 104.dp)) {
         // 186 dp is the board's button: its label and 32 px each side.
-        ActionButton(stringResource(Res.string.start_a_workout), onStart, Modifier.padding(top = space.s8).widthIn(min = 186.dp), kind = ActionKind.Filled)
+        ActionButton(stringResource(Res.string.start_a_workout), onStart, Modifier.padding(top = StriveTheme.spacing.s8).widthIn(min = 186.dp),
+            kind = ActionKind.Filled)
     }
-}

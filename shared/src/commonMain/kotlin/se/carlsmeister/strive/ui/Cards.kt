@@ -7,18 +7,24 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import se.carlsmeister.strive.theme.ShapeLargeIncreased
 import se.carlsmeister.strive.theme.StriveTheme
@@ -51,6 +57,24 @@ internal fun SurfaceCard(
         if (meta != null) Text(meta, color = colors.onSurfaceVariant,
             style = type.bodyMedium.copy(fontFeatureSettings = null))
         if (action != null) Box(Modifier.padding(top = space.s12)) { action() }
+    }
+}
+
+/** `.empty`: a glyph, a title, a [line] and an [action], centred. */
+@Composable
+internal fun EmptyState(icon: ImageVector, title: String, line: String?, modifier: Modifier = Modifier, action: @Composable () -> Unit = {}) {
+    val space = StriveTheme.spacing
+    val type = MaterialTheme.typography
+    val grey = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = space.s16, vertical = space.s32),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(space.s8),
+    ) {
+        Icon(icon, contentDescription = null, Modifier.size(44.dp), tint = grey)
+        Text(title, textAlign = TextAlign.Center, style = type.titleMedium.css())
+        // `.empty p`'s max-width: 30ch, as on Food.
+        if (line != null) Text(line, Modifier.widthIn(max = 283.dp), textAlign = TextAlign.Center, color = grey, style = type.bodyMedium.css())
+        action()
     }
 }
 

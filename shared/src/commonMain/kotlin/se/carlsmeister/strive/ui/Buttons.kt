@@ -58,7 +58,7 @@ internal enum class ActionKind { Filled, Tinted, Danger, Text }
 /**
  * `.btn` (#16 B3): rounded and wide, a capsule when [small]. It never sets its own width: a caller fills the row, as `.btn`'s
  * 100 % does, or sets it in a [ButtonRow], as `.btnrow` does. Disabled is `.btn.dis`: faded and not tappable. [icon] is an `.ic.s20`
- * before the text. [busy] has `.spinner` there, and is not tappable either.
+ * before the text. [busy] has `.spinner` there, and is not tappable either. [inset] is its side padding where a board sets its own.
  */
 @Composable
 internal fun ActionButton(
@@ -70,6 +70,7 @@ internal fun ActionButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     busy: Boolean = false,
+    inset: Dp = if (kind == ActionKind.Text) StriveTheme.spacing.s8 else StriveTheme.spacing.s16,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -81,7 +82,6 @@ internal fun ActionButton(
         ActionKind.Text -> Color.Transparent to colors.primary
     }
     val bare = kind == ActionKind.Text // `.btn.text` comes after `.btn.small` in bundle.css: its font, padding and height win
-    val inset = if (bare) space.s8 else space.s16
     Box(
         modifier.then(FlexBasis(inset * 2)).heightIn(min = if (bare) StriveTheme.sizes.touch else if (small) 36.dp else 50.dp)
             .alpha(if (enabled) 1f else StriveTheme.states.disabledOpacity)
