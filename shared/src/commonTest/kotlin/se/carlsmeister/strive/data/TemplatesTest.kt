@@ -115,14 +115,24 @@ class TemplatesTest {
             listOf(
                 WorkoutSet(0, 40.0, 10, kind = SetKind.Warmup, repGoal = 10..10),
                 WorkoutSet(0, 77.5, 8, rest = 120, repGoal = 6..8, rirGoal = 2..3),
-                WorkoutSet(0, 80.0, 6, rest = 120, repGoal = 6..8, rirGoal = 2..3),
+                WorkoutSet(0, 80.0, 5, rest = 120, repGoal = 6..8, rirGoal = 2..3),
             ),
             open.exercises.first().sets.map { it.copy(id = 0) },
         )
         assertEquals(
-            listOf(listOf(WorkoutSet(0, reps = 8, repGoal = 8..12)), listOf(WorkoutSet(0, reps = 10, repGoal = 10..15))),
+            listOf(listOf(WorkoutSet(0, reps = 12, repGoal = 8..12)), listOf(WorkoutSet(0, reps = 15, repGoal = 10..15))),
             open.exercises.drop(1).map { e -> e.sets.map { it.copy(id = 0) } },
         )
+    }
+
+    @Test
+    fun aTemplateSavedFromAWorkoutOpensWithLastTimesRepsAndTheSavedGoals() = runTest {
+        fun sets(weight: Double, vararg reps: Int) = reps.map { WorkoutSet(0, weight, it, done = true) }
+        val template = templates.save(finished("Push", bench to sets(80.0, 8, 8, 7)), "Push A")
+        finished("Other", bench to sets(85.0, 6, 6, 5))
+        val open = opened(templates.start(template, 9)!!).exercises.single().sets
+        assertEquals(listOf(85.0 to 6, 85.0 to 6, 85.0 to 5), open.map { it.weight to it.reps })
+        assertEquals(listOf(8..8, 8..8, 7..7), open.map { it.repGoal })
     }
 
     @Test
@@ -147,10 +157,11 @@ class TemplatesTest {
             opens(listOf(PlannedSet(reps = 8..12), PlannedSet(SetKind.Failure, 8..12)), WorkoutSet(1, 10.0, 9), type = ExerciseType.BodyweightReps),
         )
         assertEquals(
-            listOf(50.0 to 9, null to 12),
+            listOf(50.0 to 9, null to 15),
             opens(listOf(PlannedSet(reps = 8..10), PlannedSet(SetKind.Drop, 12..15)), WorkoutSet(1, 50.0, 9)),
         )
-        assertEquals(List(3) { null to 8 }, opens(List(3) { PlannedSet(reps = 8..10) }))
+        assertEquals(listOf(50.0 to 9, 50.0 to 10), opens(listOf(PlannedSet(reps = 8..10), PlannedSet(reps = 10..12)), WorkoutSet(1, 50.0, 9)))
+        assertEquals(List(3) { null to 10 }, opens(List(3) { PlannedSet(reps = 8..10) }))
     }
 
     @Test
@@ -167,9 +178,9 @@ class TemplatesTest {
         val plan = listOf(PlannedSet(reps = 6..8, rir = 2..3, weight = 80.0, metres = 40.0, seconds = 30, rest = 120))
         val goals = WorkoutSet(0, rest = 120, repGoal = 6..8, rirGoal = 2..3)
         val expected = mapOf(
-            ExerciseType.WeightReps to goals.copy(weight = 80.0, reps = 6),
-            ExerciseType.BodyweightReps to goals.copy(weight = 80.0, reps = 6),
-            ExerciseType.Reps to goals.copy(reps = 6),
+            ExerciseType.WeightReps to goals.copy(weight = 80.0, reps = 8),
+            ExerciseType.BodyweightReps to goals.copy(weight = 80.0, reps = 8),
+            ExerciseType.Reps to goals.copy(reps = 8),
             ExerciseType.Time to WorkoutSet(0, seconds = 30, rest = 120),
             ExerciseType.Distance to WorkoutSet(0, weight = 80.0, metres = 40.0, seconds = 30, rest = 120),
         )

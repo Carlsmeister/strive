@@ -60,16 +60,20 @@ internal fun Workout.planned(): List<PlannedExercise> {
     }
 }
 
-/** The sets a workout opens with for [plan] on an exercise of [type], given [last] time's; their ids are 0. */
+/**
+ * The sets a workout opens with for [plan] on an exercise of [type], given [last] time's; their ids are 0. The reps are last time's, even
+ * outside the range; without a last time of its own a set takes those of the set before it, moved into its range, else the top of its range.
+ */
 internal fun openingSets(plan: List<PlannedSet>, type: ExerciseType, last: List<WorkoutSet>?): List<WorkoutSet> {
     val kinds = plan.map { WorkoutSet(0, kind = it.kind) }
     // An exercise in a template can be given another type, so a value or a goal the type does not record is left out here, as a swap does.
     return plan.foldIndexed(emptyList()) { i, opened, set ->
-        val was = previousOf(kinds, i, last) ?: opened.lastOrNull { it.kind.countsWith(set.kind) }
+        val own = previousOf(kinds, i, last)
+        val was = own ?: opened.lastOrNull { it.kind.countsWith(set.kind) }
         opened + WorkoutSet(
             id = 0,
             weight = (set.weight ?: was?.weight).takeIf { type.weighs },
-            reps = (if (set.reps == null) was?.reps else was?.reps?.coerceIn(set.reps) ?: set.reps.first).takeIf { type.countsReps },
+            reps = (own?.reps ?: if (set.reps == null) was?.reps else was?.reps?.coerceIn(set.reps) ?: set.reps.last).takeIf { type.countsReps },
             seconds = (set.seconds ?: was?.seconds).takeIf { !type.countsReps },
             metres = (set.metres ?: was?.metres).takeIf { type == ExerciseType.Distance },
             kind = set.kind, rest = set.rest, repGoal = set.reps.takeIf { type.countsReps }, rirGoal = set.rir.takeIf { type.countsReps },
