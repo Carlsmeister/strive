@@ -23,6 +23,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
@@ -36,6 +37,7 @@ import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.add_count
 import strive.shared.generated.resources.add_exercises
 import strive.shared.generated.resources.add_none
+import strive.shared.generated.resources.alternatives
 import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.chip_mobility
@@ -283,6 +285,24 @@ class LibraryFlowTest {
         tap(button(Bench))
         tap(button("Bench Press DB"))
         nothingTicked()
+    }
+
+    /** The list puts the exercises a logged set can follow first (#92). */
+    @Test
+    fun theFirstAlternativeKeepsALoggedSet() = flow { graph ->
+        openSwapList(graph)
+        fun exercise() = runBlocking { graph.sessions.open().first()!!.exercises.single() }
+        // Logged under the open list: an exercise with every set logged folds, and has no ⋯ to open the list from.
+        graph.sessions.saveSet(exercise().sets.single().copy(weight = 80.0, reps = 8, done = true))
+        val heading = hasText(getString(Res.string.alternatives))
+        val first = "Alternating Floor Press"
+        see(heading)
+        // Less than a row under the heading, so the first; under Chest it stands too, below the screen.
+        val under = top(button(first)) - onNode(heading).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue(under >= 0 && under < 60 * 3, "$first starts $under px under the heading")
+        tap(button(first))
+        waitFor { exercise().name == first }
+        assertEquals(Triple(80.0, 8, true), exercise().sets.single().let { Triple(it.weight, it.reps, it.done) })
     }
 
     @Test
