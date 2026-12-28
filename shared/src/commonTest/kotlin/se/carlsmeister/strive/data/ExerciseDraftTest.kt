@@ -42,4 +42,17 @@ class ExerciseDraftTest {
         val draft = ExerciseDraft(secondary = opened).withSecondary(Muscle.Forearms, opened).withSecondary(Muscle.Back, opened)
         assertEquals(opened + Muscle.Back + Muscle.Forearms, draft.secondary)
     }
+
+    @Test
+    fun theStepsReadOneByOneWithoutTheirNumbers() {
+        fun exercise(en: String, sv: String) = Exercise(
+            1, "Plank", emptyList(), Muscle.Core, emptyList(), "", "", ExerciseType.Time, false, null, null, Category.Strength, en, "", sv, "",
+            null, null,
+        )
+        val both = exercise("1. Sit.\n\n2. 2.5 kg plates on.\n10. Stand.", "1. Sitt.")
+        assertEquals(listOf("Sit.", "2.5 kg plates on.", "Stand."), both.stepLines(false))
+        assertEquals(listOf("Sitt."), both.stepLines(true))
+        assertEquals(listOf("Sit."), exercise("1. Sit.", "").stepLines(true))
+        assertEquals(emptyList(), exercise("", "").stepLines(false))
+    }
 }

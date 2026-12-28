@@ -217,6 +217,21 @@ class OwnExercisesTest {
         assertEquals("1. New." to "Annat", read(id).let { it.stepsEn to it.pattern })
     }
 
+    /** About writes each by itself, without a draft. */
+    @Test
+    fun aMarkAndAnAlternativeSetOnAboutKeepSeedCorrectionsComing() = runTest {
+        seed(1, "1. Old.", "Bench Press BB", "Push Up")
+        val id = named("Bench Press BB").id
+        val other = named("Push Up").id
+        exercises.setMark(id, Mark.Sub)
+        exercises.setAlternative(id, other)
+        seed(2, "1. New.", "Bench Press BB", "Push Up")
+        assertEquals(Triple("1. New.", Mark.Sub, other), read(id).let { Triple(it.stepsEn, it.mark, it.alternativeId) })
+        assertNull(read(other).alternativeId)
+        exercises.setAlternative(id, null)
+        assertNull(read(id).alternativeId)
+    }
+
     /** Most bodyweight exercises are seeded without a step, which the form shows as 2.5. */
     @Test
     fun aMarkOnAnExerciseWithoutAStepKeepsSeedCorrectionsComing() = runTest {

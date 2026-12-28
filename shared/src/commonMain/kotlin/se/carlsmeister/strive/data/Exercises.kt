@@ -110,6 +110,9 @@ internal interface Exercises {
 
     suspend fun setMark(id: Long, mark: Mark?)
 
+    /** The exercise suggested first when this one is swapped, or none. */
+    suspend fun setAlternative(id: Long, alternativeId: Long?)
+
     /** The sticky note, shown every time the exercise is done (Q15). */
     suspend fun setNote(id: Long, note: String)
 
@@ -198,6 +201,10 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
 
     override suspend fun setMark(id: Long, mark: Mark?) {
         withContext(io) { queries.setMark(mark?.name, id) }
+    }
+
+    override suspend fun setAlternative(id: Long, alternativeId: Long?) {
+        withContext(io) { queries.setAlternative(alternativeId, id) }
     }
 
     override suspend fun setNote(id: Long, note: String) {

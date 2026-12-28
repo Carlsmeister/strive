@@ -56,6 +56,9 @@ internal val ExerciseType.weighs
 /** The instructions in the app's language, or in the other when it has none. */
 internal fun Exercise.stepsIn(swedish: Boolean) = if (swedish) stepsSv.ifEmpty { stepsEn } else stepsEn.ifEmpty { stepsSv }
 
+/** The instructions one by one, as [stepsIn] finds them, without their numbers. */
+internal fun Exercise.stepLines(swedish: Boolean) = bare(stepsIn(swedish))
+
 // Not before a digit, so a step that starts with "2.5 kg" keeps it.
 private val Number = Regex("""^\d+\.(?!\d)\s*""")
 
@@ -66,7 +69,7 @@ private fun numbered(steps: String) = bare(steps).mapIndexed { i, step -> "${i +
 
 /** The form as it opens on the exercise; a missing step reads 2.5, as WO-12 shows it. */
 internal fun Exercise.draft(swedish: Boolean) = ExerciseDraft(
-    name, primary, secondary, pattern, equipment, type, perSide, step ?: 2.5, bar, unit, bare(stepsIn(swedish)).joinToString("\n"), mark,
+    name, primary, secondary, pattern, equipment, type, perSide, step ?: 2.5, bar, unit, stepLines(swedish).joinToString("\n"), mark,
     alternativeId, note.orEmpty(),
 )
 
