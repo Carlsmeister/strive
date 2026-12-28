@@ -1,5 +1,6 @@
 package se.carlsmeister.strive.flows
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.boards.inEnglish
@@ -166,6 +169,34 @@ class AboutFlowTest {
         openLibrary()
         openPage(Bench)
         assertTrue(shows(hasText(getString(Res.string.primary)) and hasText(getString(Muscle.Chest.label))))
+    }
+
+    /** What scrolls on Bench's page: its title is in it on every tab. */
+    private val benchScroll = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and hasAnyDescendant(hasText(Bench))
+
+    private fun ComposeUiTest.scrollBench(by: Float) {
+        onNode(benchScroll).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
+        waitForIdle()
+    }
+
+    /** History is shorter than the screen, so without a scroll of its own the page would jump to the top when About has faded. */
+    @Test
+    fun aTabChosenOnAScrolledPageScrollsToTheTopWithTheFade() = flow {
+        openLibrary()
+        openPage(Bench)
+        // 40 dp, with the tabs still in sight.
+        scrollBench(120f)
+        fun scrolled() = onNode(benchScroll).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val start = scrolled()
+        assertEquals(120f, start)
+        mainClock.autoAdvance = false
+        onNode(button(getString(Res.string.tab_history))).performClick()
+        // Twice the fade's 250 ms.
+        val frames = listOf(start) + List(500 / 16) { mainClock.advanceTimeByFrame(); scrolled() }
+        mainClock.autoAdvance = true
+        assertEquals(0f, frames.last())
+        val longest = frames.zipWithNext { before, after -> before - after }.max()
+        assertTrue(longest < start / 2, "$longest of $start px in one frame: $frames")
     }
 
     @Test

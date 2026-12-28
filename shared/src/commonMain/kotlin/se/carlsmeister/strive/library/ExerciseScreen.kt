@@ -115,7 +115,8 @@ private val Tabs = listOf(Res.string.tab_about, Res.string.tab_history, Res.stri
 /**
  * Exercise detail (#17 X1): About · History · Chart · Records, About first (EX-05). The last three fill with #42 and #46. Its ⋯ opens the
  * form, which can delete the exercise: [onDeleted]. A null [parent] is the sheet over the workout (EX-05-sheet): no bar and no name, as the
- * sheet's head carries ⋯, the name and Done, the tabs above the scroll, and the sheet's own 16 dp sides in place of the page's.
+ * sheet's head carries ⋯, the name and Done, the tabs above the scroll, and the sheet's own 16 dp sides in place of the page's. A chosen
+ * tab starts at its top: at once in the sheet, along with the fade on the page.
  */
 @Composable
 internal fun ExerciseScreen(id: Long, padding: PaddingValues, parent: String?, onBack: () -> Unit, onDeleted: () -> Unit = {}) {
@@ -129,9 +130,11 @@ internal fun ExerciseScreen(id: Long, padding: PaddingValues, parent: String?, o
     var titleHeight by remember { mutableIntStateOf(0) }
     val titleGone by remember(top) { derivedStateOf { scroll.value > titleHeight + top } }
     val scope = rememberCoroutineScope()
+    val reduceMotion = StriveTheme.reduceMotion
     fun choose(i: Int) {
-        // In the sheet the tabs do not scroll away, so from far down one the next would fade in above what shows.
-        if (parent == null && i != tab) scope.launch { scroll.scrollTo(0) }
+        // In the sheet the tabs do not scroll away, so from far down one the next would fade in above what shows. On the page, one shorter
+        // than the scroll would snap to the top once the fade is over.
+        if (i != tab) scope.launch { if (parent == null || reduceMotion) scroll.scrollTo(0) else scroll.animateScrollTo(0, Motion.fade()) }
         tab = i
     }
     val tabs: @Composable () -> Unit = { SegmentedTabs(Tabs.map { stringResource(it) }, tab, ::choose, Modifier.fillMaxWidth()) }
