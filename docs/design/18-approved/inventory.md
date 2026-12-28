@@ -605,8 +605,9 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** default; searching; a chip on; a filter on; no match ("No exercises match"); Mobility
   chip (stretches); sort menu open; no illustration (placeholder); no history (no last performance).
 - **Source:** #17 Q34, choices 11 (L1), 12b (R1); decisions 36, 37; #41; catalogue: library list.
-- **Built:** partly: `library/LibraryScreen.kt`, `library/LibraryFilter.kt`, with + (#60, part 1). An archived
-  exercise is found only by searching. Not built (#60, part 2): sort, last performance, row images.
+- **Built:** `library/LibraryScreen.kt`, `library/LibraryRows.kt`, `library/LibraryFilter.kt` (#60, parts 1 and 2),
+  with +, the sort menu and last performance. An archived exercise is found only by searching. Every row has the
+  muscle glyph: the illustrations wait for #40.
 
 **EX-02 · Library filter sheet**
 - **Purpose:** filter by equipment and mark.
@@ -615,7 +616,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   chips (Yes, Swap, Test, Not set, No; No unticked by default). The list updates behind it.
 - **States:** nothing ticked; Dumbbells ticked; No ticked.
 - **Source:** #17 Q34, choice 12b.
-- **Built:** `library/LibraryScreen.kt` (FilterSheet).
+- **Built:** `library/LibraryScreen.kt` (FilterSheet), to its boards (#60, part 2).
 
 **EX-03 · Exercise picker (Add exercises)**
 - **Purpose:** add several exercises to a workout or template at once.
@@ -623,16 +624,17 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   per row, and a glass bar with **Superset (n)** and **Add (n)**.
 - **States:** none ticked; one ticked (Superset needs two); three ticked; searching while picking.
 - **Source:** #17 Q35, choice 11; commit 35c2956.
-- **Built:** partly: `library/LibraryScreen.kt` (pick mode), with New and its "Created by you" (#60, part 1). Not built
-  (#60, part 2): the rows, the search field and the line "A superset needs two exercises" as the boards have them.
+- **Built:** `library/LibraryScreen.kt` (pick mode), with New and its "Created by you" (#60, part 1), and the rows, the
+  search and the glass bar to the boards (part 2). The illustrations wait for #40. From a template: not built (#61).
 
 **EX-04 · Swap exercise**
 - **Purpose:** swap a busy machine for an alternative mid-workout.
 - **Shows / actions:** the picker in single-choice mode with an "Alternatives" section first: the
-  exercise's Swap alternative and same-pattern exercises; a tap swaps it, keeping the sets.
+  exercise's own Swap alternative, then every other with its category and pattern, but for one marked No until
+  the filter ticks No; a tap swaps it, keeping the sets.
 - **States:** with alternatives; none.
 - **Source:** #17 Q8, Q15; commit 5226124.
-- **Built:** `library/LibraryScreen.kt` (swapFor).
+- **Built:** `library/LibraryScreen.kt` (swapFor), to its boards (#60, part 2). The illustrations wait for #40.
 
 **EX-05 · Exercise detail · About**
 - **Purpose:** how to do it and how the exercise is set up.
