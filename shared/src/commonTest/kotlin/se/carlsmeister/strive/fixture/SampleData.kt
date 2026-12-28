@@ -123,7 +123,7 @@ internal object SampleData {
     private suspend fun lastMonday(graph: AppGraph) {
         val id = pushA(
             graph, at(2, 17, 5),
-            listOf(set(40.0, 10), set(77.5, 8, 3),set(80.0, 8, 3), set(80.0, 7, 2)),
+            listOf(set(40.0, 10), set(77.5, 8, 3), set(80.0, 8, 3), set(80.0, 7, 2)),
             listOf(set(26.0, 9, 2), set(26.0, 9, 2), set(26.0, 8, 1)),
             listOf(set(10.0, 13, 2), set(10.0, 13, 2), set(10.0, 12, 1)),
             listOf(set(10.0, 9, 2), set(10.0, 8, 0)),

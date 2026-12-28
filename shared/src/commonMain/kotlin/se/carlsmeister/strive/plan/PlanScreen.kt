@@ -82,7 +82,7 @@ import strive.shared.generated.resources.templates
 
 /** Plan's root (PL-01): the templates in a row you swipe, or the first-use card, then the library. The week and the programme come with #47. */
 @Composable
-internal fun PlanScreen(padding: PaddingValues, onTemplate: ((Long) -> Unit)?, onStartWorkout: () -> Unit, onLibrary: () -> Unit) {
+internal fun PlanScreen(padding: PaddingValues, onTemplate: (Long) -> Unit, onStartWorkout: () -> Unit, onLibrary: () -> Unit) {
     val graph = LocalAppGraph.current
     // Null until the first read, so nothing flashes and the saved scroll position is not spent on an empty page.
     val templates by remember { graph.templates.all().map { all -> all.filterNot { it.archived } } }.collectAsState(null)
@@ -100,7 +100,7 @@ internal fun PlanScreen(padding: PaddingValues, onTemplate: ((Long) -> Unit)?, o
 }
 
 @Composable
-private fun Page(templates: List<Template>, exercises: Int, rest: Int, padding: PaddingValues, onTemplate: ((Long) -> Unit)?, onStartWorkout: () -> Unit,
+private fun Page(templates: List<Template>, exercises: Int, rest: Int, padding: PaddingValues, onTemplate: (Long) -> Unit, onStartWorkout: () -> Unit,
                  onLibrary: () -> Unit) {
     val space = StriveTheme.spacing
     val side = Modifier.padding(horizontal = space.s16)
@@ -146,7 +146,7 @@ private fun NoTemplates(onStartWorkout: () -> Unit, modifier: Modifier) = EmptyS
 
 /** `.tcar`: the cards, each as tall as the tallest; back at its start when the newest template is another than the last one seen. */
 @Composable
-private fun TemplateRow(templates: List<Template>, rest: Int, onTemplate: ((Long) -> Unit)?) {
+private fun TemplateRow(templates: List<Template>, rest: Int, onTemplate: (Long) -> Unit) {
     val space = StriveTheme.spacing
     val density = LocalDensity.current
     val row = rememberLazyListState()
@@ -162,21 +162,21 @@ private fun TemplateRow(templates: List<Template>, rest: Int, onTemplate: ((Long
     LazyRow(state = row, contentPadding = PaddingValues(horizontal = space.s16), horizontalArrangement = Arrangement.spacedBy(space.s12)) {
         items(templates) { t ->
             TemplateCard(t, rest, Modifier.fillParentMaxWidth(.72f).onSizeChanged { tallest = maxOf(tallest, it.height) }
-                .heightIn(min = with(density) { tallest.toDp() }), onTemplate?.let { { it(t.id) } })
+                .heightIn(min = with(density) { tallest.toDp() })) { onTemplate(t.id) }
         }
     }
 }
 
 /** `.tcard`, one button to a screen reader. */
 @Composable
-private fun TemplateCard(t: Template, rest: Int, modifier: Modifier, onClick: (() -> Unit)?) {
+private fun TemplateCard(t: Template, rest: Int, modifier: Modifier, onClick: () -> Unit) {
     val space = StriveTheme.spacing
     val type = MaterialTheme.typography
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     val plans = t.exercises.map { it.plan }
     val sets = plans.sumOf { it.sets.size }
     Column(
-        modifier.then(if (onClick != null) Modifier.pressable(true, onClick) else Modifier.semantics(mergeDescendants = true) {})
+        modifier.pressable(true, onClick)
             .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.extraLarge)
             .padding(start = space.s16, top = space.s16, end = space.s8, bottom = space.s16),
         Arrangement.spacedBy(space.s4),

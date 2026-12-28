@@ -456,7 +456,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Uni
                                 // headers stack under its label: the first 6 below it, the others at once (WO-02-s4).
                                 val top = if (!superset) StriveTheme.spacing.s16 * 2 else if (n == 0) 6.dp else 0.dp
                                 ExerciseHeader(w, e, defaultRest, defaultUnit, tags[e.id], onFold = { folds[b.first().id] = true }, onSwap = { onSwap(e) },
-                                    onOrder = { ordering = true }, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = place).edge(superset).padding(top = top))
+                                    onOrder = { ordering = true }, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = place).edge(superset).padding(top = top),
+                                    plan = e.cue.ifEmpty { null })
                             }
                         }
                         // One row of column labels over a superset whose exercises record the same values, in the same unit.
@@ -679,7 +680,8 @@ internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () 
         toast != null,
         // Under the 52 pt bar, as the board's 106 is past its 54 pt status bar.
         if (t is WorkoutToast.Restored || t is WorkoutToast.TemplateNote) Modifier.align(Alignment.TopCenter)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(start = StriveTheme.spacing.s16, top = 52.dp, end = StriveTheme.spacing.s16).fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+            .padding(start = StriveTheme.spacing.s16, top = 52.dp, end = StriveTheme.spacing.s16).fillMaxWidth()
         else Modifier.align(Alignment.BottomCenter).padding(bottom = bottom),
         fadeIn(Motion.fade()), fadeOut(Motion.fade()),
     ) {
@@ -763,8 +765,8 @@ private fun TitleBar(w: Workout, nowMs: Long, showTitle: Boolean, glassed: Boole
 /**
  * The exercise's name, which folds it (Carl, point 3), with its ⋯ (choice 4's M2 with two tiles) and a chevron; under them the notes in
  * grey, pin, Plan and Previous (last time's note, #42 P2), and today's note once one is opened (choice 6). [plan] is the template's
- * cue, which nothing writes until #44 (P3). A past workout has no [onFold]: its header does not fold, and has the day's note alone, as a
- * line until Note in the menu opens it (WO-25-edit).
+ * cue (P3). A past workout has no [onFold] and no [plan]: its header does not fold, and has the day's note alone, as a line until Note in
+ * the menu opens it (WO-25-edit).
  */
 @Composable
 internal fun ExerciseHeader(

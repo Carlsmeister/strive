@@ -421,4 +421,13 @@
     <string name="exercise_library">Exercise library</string>
     <string name="import_strong">Import from Strong</string>
     <string name="import_later">Comes with import</string>
+    <string name="start_template">Start workout</string>
+    <string name="tile_minutes">Minutes</string>
+    <string name="about_named">About %1$s</string>
+    <plurals name="target_warmups"><item quantity="one">%1$d warm-up</item><item quantity="other">%1$d warm-ups</item></plurals>
+    <plurals name="target_failure"><item quantity="one">set %1$s %2$s</item><item quantity="other">sets %1$s %2$s</item></plurals>
+    <string name="target_to_failure">to failure</string>
+    <plurals name="target_drops"><item quantity="one">then a %2$s</item><item quantity="other">then %1$d %2$s</item></plurals>
+    <plurals name="target_drop"><item quantity="one">drop set</item><item quantity="other">drop sets</item></plurals>
+    <string name="target_rest">rest %1$s</string>
 </resources>

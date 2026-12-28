@@ -476,8 +476,14 @@ class WorkoutShotTest {
 
     /** The dock opened from the rest line after set 2: the rest field focused with the keypad, and Save. */
     @Test
-    fun wo04RestInDarkAndDarkHc() = workoutBoard("WO-04-rest", waitFor = "Rest after set 2") {
-        onAllNodes(hasContentDescription(getString(Res.string.rest_change, "2")))[0].performClick()
+    fun wo04RestInDarkAndDarkHc() = workoutBoard("WO-04-rest", waitFor = "Rest after set 2") { graph ->
+        // The Plan note puts the line's middle below the board's window. Scrolled to, it lies under the strip, so its own action presses it.
+        val list = onNode(hasScrollToIndexAction())
+        list.performScrollToKey("r${today(graph).exercises.first { it.name == "Bench Press BB" }.sets[2].id}")
+        waitForIdle()
+        onAllNodes(hasContentDescription(getString(Res.string.rest_change, "2")))[0].performSemanticsAction(SemanticsActions.OnClick)
+        waitForIdle()
+        list.performScrollToIndex(0)
         waitForIdle()
     }
 

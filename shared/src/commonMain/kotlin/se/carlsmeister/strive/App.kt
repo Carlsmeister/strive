@@ -93,6 +93,7 @@ import se.carlsmeister.strive.export.ExportScreen
 import se.carlsmeister.strive.library.ExerciseScreen
 import se.carlsmeister.strive.library.LibraryScreen
 import se.carlsmeister.strive.plan.PlanScreen
+import se.carlsmeister.strive.plan.TemplateScreen
 import se.carlsmeister.strive.theme.StriveTheme
 import org.jetbrains.compose.resources.stringResource
 import strive.shared.generated.resources.Res
@@ -144,6 +145,8 @@ private data object ActiveWorkout : Route
 private data class PickExercises(val sessionId: Long) : Route
 private data class SwapExercise(val sessionExerciseId: Long, val exerciseId: Long) : Route
 private data class Finished(val id: Long) : Route
+/** A template before a workout from it, only ever pushed over the tabs. */
+private data class TemplatePreview(val id: Long) : Route
 private sealed interface Screen
 private data class Stub(val tab: Tab, val depth: Int) : Screen
 private data object Library : Screen
@@ -256,6 +259,22 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
             if (sessions.again(id, now()) != null) showWorkout()
             null
         }
+        // The same for a template, from its [preview]. Without a workout open, start gives null only for a template that is gone: then the
+        // preview closes, and nothing opens.
+        suspend fun startTemplate(preview: TemplatePreview): Workout? = starting.withLock {
+            if (root.last() != preview) return@withLock null
+            sessions.open().first()?.let { return@withLock it }
+            graph.toasts.settle()
+            val note = graph.templates.byId(preview.id).first()?.note.orEmpty()
+            val workout = graph.templates.start(preview.id, now())
+            // Not when X closed it meanwhile. From here nothing suspends, so the preview's scope cannot end before the workout shows.
+            if (root.last() == preview) root.pop()
+            if (workout != null) {
+                showWorkout()
+                if (note.isNotBlank()) graph.toasts.show(WorkoutToast.TemplateNote(note))
+            }
+            null
+        }
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val reduceMotion = StriveTheme.reduceMotion
         NavDisplay(
@@ -268,7 +287,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                             onStartWorkout = ::startWorkout, onStartRun = { root += Session(Res.string.start_run) }, onRestore = ::showWorkout,
                             // From an edit, pushed once as from the open workout below.
                             onAddExercises = { id -> if (root.last() == Tabs) root += PickExercises(id) },
-                            onSwap = { e -> if (root.last() == Tabs) root += SwapExercise(e.id, e.exerciseId) }, onAgain = ::startAgain)
+                            onSwap = { e -> if (root.last() == Tabs) root += SwapExercise(e.id, e.exerciseId) }, onAgain = ::startAgain,
+                            onTemplate = { id -> if (root.last() == Tabs) root += TemplatePreview(id) })
                     }
                     is Session -> NavEntry(route) {
                         Page { Placeholder(stringResource(route.title), Modifier.safeContentPadding(), close = { root.pop() }) }
@@ -313,6 +333,12 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 pick = { swap(it.single()) })
                         }
                     }
+                    is TemplatePreview -> NavEntry(route, metadata = rise(reduceMotion)) {
+                        Page {
+                            fun close() { if (root.last() == route) root.pop() }
+                            TemplateScreen(route.id, safe, onClose = ::close, onStart = { startTemplate(route) }, onOpenWorkout = { close(); showWorkout() })
+                        }
+                    }
                     is Finished -> NavEntry(route, metadata = pushIn(reduceMotion)) {
                         // The calm spring overshoots by a tenth: the page reaches that far past its right edge, so the workout never shows there.
                         val background = MaterialTheme.colorScheme.background
@@ -341,6 +367,7 @@ private fun TabsScreen(
     onAddExercises: (Long) -> Unit,
     onSwap: (SessionExercise) -> Unit,
     onAgain: suspend (Long) -> Workout?,
+    onTemplate: (Long) -> Unit,
 ) {
     val sessions = LocalAppGraph.current.sessions
     // Open, Start shows its bubbles over the screen.
@@ -376,7 +403,7 @@ private fun TabsScreen(
                             when (screen) {
                                 Stub(Tab.Food, 1) -> FoodScreen(padding)
                                 // The library is pushed once, however fast the taps come.
-                                Stub(Tab.Plan, 1) -> PlanScreen(padding, onTemplate = null, onStartWorkout = onStartWorkout,
+                                Stub(Tab.Plan, 1) -> PlanScreen(padding, onTemplate, onStartWorkout = onStartWorkout,
                                     onLibrary = { if (stack.last() == screen) stack += Library })
                                 is Stub -> {
                                     val title = stringResource(screen.tab.title)
