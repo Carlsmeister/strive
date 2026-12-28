@@ -173,7 +173,7 @@ internal interface Sessions {
      */
     fun previous(sessionId: Long): Flow<Map<Long, List<WorkoutSet>>>
 
-    /** The exercises done most recently, newest first, at most [count]: id and name. */
+    /** The exercises done most recently, archived ones left out, newest first, at most [count]: id and name. */
     fun recent(count: Long): Flow<List<Pair<Long, String>>>
 
     suspend fun start(name: String, now: Long): Long

@@ -14,3 +14,13 @@ internal expect fun deleteFileDatabase(name: String)
 
 /** The folder [fileDriver] opens its databases in. */
 internal expect fun testFiles(): DatabaseFiles
+
+/** Turns a file with today's schema into one of [version], 5 to 7, by taking away what later migrations add, so that they run on it. */
+internal fun SqlDriver.downgradeTo(version: Int) {
+    execute(null, "DROP TABLE deleted_seed", 0)
+    execute(null, "ALTER TABLE exercise DROP COLUMN alternative_id", 0)
+    execute(null, "ALTER TABLE exercise DROP COLUMN seed_name", 0)
+    if (version < 7) execute(null, "ALTER TABLE workout_set DROP COLUMN actual_rest_seconds", 0)
+    if (version < 6) execute(null, "ALTER TABLE exercise DROP COLUMN unit", 0)
+    execute(null, "PRAGMA user_version = $version", 0)
+}

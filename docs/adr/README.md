@@ -23,6 +23,7 @@ never edited after it is accepted; a new record supersedes it and says so.
 - [0012. Editing a finished workout: a stored copy](0012-editing-a-stored-copy.md) (#59)
 - [0013. The rest's Live Activity](0013-rest-live-activity.md) (#97)
 - [0014. Strive JSON, the training log's export](0014-strive-json.md) (#70)
+- [0015. Own and edited exercises: the seed's name as the key](0015-own-and-edited-exercises.md) (#60)
 
 ## Template
 

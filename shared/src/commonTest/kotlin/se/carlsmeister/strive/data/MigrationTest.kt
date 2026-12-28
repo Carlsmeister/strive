@@ -48,14 +48,11 @@ class MigrationTest {
 
     @Test
     fun migrationLeavesUnitNull() = runTest {
-        // A real version-5 file: today's schema without the unit and actual-rest columns, so 5.sqm and 6.sqm run on it. Created
-        // with today's schema alone, no migration would run.
+        // A version-5 file, by downgradeTo. Created with today's schema alone, no migration would run.
         val old = fileDriver(name, StriveDatabase.Schema)
         StriveDatabase(old).exerciseQueries.insertSeed("Bench Press BB", "", "chest", "", "Horisontell press", "Skivstång", "weight_reps",
             false, 2.5, 20.0, "strength", "", "", "", "")
-        old.execute(null, "ALTER TABLE exercise DROP COLUMN unit", 0)
-        old.execute(null, "ALTER TABLE workout_set DROP COLUMN actual_rest_seconds", 0)
-        old.execute(null, "PRAGMA user_version = 5", 0)
+        old.downgradeTo(5)
         old.close()
 
         val migrated = fileDriver(name, StriveDatabase.Schema)
@@ -70,7 +67,7 @@ class MigrationTest {
 
     @Test
     fun migrationLeavesTheActualRestNull() = runTest {
-        // A real version-6 file: today's schema without the actual-rest column, so 6.sqm runs on it.
+        // A version-6 file, by downgradeTo.
         val old = fileDriver(name, StriveDatabase.Schema)
         val database = StriveDatabase(old)
         database.exerciseQueries.insertSeed("Bench Press BB", "", "chest", "", "Horisontell press", "Skivstång", "weight_reps",
@@ -79,14 +76,51 @@ class MigrationTest {
         sessions.add(sessions.start("Pass", 0), listOf(SqlExercises(database).all().first().single().id))
         val set = sessions.open().first()!!.exercises.single().sets.single().copy(weight = 80.0, reps = 8, rest = 90, done = true)
         sessions.saveSet(set)
-        old.execute(null, "ALTER TABLE workout_set DROP COLUMN actual_rest_seconds", 0)
-        old.execute(null, "PRAGMA user_version = 6", 0)
+        old.downgradeTo(6)
         old.close()
 
         val migrated = fileDriver(name, StriveDatabase.Schema)
         try {
             assertEquals(set, SqlSessions(StriveDatabase(migrated)).open().first()!!.exercises.single().sets.single())
             assertNull(migrated.executeQuery(null, "SELECT actual_rest_seconds FROM workout_set", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value)
+        } finally {
+            migrated.close()
+        }
+    }
+
+    @Test
+    fun theLogSurvivesTheMigrationToOwnExercises() = runTest {
+        suspend fun StriveDatabase.log() = SqlSessions(this).let { sessions ->
+            SqlExercises(this).all().first() to (sessions.history().first() to sessions.open().first())
+        }
+        val old = fileDriver(name, StriveDatabase.Schema)
+        val database = StriveDatabase(old)
+        listOf("Bench Press BB" to "chest", "Squat BB" to "quads").forEach { (name, muscle) ->
+            database.exerciseQueries.insertSeed(name, "", muscle, "", "", "Skivstång", "weight_reps", false, 2.5, 20.0, "strength",
+                "", "", "", "")
+        }
+        val exercises = SqlExercises(database)
+        val sessions = SqlSessions(database)
+        val bench = exercises.all().first().first { it.name == "Bench Press BB" }.id
+        exercises.setMark(bench, Mark.Yes)
+        exercises.setNote(bench, "Arch, feet planted.")
+        exercises.setSettings(bench, 1.25, 15.0, WeightUnit.Kg)
+        val done = sessions.start("Done", 0)
+        sessions.add(done, listOf(bench))
+        val set = sessions.workout(done).first()!!.exercises.single().sets.single()
+        sessions.saveSet(set.copy(weight = 80.0, reps = 8, rir = 2, rest = 90, done = true))
+        sessions.finish(done, Finish.WithoutThem, 1)
+        sessions.add(sessions.start("Open", 2), listOf(bench))
+        val before = database.log()
+        old.downgradeTo(7)
+        old.close()
+
+        val migrated = fileDriver(name, StriveDatabase.Schema)
+        try {
+            val after = StriveDatabase(migrated).log()
+            val seedNames = StriveDatabase(migrated).exerciseQueries.seedNames().executeAsList()
+            assertEquals(before, after)
+            assertEquals(listOf("Bench Press BB", "Squat BB"), seedNames.sorted())
         } finally {
             migrated.close()
         }

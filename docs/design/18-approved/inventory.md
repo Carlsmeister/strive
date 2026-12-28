@@ -375,7 +375,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   ends with the rest); refused by iOS or turned off (the notification stands alone).
 - **Source:** #17 Q10, decision 33; #97 (ADR 0013), split from #43.
 - **Built:** partly, part 1 of #97 (ADR 0013): counting and ended, in `iosApp/StriveLive/RestViews.swift` (RestLockScreen), started
-  and ended by `iosApp/iosApp/RestActivities.swift`. Not yet run on a phone. Not built: a workout open without rest (part 2).
+  and ended by `iosApp/iosApp/RestActivities.swift`. It ran on Carl's iPhone 13 Pro Max on 2026-12-26. Not built: a workout open without rest (part 2).
 
 **WO-20 · Live Activity: Dynamic Island**
 - **Purpose:** the same countdown in the Dynamic Island.
@@ -605,8 +605,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** default; searching; a chip on; a filter on; no match ("No exercises match"); Mobility
   chip (stretches); sort menu open; no illustration (placeholder); no history (no last performance).
 - **Source:** #17 Q34, choices 11 (L1), 12b (R1); decisions 36, 37; #41; catalogue: library list.
-- **Built:** partly: `library/LibraryScreen.kt`, `library/LibraryFilter.kt`. Not built: sort, +,
-  last performance, row images.
+- **Built:** partly: `library/LibraryScreen.kt`, `library/LibraryFilter.kt`, with + (#60, part 1). An archived
+  exercise is found only by searching. Not built (#60, part 2): sort, last performance, row images.
 
 **EX-02 · Library filter sheet**
 - **Purpose:** filter by equipment and mark.
@@ -623,7 +623,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   per row, and a glass bar with **Superset (n)** and **Add (n)**.
 - **States:** none ticked; one ticked (Superset needs two); three ticked; searching while picking.
 - **Source:** #17 Q35, choice 11; commit 35c2956.
-- **Built:** partly: `library/LibraryScreen.kt` (pick mode). New not built.
+- **Built:** partly: `library/LibraryScreen.kt` (pick mode), with New and its "Created by you" (#60, part 1). Not built
+  (#60, part 2): the rows, the search field and the line "A superset needs two exercises" as the boards have them.
 
 **EX-04 · Swap exercise**
 - **Purpose:** swap a busy machine for an alternative mid-workout.
@@ -682,7 +683,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   note.
 - **States:** empty; a menu open; secondary muscles list; filled (Save on); from the picker's New.
 - **Source:** #17 Q35, choice 12 (E1); #48; catalogue: form sheet.
-- **Built:** not built.
+- **Built:** `library/ExerciseForm.kt` (#60, part 1, ADR 0015), all five states. Its muscles are the app's twelve, so no
+  Hip adductors or Obliques.
 
 **EX-10 · Edit exercise**
 - **Purpose:** change any exercise, built-in ones included.
@@ -691,7 +693,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   only for an exercise never used.
 - **States:** a used exercise; an unused one (Delete shown); archived.
 - **Source:** #17 Q35, choice 12.
-- **Built:** not built.
+- **Built:** partly (#60, part 1, ADR 0015): `library/ExerciseForm.kt`, and Restore in `library/ExerciseScreen.kt`
+  (ArchivedCard). Merge data is not built.
 
 **EX-11 · Merge data**
 - **Purpose:** fold a duplicate into the kept exercise.

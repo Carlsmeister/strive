@@ -201,13 +201,15 @@ the daily app, so a yes from Xcode's copy will not settle it.
   next set; + 15 s, Skip and an end with the app open; and a tap that opens the workout, also with
   Strive swiped away.
 - **The mask, in the trial `b13be95`:** it changed the card after a rest, on Carl's phone.
-- **The real card with the mask has not run on a phone or in a simulator.** Its views were drawn on a
-  Mac with Mac Catalyst, before, during and after the end, light and dark, with the text sizes of the
-  default and of xLarge. The ended state covered all of the countdown, and could not be seen before
-  the end. With the trial's three masks it could, faintly, in dark mode.
+- **The real card with the mask, in the build of `ac7f4fe`, on Carl's iPhone 13 Pro Max:** a rest of 15
+  seconds, one over 2:00, + 15 s and Skip. He reported that all of it worked and looked good. It has not
+  run in a simulator. Its views were also drawn on a Mac with Mac Catalyst, before, during and after
+  the end, light and dark, with the text sizes of the default and of xLarge. The ended state covered
+  all of the countdown, and could not be seen before the end. With the trial's three masks it could,
+  faintly, in dark mode.
 - **Tested on the JVM:** what the owner tells the phone and when, `tidy()` included, with a fake
   phone, and the words of the next set's line.
-- **Not known:** how any of it looks, since no board has been compared; what VoiceOver
+- **Not known:** how it looks against the boards, since no picture has been compared; what VoiceOver
   reads; and anything about the Dynamic Island, which Carl's phone cannot show.
   The differences from the boards that are known from the code are in
   `docs/design/18-approved/deviations-97.md`.

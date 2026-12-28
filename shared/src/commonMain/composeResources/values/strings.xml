@@ -341,4 +341,41 @@
     <string name="export_busy">Exporting…</string>
     <string name="export_failed">Could not export</string>
     <string name="export_failed_line">Nothing was shared. Try again.</string>
+    <!-- The form that creates and edits an exercise (#60) -->
+    <string name="new_exercise">New exercise</string>
+    <string name="exercise_name">Name</string>
+    <string name="name_taken">You already have an exercise called %1$s.</string>
+    <string name="name_taken_archived">You already have an exercise called %1$s, archived.</string>
+    <string name="choose">Choose</string>
+    <string name="none">None</string>
+    <string name="primary_muscle">Primary muscle</string>
+    <string name="secondary_muscles">Secondary muscles</string>
+    <string name="secondary_none">None</string>
+    <string name="secondary">Secondary</string>
+    <string name="secondary_line">%1$s is the primary muscle. Tick every muscle that also works.</string>
+    <string name="movement">Movement</string>
+    <string name="pattern">Pattern</string>
+    <string name="equipment_line">Equipment fills in the step, and the bar for a barbell or EZ bar.</string>
+    <string name="logging">Logging</string>
+    <string name="per_side_line">Reps, time and distance count per side</string>
+    <plurals name="locked_logged"><item quantity="one">Locked: %1$d set is logged with it. To log it another way, create a new exercise.</item><item quantity="other">Locked: %1$d sets are logged with it. To log it another way, create a new exercise.</item></plurals>
+    <string name="locked_in_workout">Locked: a workout has sets with it.</string>
+    <string name="instructions_hint">One step per line</string>
+    <string name="mark">Mark</string>
+    <string name="alternative">Alternative</string>
+    <string name="alternative_first">Swap: the alternative, %1$s, is suggested first.</string>
+    <string name="sticky_hint">Shown every time you do it</string>
+    <string name="archive">Archive</string>
+    <string name="archive_line">Archive hides %1$s from the library and keeps its history. Only an exercise that is in no workout can be deleted.</string>
+    <string name="delete_exercise">Delete exercise</string>
+    <string name="delete_exercise_line">%1$s is in no workout, so it can be deleted.</string>
+    <string name="delete_named">Delete %1$s?</string>
+    <string name="cannot_be_undone">This cannot be undone.</string>
+    <string name="new_short">New</string>
+    <string name="created_by_you">Created by you</string>
+    <string name="per_side_short">per side</string>
+    <string name="archived">Archived</string>
+    <string name="archived_hidden">Archived · hidden from the library</string>
+    <string name="archived_line">Its history stays. Restore puts it back in the library and the picker.</string>
+    <string name="restore">Restore</string>
 </resources>

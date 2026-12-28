@@ -3,8 +3,9 @@
 Every difference between a board and the app that #97 knows of and does not fix: the element, the difference, why, and the issue
 that owns it. #97 is built in two parts, and this list is part 1's (ADR 0013).
 
-**No board has been compared yet.** The Live Activity has run on Carl's phone, in the builds of `e1cd16f` and `a6d00b1`, but not since the
-card began to change by itself at 0:00. It has not run in a simulator. The rows are read from the code, the boards' markup, `motion.json`
+**No board has been compared yet.** The Live Activity has run on Carl's phone, in the builds of `e1cd16f` and `a6d00b1`, and on
+2026-12-26 in that of `ac7f4fe`, where the card changes by itself at 0:00. He reported that it worked and looked good, and no picture was
+compared with a board. It has not run in a simulator. The rows are read from the code, the boards' markup, `motion.json`
 and pictures of the card's views drawn on a Mac, which do not show the system's ring. A debug build started with the argument `rest-board`
 shows the boards' own values. The Dynamic Island can be compared only in a simulator that has one: Carl's phone, an iPhone 13 Pro Max, does not. That was tried on
 2026-12-26 and failed: Xcode 27.3's iOS 27.1 simulator on the Mac used runs only the iPhone Duo, which has a Dynamic Island, and
@@ -29,7 +30,7 @@ was never seen running.
 | None (no board draws a long name) | Long names | The next set's line is cut in the middle, so its values stay, and the workout's name at its end | Each has one line | #97, by design |
 | None (no board draws them) | The minimal and the expanded island once the rest is over | Minimal shows the check at 18 pt. Expanded follows WO-19-ended, with the ring in a box of 48 pt | They follow WO-20-ended and WO-19-ended | #97, by design |
 | WO-20-minimal | The whole board | Not checked | iOS shows it only beside a second app's activity | #97 |
-| WO-19-counting, MD-WO-19-counting, WO-19-ended | The whole board | Not compared yet | The card with its own colours has not run on Carl's phone | Carl's phone |
+| WO-19-counting, MD-WO-19-counting, WO-19-ended | The whole board | Not compared yet | The card with its own colours ran on Carl's iPhone 13 Pro Max on 2026-12-26 and looked good to him, but no picture was compared with the board | Carl's phone |
 | WO-20-compact, MD-WO-20-compact | The whole board | Not compared | No simulator tried ever showed Strive running (see above) | #97 |
 | WO-20-expanded | The whole board, but for the buttons | Not compared | As WO-20-compact | #97 |
 | WO-20-ended | The whole board | Not compared | As WO-20-compact | #97 |

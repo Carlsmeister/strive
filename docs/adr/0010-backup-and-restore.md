@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-12-24
 - Issue: #95
+- Amended: 2026-12-26, #60 (what the check of a picked file reads)
 
 ## Context
 
@@ -51,9 +52,10 @@ while the names on disk always say how far a killed swap came.
 - **A picked file is checked on a staged copy, `restore.db`.** Its header is read first: it must
   be SQLite's, with a schema version this app knows. Then the copy is written, opened, migrated
   and run through `quick_check`, and an `AppGraph` on it reads what the app reads: the seed
-  version, the exercises not archived, the open workout and the history. So a missing column, or a
-  muscle or type this app does not know, is found in them before the swap and not by a crash at
-  every start. A file that fails is refused, and the current log is untouched.
+  version, every exercise, archived ones included, the open workout, the history and the deleted
+  seed names. So a missing column, or a muscle or type this app does not know, is found in them
+  before the swap and not by a crash at every start. A file that fails is refused, and the current
+  log is untouched.
 - **The log a restore replaces is kept as `kept.db`.** An undo is a restore of that file,
   through the same staged copy and checks, so the two logs trade places. `kept.db` is only read,
   never opened: opening migrates it, and Android deletes a file it finds corrupt.
@@ -108,6 +110,7 @@ while the names on disk always say how far a killed swap came.
   the phone with `AndroidSqliteDriver`.
 - **On the iOS simulator:** the full suite runs the same shared tests and the UI flow
   `RestoreFlowTest` there. Its result for this branch is in #95's pull request.
-- **Not proven until Carl has run them on a phone:** the share sheet, the file picker, the undo,
+- **On Carl's iPhone 13 Pro Max, 2026-12-24:** the backup.
+- **Not proven until Carl has run them on a phone:** the file picker, the undo, Android's share sheet,
   and the move between the Xcode and SideStore copies. No SideStore copy of Strive is installed
   yet, so the move waits for one.

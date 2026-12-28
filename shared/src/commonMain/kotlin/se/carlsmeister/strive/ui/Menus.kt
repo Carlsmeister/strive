@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,6 +38,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -109,17 +112,16 @@ private class MenuPlacement(private val gap: Int, private val margin: Int, priva
 /**
  * The panel itself, border-box as CSS: the hairline edge takes its room inside the 264 dp. Children stack as `display: grid` does;
  * `.mrow + .mrow`'s hairline shows only between two rows, so each row brings its own line and the panel lays out only those that
- * follow a row.
+ * follow a row. Taller than the window, it scrolls.
  */
-// shortcut: no max height and no scroll; the tallest menu (tiles and 7 rows, about 430 dp) fits a portrait phone, so large text or
-// landscape clips it; cap it at the window and scroll once a menu or a text size outgrows that.
 @Composable
 private fun MenuPanel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val edge = StriveTheme.borders.hairline
     Layout(
         content,
         modifier.testTag("glass-menu").width(264.dp)
-            .glass(LocalGlassSource.current, StriveTheme.glass, thick = true, shape = MaterialTheme.shapes.large).padding(edge),
+            .glass(LocalGlassSource.current, StriveTheme.glass, thick = true, shape = MaterialTheme.shapes.large).padding(edge)
+            .verticalScroll(rememberScrollState()),
     ) { measurables, constraints ->
         val loose = constraints.copy(minHeight = 0, minWidth = constraints.maxWidth)
         var afterRow = false
@@ -202,6 +204,24 @@ internal fun MenuRow(
             } else {
                 Text(it, color = color, style = type.bodyMedium.css(), maxLines = 1, softWrap = false)
             }
+        }
+    }
+}
+
+/**
+ * A `.row` whose value opens a [GlassMenu] of [options] read as [text], the [chosen] one checked. The row reads [value] where it says
+ * less than the menu. The value is teal (WO-12), or grey when [quiet] (EX-09). Opening it clears the focus, or the keyboard would cover it.
+ */
+@Composable
+internal fun <T> PullDownRow(label: String, options: List<T>, chosen: T, text: @Composable (T) -> String, quiet: Boolean = false,
+                             value: String? = null, onChoose: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    Box {
+        ListRow(label, value = value ?: text(chosen), pullDown = !quiet, glyph = if (quiet) StriveIcons.Updown else null,
+            onClick = { focus.clearFocus(); open = true })
+        GlassMenu(open, { open = false }) {
+            for (o in options) MenuRow(text(o), { open = false; onChoose(o) }, checked = o == chosen)
         }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +33,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +65,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.Motion
@@ -280,26 +284,35 @@ private fun SheetRow(label: String, color: Color, style: TextStyle, minHeight: D
  * `.sheet.glass.thick`: at the bottom, full width, 28 dp top corners, padding 8 / 16 / 16 plus the navigation bar, its parts 12 dp
  * apart: the grabber, then [content]. It rises as the action sheet does; a tap on the scrim, or back, is [onDismiss]. [full] is
  * `.sheet.full`: its top 60 dp from the window's and no padding at the foot, not even the navigation bar's: its content scrolls to the
- * window's edge and brings its own foot inside the scroll (EX-05-sheet).
+ * window's edge and brings its own foot inside the scroll (EX-05-sheet). [opaque] is `.sheet.opaque`: the background without glass, and
+ * the haze source of what opens over it, whose glass would otherwise blur the screen behind the sheet.
  */
 @Composable
-private fun SheetFrame(onDismiss: () -> Unit, full: Boolean = false, content: @Composable ColumnScope.() -> Unit) = DialogWindow(onDismiss) {
+private fun SheetFrame(onDismiss: () -> Unit, full: Boolean = false, opaque: Boolean = false, content: @Composable ColumnScope.() -> Unit) = DialogWindow(onDismiss) {
     val space = StriveTheme.spacing
+    val behind = LocalGlassSource.current
+    val own = rememberHazeState()
     Column(
         Modifier.align(Alignment.BottomCenter).then(if (full) Modifier.padding(top = 60.dp).fillMaxHeight() else Modifier)
-            // EX-05-sheet's `.sheet.glass.full` is regular glass; the partial sheets are `glass thick`.
-            .rise().fillMaxWidth().panel().glass(LocalGlassSource.current, StriveTheme.glass, thick = !full, shape = SheetShape)
+            .rise().fillMaxWidth().panel()
+            .then(
+                if (opaque) Modifier.clip(SheetShape).hazeSource(own).background(MaterialTheme.colorScheme.background)
+                // EX-05-sheet's `.sheet.glass.full` is regular glass; the partial sheets are `glass thick`.
+                else Modifier.glass(behind, StriveTheme.glass, thick = !full, shape = SheetShape),
+            )
             .padding(start = space.s16, top = space.s8, end = space.s16)
             .then(if (full) Modifier else Modifier.navigationBarsPadding().padding(bottom = space.s16)),
         verticalArrangement = Arrangement.spacedBy(space.s12),
     ) {
         Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 5.dp).background(MaterialTheme.colorScheme.outline, ShapeFull))
-        content()
+        CompositionLocalProvider(LocalGlassSource provides if (opaque) own else behind) { content() }
     }
 }
 
 /**
  * [SheetFrame] with its `.sheet-head`: [cancel] at the start, [title] on the sheet's centre, [done] in bold at the end, then [content].
+ * [back] is the name of what [onCancel] goes back to, a [BackLabel] in [cancel]'s place (EX-09-muscles). [doneDim] is [done] while it cannot
+ * act, and [line] a hairline under the head from edge to edge, for a scrolled [content] (EX-10).
  */
 @Composable
 internal fun HeaderSheet(
@@ -310,17 +323,33 @@ internal fun HeaderSheet(
     done: String? = null,
     onDone: () -> Unit = onDismiss,
     full: Boolean = false,
+    opaque: Boolean = false,
+    back: String? = null,
+    doneDim: Boolean = false,
+    line: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
-) = SheetFrame(onDismiss, full) {
+) = SheetFrame(onDismiss, full, opaque) {
+    val ink = MaterialTheme.colorScheme.outlineVariant
+    val hairline = StriveTheme.borders.hairline
+    val side = StriveTheme.spacing.s16
     // `1fr auto 1fr`: Cancel and Done keep their size, however long the title runs; the title sits on the sheet's centre.
     CentredBar(
-        0.dp, Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch),
-        start = { Box { cancel?.let { NavText(it, onCancel) } } },
+        0.dp,
+        Modifier.fillMaxWidth()
+            .drawBehind { if (line) drawRect(ink, Offset(-side.toPx(), size.height), Size(size.width + 2 * side.toPx(), hairline.toPx())) }
+            .heightIn(min = StriveTheme.sizes.touch),
+        start = {
+            Box {
+                // An exercise's long name ends in an ellipsis, so the title keeps its room.
+                if (back != null) BackLabel(back, onCancel, Modifier.widthIn(max = 160.dp))
+                else if (cancel != null) NavText(cancel, onCancel)
+            }
+        },
         middle = {
             Text(title, style = MaterialTheme.typography.titleMedium.css(), textAlign = TextAlign.Center,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
-        end = { Box { done?.let { NavText(it, onDone, bold = true) } } },
+        end = { Box { done?.let { NavText(it, onDone, bold = true, dim = doneDim) } } },
     )
     content()
 }
