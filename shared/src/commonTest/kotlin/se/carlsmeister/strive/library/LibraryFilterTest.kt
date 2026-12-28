@@ -120,6 +120,18 @@ class LibraryFilterTest {
         assertEquals(listOf(b, c), alternatives(listOf(a, b, c), a)) // its own is archived, so not in the list
     }
 
+    /** A swap refuses another type once a set is logged (#92), and one pattern may hold two muscles, as "Armar" does. */
+    @Test
+    fun alternativesOfItsTypeThenItsMuscleComeFirst() {
+        val a = exercise("A")
+        val dip = exercise("B").copy(type = ExerciseType.BodyweightReps)
+        val biceps = exercise("C", primary = Muscle.Biceps)
+        val far = exercise("D", primary = Muscle.Biceps).copy(type = ExerciseType.BodyweightReps)
+        val y = exercise("y")
+        val z = exercise("Z")
+        assertEquals(listOf(y, z, biceps, dip, far), alternatives(listOf(far, dip, z, a, biceps, y), a))
+    }
+
     @Test
     fun theSearchAndTheFilterNarrowTheAlternatives() {
         val own = exercise("Dip", pattern = "Armar", mark = Mark.No)

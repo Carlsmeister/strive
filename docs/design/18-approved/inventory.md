@@ -630,8 +630,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 **EX-04 · Swap exercise**
 - **Purpose:** swap a busy machine for an alternative mid-workout.
 - **Shows / actions:** the picker in single-choice mode with an "Alternatives" section first: the
-  exercise's own Swap alternative, then every other with its category and pattern, but for one marked No until
-  the filter ticks No; a tap swaps it, keeping the sets.
+  exercise's own Swap alternative, then every other with its category and pattern, those of its type first, then
+  those of its primary muscle, but for one marked No until the filter ticks No; a tap swaps it, keeping the sets.
 - **States:** with alternatives; none.
 - **Source:** #17 Q8, Q15; commit 5226124.
 - **Built:** `library/LibraryScreen.kt` (swapFor), to its boards (#60, part 2). The illustrations wait for #40.

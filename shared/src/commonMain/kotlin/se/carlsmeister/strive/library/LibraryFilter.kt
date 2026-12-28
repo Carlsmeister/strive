@@ -90,13 +90,14 @@ internal fun Performance.text(type: ExerciseType, swedish: Boolean): String? = b
 
 /**
  * What to do instead of [to], from [all]: its own alternative first, whatever its pattern, mark or category, then the exercises of its
- * category and pattern, A–Ö. Without a pattern it has only its own.
+ * category and pattern: those of its type first, as logged sets follow a swap to no other (#92), then those of its primary muscle, then
+ * A–Ö. Without a pattern it has only its own.
  */
 internal fun alternatives(all: List<Exercise>, to: Exercise): List<Exercise> = all
     .filter {
         it.id != to.id && (it.id == to.alternativeId || (to.pattern.isNotEmpty() && it.category == to.category && it.pattern == to.pattern))
     }
-    .sortedWith(compareBy({ it.id != to.alternativeId }, { it.name.lowercase() }))
+    .sortedWith(compareBy({ it.id != to.alternativeId }, { it.type != to.type }, { it.primary != to.primary }, { it.name.lowercase() }))
 
 /** The [alternatives] of [to] that [f]'s search, chip and equipment keep, and its marks too, but for [to]'s own alternative. */
 internal fun listed(alternatives: List<Exercise>, to: Exercise, f: LibraryFilter): List<Exercise> =

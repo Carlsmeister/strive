@@ -123,8 +123,8 @@ import strive.shared.generated.resources.swap_none
  * picker (Q19, EX-03): rows tick in the order tapped, and the bar at the bottom hands them over with Add, or two or more as one superset
  * with Superset given [onSuperset] (queue item 7). An exercise made here is ticked, says New and stands first; a search that finds it
  * lists it under its muscle alone. Given [swapFor] as well it swaps that exercise (Q8, EX-04): one tap picks. Its alternatives come first,
- * its own and then those of its category and pattern, or a card says how to give it one; it stands faded under its muscle; and there is no
- * way to make an exercise. [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
+ * in [alternatives]' order, or a card says how to give it one; it stands faded under its muscle; and there is no way to make an exercise.
+ * [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
  */
 @Composable
 internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Long) -> Unit, onBack: () -> Unit, pick: ((List<Long>) -> Unit)? = null,
