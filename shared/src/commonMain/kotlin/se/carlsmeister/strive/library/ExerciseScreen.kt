@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,6 +45,8 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.decodeToImageBitmap
@@ -51,6 +54,7 @@ import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.ExerciseType
 import se.carlsmeister.strive.data.LocalAppGraph
+import se.carlsmeister.strive.data.Mark
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.defaultUnit
 import se.carlsmeister.strive.data.stepLines
@@ -61,6 +65,7 @@ import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.sized
 import se.carlsmeister.strive.ui.ActionButton
 import se.carlsmeister.strive.ui.GlassMenu
+import se.carlsmeister.strive.ui.HeaderSheet
 import se.carlsmeister.strive.ui.LargeTitle
 import se.carlsmeister.strive.ui.ListBlock
 import se.carlsmeister.strive.ui.ListGroup
@@ -75,10 +80,13 @@ import se.carlsmeister.strive.ui.css
 import se.carlsmeister.strive.workout.label
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.about_settings
+import strive.shared.generated.resources.alternative
 import strive.shared.generated.resources.archived_hidden
 import strive.shared.generated.resources.archived_line
 import strive.shared.generated.resources.bar_weight
+import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.change_in_edit
+import strive.shared.generated.resources.choose
 import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.exercise_options
@@ -107,7 +115,7 @@ private val Tabs = listOf(Res.string.tab_about, Res.string.tab_history, Res.stri
 /**
  * Exercise detail (#17 X1): About · History · Chart · Records, About first (EX-05). The last three fill with #42 and #46. Its ⋯ opens the
  * form, which can delete the exercise: [onDeleted]. A null [parent] is the sheet over the workout (EX-05-sheet): no bar and no name, as the
- * sheet's head carries the name and Done, the tabs above the scroll, and the sheet's own 16 dp sides in place of the page's.
+ * sheet's head carries ⋯, the name and Done, the tabs above the scroll, and the sheet's own 16 dp sides in place of the page's.
  */
 @Composable
 internal fun ExerciseScreen(id: Long, padding: PaddingValues, parent: String?, onBack: () -> Unit, onDeleted: () -> Unit = {}) {
@@ -135,6 +143,11 @@ internal fun ExerciseScreen(id: Long, padding: PaddingValues, parent: String?, o
         val e = exercise ?: return@Column
         val appUnit = default ?: return@Column
         val illustration = illustration(e.name) ?: return@Column
+        // In a list, empty for none, as null is not read yet.
+        val alternatives by remember(e.alternativeId) {
+            (e.alternativeId?.let(graph.exercises::byId) ?: flowOf(null)).map { listOfNotNull(it) }
+        }.collectAsState(null)
+        val alternative = (alternatives ?: return@Column).singleOrNull()
         // In the sheet, the head's 12 dp gap already lies above the tabs, and the sheet's 12 dp gap follows them (EX-05-sheet).
         if (parent == null) Box(Modifier.padding(bottom = space.s12)) { tabs() }
         val side = if (parent == null) 0.dp else space.s16
@@ -148,7 +161,7 @@ internal fun ExerciseScreen(id: Long, padding: PaddingValues, parent: String?, o
             if (e.archived) ArchivedCard(e.id)
             if (parent != null) tabs()
             Crossfade(tab, animationSpec = Motion.fade()) { shown ->
-                if (shown == 0) About(e, e.unit ?: appUnit, illustration.getOrNull())
+                if (shown == 0) About(e, alternative, e.unit ?: appUnit, illustration.getOrNull())
                 else Text(stringResource(Res.string.no_workouts), Modifier.fillMaxWidth().padding(vertical = space.s32), textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
             }
@@ -201,9 +214,9 @@ private fun illustration(name: String): Result<ImageBitmap>? {
     return found
 }
 
-/** What the exercise is, its weights read in [unit]. A section with nothing to say is left out. */
+/** What the exercise is, its [alternative] while its mark is Swap, its weights read in [unit]. A section with nothing to say is left out. */
 @Composable
-private fun About(e: Exercise, unit: WeightUnit, illustration: ImageBitmap?) {
+private fun About(e: Exercise, alternative: Exercise?, unit: WeightUnit, illustration: ImageBitmap?) {
     val exercises = LocalAppGraph.current.exercises
     val scope = rememberCoroutineScope()
     val space = StriveTheme.spacing
@@ -214,12 +227,15 @@ private fun About(e: Exercise, unit: WeightUnit, illustration: ImageBitmap?) {
         else Image(illustration, contentDescription = e.name, Modifier.fillMaxWidth().aspectRatio(illustration.width.toFloat() / illustration.height)
             .clip(MaterialTheme.shapes.large).background(Color.White))
 
-        ListGroup(null, footnote = programmeLine(e.mark, null)) {
-            ListBlock(listOf {
-                PullDownRow(stringResource(Res.string.in_my_programmes), Marked, e.mark, { stringResource(it.label) }, line = { stringResource(it.line) }) {
-                    scope.launch { exercises.setMark(e.id, it) }
-                }
-            })
+        ListGroup(null, footnote = programmeLine(e.mark, alternative)) {
+            ListBlock(listOfNotNull<@Composable () -> Unit>(
+                {
+                    PullDownRow(stringResource(Res.string.in_my_programmes), Marked, e.mark, { stringResource(it.label) }, line = { stringResource(it.line) }) {
+                        scope.launch { exercises.setMark(e.id, it) }
+                    }
+                },
+                if (e.mark == Mark.Sub) ({ AlternativeRow(e, alternative) }) else null,
+            ))
         }
 
         val steps = e.stepLines(swedish)
@@ -260,6 +276,22 @@ private fun About(e: Exercise, unit: WeightUnit, illustration: ImageBitmap?) {
                 if (e.type == ExerciseType.WeightReps) e.bar?.let { row(Res.string.bar_weight, amount(it)) } else null,
                 if (e.type.weighs) row(Res.string.unit, unitText) else null,
             ))
+        }
+    }
+}
+
+/** The [alternative] of [e], an archived one named too (EX-05-noillo). A tap opens a sheet to choose another, or None, stored at once. */
+@Composable
+private fun AlternativeRow(e: Exercise, alternative: Exercise?) {
+    val exercises = LocalAppGraph.current.exercises
+    val scope = rememberCoroutineScope()
+    val title = stringResource(Res.string.alternative)
+    var choosing by remember { mutableStateOf(false) }
+    ListRow(title, value = alternative?.name ?: stringResource(Res.string.choose), pullDown = true, elastic = true, onClick = { choosing = true })
+    if (choosing) {
+        val list = rememberLazyListState()
+        HeaderSheet(title, { choosing = false }, cancel = stringResource(Res.string.cancel), full = true, opaque = true, line = list.canScrollBackward) {
+            Alternatives(e.id, e.pattern, e.alternativeId, list) { choosing = false; scope.launch { exercises.setAlternative(e.id, it) } }
         }
     }
 }

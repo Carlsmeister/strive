@@ -127,6 +127,7 @@ import se.carlsmeister.strive.ui.PromptSheet
 import se.carlsmeister.strive.ui.PullDownRow
 import se.carlsmeister.strive.ui.HeaderSheet
 import se.carlsmeister.strive.ui.MenuSeparator
+import se.carlsmeister.strive.library.ExerciseMenu
 import se.carlsmeister.strive.library.ExerciseScreen
 import se.carlsmeister.strive.ui.SheetAction
 import se.carlsmeister.strive.ui.TextPrompt
@@ -861,7 +862,8 @@ internal fun ExerciseHeader(
         "superset" -> SupersetDialog(w, e) { dialog = null }
         "settings" -> SettingsDialog(e, defaultUnit) { dialog = null }
         // EX-05 over the workout (O-02): nothing is pushed, so Done leaves the workout where it was.
-        "details" -> HeaderSheet(e.name, { dialog = null }, done = stringResource(Res.string.done), full = true) {
+        // Its ⋯ opens the form over the sheet, which cannot delete the exercise: a workout has it.
+        "details" -> HeaderSheet(e.name, { dialog = null }, done = stringResource(Res.string.done), full = true, start = { ExerciseMenu(e.exerciseId) }) {
             // The 48 dp foot lies inside the scroll, past the home indicator, as EX-05-sheet draws it.
             ExerciseScreen(e.exerciseId, PaddingValues(bottom = 48.dp), parent = null, onBack = { dialog = null })
         }

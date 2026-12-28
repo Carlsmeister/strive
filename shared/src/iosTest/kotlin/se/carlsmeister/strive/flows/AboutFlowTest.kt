@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.boards.inEnglish
 import se.carlsmeister.strive.boards.inSwedish
+import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.ExerciseDraft
 import se.carlsmeister.strive.data.ExerciseType
 import se.carlsmeister.strive.data.Mark
@@ -33,21 +34,35 @@ import se.carlsmeister.strive.library.line
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.about_settings
 import strive.shared.generated.resources.alternative
+import strive.shared.generated.resources.alternative_first
+import strive.shared.generated.resources.archive
+import strive.shared.generated.resources.archived_hidden
+import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.change_in_edit
+import strive.shared.generated.resources.choose
+import strive.shared.generated.resources.done
 import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.exercise_details
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.figure_line
+import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.in_my_programmes
 import strive.shared.generated.resources.instructions
+import strive.shared.generated.resources.mark_sub
+import strive.shared.generated.resources.mark_sub_line
 import strive.shared.generated.resources.mark_test
 import strive.shared.generated.resources.mark_test_line
+import strive.shared.generated.resources.mark_yes
 import strive.shared.generated.resources.mark_yes_line
 import strive.shared.generated.resources.no_workouts
+import strive.shared.generated.resources.none
 import strive.shared.generated.resources.primary
+import strive.shared.generated.resources.restore
+import strive.shared.generated.resources.save
 import strive.shared.generated.resources.secondary
 import strive.shared.generated.resources.sticky_note
 import strive.shared.generated.resources.tab_history
+import strive.shared.generated.resources.tab_records
 import strive.shared.generated.resources.tips
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -124,15 +139,106 @@ class AboutFlowTest {
         }
     }
 
-    /** In the sheet over a workout the tabs stay over the scroll, so one can be chosen from far down About. */
     @Test
-    fun aTabChosenFarDownTheSheetShowsAtOnce() = flow { graph ->
+    fun anExerciseMarkedSwapHasAnAlternativeToChoose() = flow { graph ->
+        val name = "Seated Row Cable"
+        val other = graph.named("Single Row DB").single()
+        fun row() = graph.named(name).single()
+        graph.exercises.setMark(row().id, Mark.Yes)
+        openLibrary()
+        openPage(name)
+        val mark = button(getString(Res.string.in_my_programmes))
+        val alternative = button(getString(Res.string.alternative))
+        val unset = alternative and hasText(getString(Res.string.choose))
+        val named = alternative and hasText(other.name)
+        val swapLine = hasText(getString(Res.string.mark_sub_line))
+        val namedLine = hasText(getString(Res.string.alternative_first, other.name))
+        assertEquals(false, shows(alternative))
+
+        tap(mark)
+        pick(Res.string.mark_sub)
+        see(unset)
+        assertTrue(shows(swapLine))
+        tap(alternative)
+        search(other.name)
+        tap(button(other.name))
+        waitFor { !shows(hasSetTextAction()) }
+        see(named)
+        assertTrue(shows(namedLine))
+        assertEquals(other.id, row().alternativeId)
+
+        graph.exercises.setArchived(other.id, true)
+        see(swapLine)
+        assertTrue(shows(named))
+        graph.exercises.setArchived(other.id, false)
+        see(namedLine)
+
+        tap(mark)
+        pick(Res.string.mark_yes)
+        waitFor { !shows(alternative) }
+        assertTrue(shows(hasText(getString(Res.string.mark_yes_line))))
+        assertEquals(other.id, row().alternativeId)
+
+        tap(mark)
+        pick(Res.string.mark_sub)
+        tap(named)
+        tap(Res.string.none)
+        waitFor { !shows(hasSetTextAction()) }
+        see(unset)
+        assertEquals(null, row().alternativeId)
+    }
+
+    /** Exercise details over a started workout with Bench alone. */
+    private suspend fun ComposeUiTest.openSheet(graph: AppGraph) {
         startWorkout()
         graph.sessions.add(graph.sessions.open().first()!!.id, listOf(graph.named(Bench).single().id))
         tapIcon(Res.string.exercise_options)
         tap(Res.string.exercise_details)
+        see(hasText(getString(Res.string.change_in_edit)))
+    }
+
+    /** Each exercise of the open workout with its number of sets. */
+    private suspend fun AppGraph.inWorkout() = sessions.open().first()!!.exercises.map { it.name to it.sets.size }
+
+    @Test
+    fun theSheetOverTheWorkoutOpensTheForm() = flow { graph ->
+        openSheet(graph)
+        val before = graph.inWorkout()
+        assertEquals(listOf(Bench), before.map { it.first })
+        val save = hasText(getString(Res.string.save))
+        val records = hasText(getString(Res.string.tab_records))
+        assertEquals(false, shows(save))
+        openEdit()
+        tap(Res.string.cancel)
+        waitFor { !shows(save) }
+        assertTrue(shows(records))
+        tap(Res.string.done)
+        waitFor { !shows(records) }
+        assertTrue(shows(hasText(getString(Res.string.finish))))
+        assertEquals(before, graph.inWorkout())
+    }
+
+    @Test
+    fun anExerciseArchivedFromTheSheetIsRestoredThere() = flow { graph ->
+        openSheet(graph)
+        openEdit()
+        tapBelow(Res.string.archive)
+        val save = hasText(getString(Res.string.save))
+        waitFor { !shows(save) }
+        val card = hasText(getString(Res.string.archived_hidden))
+        see(card)
+        assertTrue(graph.named(Bench).single().archived)
+        assertEquals(listOf(Bench), graph.inWorkout().map { it.first })
+        tap(Res.string.restore)
+        waitFor { !shows(card) }
+        assertEquals(false, graph.named(Bench).single().archived)
+    }
+
+    /** In the sheet over a workout the tabs stay over the scroll, so one can be chosen from far down About. */
+    @Test
+    fun aTabChosenFarDownTheSheetShowsAtOnce() = flow { graph ->
+        openSheet(graph)
         val last = hasText(getString(Res.string.change_in_edit))
-        see(last)
         onNode(last).performScrollTo()
         waitForIdle()
         mainClock.autoAdvance = false

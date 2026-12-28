@@ -193,7 +193,7 @@ internal fun ExerciseForm(exercise: Exercise?, onDismiss: () -> Unit, onSaved: (
                     },
                     list, line = draft.primary?.let { stringResource(Res.string.secondary_line, stringResource(it.label)) },
                 )
-                Inner.Alternative -> Alternatives(exercise?.id, draft, list) { inner = null; edit { copy(alternativeId = it) } }
+                Inner.Alternative -> Alternatives(exercise?.id, draft.pattern, draft.alternativeId, list) { inner = null; edit { copy(alternativeId = it) } }
             }
             // In the sheet, whose glass source they then blur.
             asking?.let { then ->
@@ -355,20 +355,23 @@ private fun Ending(exercise: Exercise, usage: Usage?, onArchive: () -> Unit, onD
     }
 }
 
-/** Every exercise but [id] to pick the alternative from, None first. */
+/**
+ * A search over every exercise but [id] to pick its alternative from, for the form and About: None first, then those with its [pattern].
+ * The [chosen] one is checked.
+ */
 @Composable
-private fun Alternatives(id: Long?, draft: ExerciseDraft, list: LazyListState, onPick: (Long?) -> Unit) {
+internal fun Alternatives(id: Long?, pattern: String, chosen: Long?, list: LazyListState, onPick: (Long?) -> Unit) {
     val exercises = LocalAppGraph.current.exercises
     val all by remember { exercises.all() }.collectAsState(emptyList())
     var query by remember { mutableStateOf("") }
     // The top again for a new search.
     fun search(text: String) { query = text; list.requestScrollToItem(0) }
-    val found = remember(all, query) { alternativeChoices(id, draft.pattern, all, query) }
+    val found = remember(all, query) { alternativeChoices(id, pattern, all, query) }
     Column(Modifier.fillMaxSize(), Arrangement.spacedBy(StriveTheme.spacing.s12)) {
         InputField(query, ::search, Modifier.fillMaxWidth(), stringResource(Res.string.search), StriveIcons.Search, onClear = { search("") })
         Choices(
-            listOf(Choice(stringResource(Res.string.none), draft.alternativeId == null) { onPick(null) }) +
-                found.map { e -> Choice(e.name, e.id == draft.alternativeId) { onPick(e.id) } },
+            listOf(Choice(stringResource(Res.string.none), chosen == null) { onPick(null) }) +
+                found.map { e -> Choice(e.name, e.id == chosen) { onPick(e.id) } },
             list,
         )
     }
