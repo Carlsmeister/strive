@@ -81,12 +81,13 @@ class LibraryShotTest {
         tap(Res.string.equipment_dumbbells)
     }
 
-    /** No ticked, and Quads, which has the exercise marked No, at the top of the list behind the sheet. */
+    /** No ticked. Behind the sheet the end of Back stands over Shoulders, whose first row is where the board has its first. */
     @Test
-    fun ex02NoInDarkAndDarkHc() = finishedBoard("EX-02-no", waitFor = "Box Squat BB") {
+    fun ex02NoInDarkAndDarkHc() = finishedBoard("EX-02-no", waitFor = "Alternating Shoulder Press") {
         tapIcon(Res.string.filter)
         tap(Res.string.mark_no)
-        onNode(ExerciseList).performScrollToKey("quads")
+        onNode(ExerciseList).performScrollToKey("shoulders")
+        placeRow("Alternating Press", 279)
     }
 
     @Test
@@ -99,16 +100,15 @@ class LibraryShotTest {
         onNode(ExerciseList).performScrollToIndex(0)
     }
 
-    /** Lateral Raise DB ticked too, under Shoulders, its row 510 pt down the screen, where the board has it. */
+    /** Lateral Raise DB ticked too, under Shoulders, its row where the board has it. */
     @Test
     fun ex03TwoInDarkAndDarkHc() = addBoard("EX-03-two", waitFor = "Superset (2)") {
         tick("Incline Press DB")
         tick("Lateral Raise DB")
-        val by = onNode(rowOf("Lateral Raise DB")).fetchSemanticsNode().positionInRoot.y - 510 * 3
-        onNode(ExerciseList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
+        placeRow("Lateral Raise DB", 510)
     }
 
-    /** Copenhagen Plank made from New, which ticks it, then searched for with the library's two planks. */
+    /** Copenhagen Plank made from New, which ticks it, then searched for by "plank". */
     @Test
     fun ex03SearchInDarkAndDarkHc() = addBoard("EX-03-search", waitFor = "Side Plank") {
         tap(Res.string.new_short)
@@ -183,6 +183,13 @@ private suspend fun ComposeUiTest.tapChip(chip: StringResource, scrolled: Int) {
     onNode(chips).performSemanticsAction(SemanticsActions.ScrollBy) { it(scrolled * 3f, 0f) }
     waitForIdle()
     tap(chip)
+}
+
+/** Scrolls the list until [name]'s row, already in it, starts [y] pt down the screen. */
+@OptIn(ExperimentalTestApi::class)
+private fun ComposeUiTest.placeRow(name: String, y: Int) {
+    val by = onNode(rowOf(name)).fetchSemanticsNode().positionInRoot.y - y * 3
+    onNode(ExerciseList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
 }
 
 /** Ticks [name]'s row in the picker through the row's own action, as its bar or a heading may lie over it. */
