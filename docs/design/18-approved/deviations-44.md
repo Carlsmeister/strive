@@ -12,7 +12,9 @@ edit. The rows below are read from the code, the boards' markup and CSS, and `mo
 **Part 2's 11 boards are not built:** PL-03-menu, share, archived, delete; PL-07-list, empty; SH-04-four, many, none; WO-22-one, several.
 
 What deviations-59 holds for the summary and the edit, such as the name in the headline, the sets without the warm-up and the programme's
-week, is on WO-21-empty and behind WO-23's prompts too, and is not repeated here.
+week, is on WO-21-empty and behind WO-23's prompts too, and is not repeated here. Nor is what deviations-42 holds for the shared parts:
+hairlines drawn 2 px where the board's are 1, the weaker teal glow behind glass in dark, and, on the WO-02 boards, the small drift of
+the rows below the focus card.
 
 "All" below means the boards of that kind named above.
 
