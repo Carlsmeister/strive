@@ -111,7 +111,7 @@ internal suspend fun ComposeUiTest.pick(option: StringResource) {
     waitFor { !shows(hasTestTag("glass-menu")) }
 }
 
-/** Types into the library's search field, the only field once no form is open. */
+/** Types into the search field on screen, once it is the only text field. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.search(query: String) {
     waitFor { onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
@@ -126,7 +126,7 @@ internal suspend fun ComposeUiTest.openLibrary() {
     see(button(Bench))
 }
 
-/** From the exercise's page to its form. */
+/** From the exercise's page, or its sheet over a workout, to its form. */
 @OptIn(ExperimentalTestApi::class)
 internal suspend fun ComposeUiTest.openEdit() {
     tapIcon(Res.string.exercise_options)

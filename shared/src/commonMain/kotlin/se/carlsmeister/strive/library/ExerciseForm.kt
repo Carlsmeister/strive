@@ -356,8 +356,8 @@ private fun Ending(exercise: Exercise, usage: Usage?, onArchive: () -> Unit, onD
 }
 
 /**
- * A search over every exercise but [id] to pick its alternative from, for the form and About: None first, then those with its [pattern].
- * The [chosen] one is checked.
+ * A search over every exercise but [id] and the archived ones, to pick its alternative from, for the form and About: None first, then those
+ * with its [pattern]. The [chosen] one is checked, or None without one; an archived one is not listed, so then nothing is.
  */
 @Composable
 internal fun Alternatives(id: Long?, pattern: String, chosen: Long?, list: LazyListState, onPick: (Long?) -> Unit) {
