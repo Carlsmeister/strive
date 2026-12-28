@@ -30,10 +30,12 @@ import strive.shared.generated.resources.workout
 internal fun SaveTemplatePrompt(w: Workout, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     val templates = LocalAppGraph.current.templates
     // Null until read, and waited for: the field keeps the text it opens with.
-    val taken by remember { templates.all().map { all -> all.map { it.name }.toSet() } }.collectAsState(null)
+    val read by remember { templates.all().map { all -> all.map { it.name }.toSet() } }.collectAsState(null)
+    // Left here and not among templateName's arguments: a return from there skips the end of the group Compose opens for its lambda, and crashes.
+    val taken = read ?: return
     val started = local(w.startedAt)
     val day = "${started.day} ${stringArrayResource(Res.array.months_short)[started.month.number - 1]}"
-    val suggestion = templateName(w.name, stringResource(Res.string.workout), day, taken ?: return) { stringResource(Res.string.copy_of, it) }
+    val suggestion = templateName(w.name, stringResource(Res.string.workout), day, taken) { stringResource(Res.string.copy_of, it) }
     var saved by remember { mutableStateOf(false) }
     TextPrompt(
         stringResource(Res.string.save_as_template), suggestion,
