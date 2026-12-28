@@ -1,8 +1,12 @@
 package se.carlsmeister.strive.flows
 
+import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.PlatformInsets
+import androidx.compose.ui.platform.PlatformWindowInsets
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.InternalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -13,7 +17,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.v2.runSkikoComposeUiTest
+import androidx.compose.ui.test.v2.runInternalSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -35,14 +39,18 @@ import kotlin.time.Clock
 
 internal const val Bench = "Bench Press BB"
 
-/** The app with an empty log, once the library is seeded, on a screen of [size]. */
-@OptIn(ExperimentalTestApi::class)
-internal fun flow(size: Size = Size(1284f, 2778f), block: suspend ComposeUiTest.(AppGraph) -> Unit) {
+/** The app with an empty log, once the library is seeded, on a screen of [size] whose lowest [keyboard] px the keyboard covers. */
+@OptIn(ExperimentalTestApi::class, InternalTestApi::class, InternalComposeUiApi::class)
+internal fun flow(size: Size = Size(1284f, 2778f), keyboard: Int = 0, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
     check(wallClock === Clock.System) { "a test left the clock pinned" }
     clearLeftOverLanguage()
     val graph = AppGraph(memoryDriver())
     try {
-        runSkikoComposeUiTest(size, Density(3f)) {
+        // The public runSkikoComposeUiTest takes no insets.
+        val insets = object : PlatformWindowInsets {
+            override val ime = PlatformInsets(bottom = keyboard)
+        }
+        runInternalSkikoComposeUiTest(size.width.toInt(), size.height.toInt(), Density(3f), windowInsets = insets) {
             setContent { App(graph) }
             waitFor { graph.library().isNotEmpty() }
             block(graph)

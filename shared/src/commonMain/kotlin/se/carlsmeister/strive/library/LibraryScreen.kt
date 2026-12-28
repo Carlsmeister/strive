@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -199,7 +202,9 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
                     picked = if (ticks) e.id in picked else null, created = e.id in created, faded = e.id == swapFor)
             }
             val foot = if (ticks) space.s12 + with(LocalDensity.current) { barHeight.toDp() } else 0.dp
-            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = space.s8, bottom = padding.calculateBottomPadding() + foot)) {
+            // A tab's padding leaves the keyboard out.
+            val bottom = maxOf(padding.calculateBottomPadding(), WindowInsets.ime.asPaddingValues().calculateBottomPadding())
+            LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(top = space.s8, bottom = bottom + foot)) {
                 if (pick == null) item(key = "title") { LargeTitle(stringResource(Res.string.library), Modifier.padding(horizontal = space.s16)) }
                 item(key = "search") {
                     SearchRow(filter, exercises.size, ::change, onFilter = { sheet = true }, Modifier.padding(top = if (pick == null) space.s16 else 0.dp))

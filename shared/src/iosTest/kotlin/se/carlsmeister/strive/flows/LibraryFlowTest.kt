@@ -1,6 +1,8 @@
 package se.carlsmeister.strive.flows
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.StringResource
@@ -47,6 +50,7 @@ import strive.shared.generated.resources.filter_on
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.mark_no
 import strive.shared.generated.resources.match_count
+import strive.shared.generated.resources.library
 import strive.shared.generated.resources.muscle_chest
 import strive.shared.generated.resources.muscle_core
 import strive.shared.generated.resources.no_match
@@ -80,6 +84,9 @@ class LibraryFlowTest {
     /** A chip and not a row, whose second line may hold the same word: only a chip says whether it is chosen. */
     private suspend fun chip(label: StringResource) = button(getString(label)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
 
+    /** The list, and not the chips in it, which scroll too. */
+    private val exercises = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+
     private fun ComposeUiTest.top(what: SemanticsMatcher) = onNode(what).fetchSemanticsNode().positionInRoot.y
 
     @Test
@@ -109,7 +116,7 @@ class LibraryFlowTest {
     fun aTapOnAPinnedHeadingOpensNothing() = flow {
         openLibrary()
         // The seventh row under Chest comes to the top, under its heading.
-        onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).performScrollToIndex(10)
+        onNode(exercises).performScrollToIndex(10)
         waitForIdle()
         val chest = hasText(getString(Res.string.muscle_chest))
         assertTrue(shows(chest) && !shows(button("Alternating Floor Press")))
@@ -131,6 +138,20 @@ class LibraryFlowTest {
         tap(Res.string.cancel)
         waitFor { !shows(name) }
         assertEquals(false, shows(hasText(getString(Res.string.unsaved_question))))
+    }
+
+    /** An iPhone SE's screen with its keyboard up. */
+    @Test
+    fun theKeyboardDoesNotCoverCreate() = flow(Size(1125f, 2001f), keyboard = 780) {
+        tap(Res.string.tab_plan)
+        tap(Res.string.library)
+        search("zzzz")
+        val create = button(getString(Res.string.create_named, "zzzz"))
+        see(create)
+        onNode(exercises).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 2001f) }
+        waitForIdle()
+        val bottom = onNode(create).fetchSemanticsNode().boundsInRoot.bottom
+        assertTrue(bottom <= 2001 - 780, "Create ends at $bottom px, the keyboard starts at ${2001 - 780}")
     }
 
     /** What was made in the picker is no hit unless the search finds it. */
