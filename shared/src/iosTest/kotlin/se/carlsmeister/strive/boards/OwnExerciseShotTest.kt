@@ -113,7 +113,7 @@ class OwnExerciseShotTest {
     /** An own exercise called Bench Press, archived, so only a search finds it. */
     @Test
     fun ex10ArchivedInDarkAndDarkHc() = libraryBoard(
-        "EX-10-archived", waitFor = "Archived · hidden from the library",
+        "EX-10-archived", waitFor = "No illustration yet.",
         fill = {
             val bench = ExerciseDraft("Bench Press", Muscle.Chest, listOf(Muscle.Triceps, Muscle.Shoulders), "Horisontell press", "Skivstång", bar = 20.0)
             it.exercises.setArchived(it.exercises.create(bench, swedish = false)!!, true)
@@ -227,7 +227,7 @@ internal suspend fun ComposeUiTest.tapIcon(label: StringResource) {
 
 /** Searches the library for [name] and opens its page. */
 @OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.openExercise(name: String) {
+internal suspend fun ComposeUiTest.openExercise(name: String) {
     write(hasSetTextAction(), name)
     val row = hasText(name) and hasClickAction() and !hasSetTextAction()
     waitUntil("$name's row", 10_000) { onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }

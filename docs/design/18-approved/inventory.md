@@ -649,10 +649,11 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   primary and secondary muscles, equipment, the sticky note, and the settings (type, per side, step,
   bar, unit).
 - **States:** as a screen from the library; as a sheet from the workout (O-02); no illustration yet
-  (text first); mark menu open; each mark.
+  (the drawn figure first, not the text); mark menu open; each mark.
 - **Source:** #17 Q32, Q36 (changed), choice 10 (X1) and its settled points; decisions 30, 31; #41.
-- **Built:** `library/ExerciseScreen.kt` (About, MarkRow); also a sheet from the workout (WO-09's Exercise details,
-  `ui/Dialogs.kt` HeaderSheet). About's content to the board is #60.
+- **Built:** `library/ExerciseScreen.kt` and `library/MuscleFigure.kt`, to its boards (#60, part 3) but for the
+  illustration, which waits for #40; also a sheet from the workout (WO-09's Exercise details, `ui/Dialogs.kt`
+  HeaderSheet). Not yet compared with the boards, and not yet run on a phone.
 
 **EX-06 · Exercise detail · History**
 - **Purpose:** every workout with this exercise.
@@ -700,7 +701,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** a used exercise; an unused one (Delete shown); archived.
 - **Source:** #17 Q35, choice 12.
 - **Built:** partly (#60, part 1, ADR 0015): `library/ExerciseForm.kt`, and Restore in `library/ExerciseScreen.kt`
-  (ArchivedCard). Merge data is not built.
+  (ArchivedCard). The archived exercise's page is built to its board too (part 3), not yet compared with it or run
+  on a phone. Merge data is not built.
 
 **EX-11 · Merge data**
 - **Purpose:** fold a duplicate into the kept exercise.

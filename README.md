@@ -33,7 +33,8 @@ Own exercises are built (#60, part 1, ADR 0015): create one from the library or 
 a workout, edit, archive and restore any, and delete one that no workout has. It ran on Carl's iPhone 13 Pro
 Max on 2026-12-28. Not checked on Android. The library, the picker and the Swap list are built to their boards,
 with sorting and last performance (#60, part 2), and were shot and compared with them in the simulator on
-2026-12-28. Not yet run on a phone. The drawn muscle figure on an exercise's About is not built.
+2026-12-28. Not yet run on a phone. An exercise's About is built to its boards (#60, part 3), with a drawn figure
+of the worked muscles until illustrations exist (#40). Not yet compared with the boards, and not yet run on a phone.
 Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
 (#97, part 2), templates, hints, records, programmes, runs, and the export of runs, CSV and GPX (#70,
 part 2). Home, Plan and You remain placeholders. Plan leads to the library, and You to History, export,
