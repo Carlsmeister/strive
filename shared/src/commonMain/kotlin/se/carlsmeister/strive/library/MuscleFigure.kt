@@ -64,7 +64,7 @@ internal val Muscle.marks: Marks
         Muscle.Forearms -> Marks(forearms, forearms)
         Muscle.Quads -> Marks(front = pair(23.5f, 82f, 4.5f, 13f))
         Muscle.Hamstrings -> Marks(back = pair(23.5f, 85f, 4.5f, 10f))
-        Muscle.Glutes -> Marks(back = pair(23.5f, 67f, 5.5f, 6f))
+        Muscle.Glutes -> Marks(back = pair(23.5f, 61f, 5.5f, 6f))
         Muscle.Calves -> Marks(back = pair(23.5f, 105f, 4f, 9f))
         Muscle.Core -> Marks(front = pair(22f, 54f, 4f, 10f))
         Muscle.FullBody -> (Muscle.entries - Muscle.FullBody).map { it.marks }
