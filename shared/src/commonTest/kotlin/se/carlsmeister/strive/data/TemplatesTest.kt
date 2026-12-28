@@ -146,6 +146,15 @@ class TemplatesTest {
         assertFalse(set.done)
     }
 
+    @Test
+    fun aSledPushSavedWithItsTimeOpensWithLastTimes() = runTest {
+        fun push(weight: Double, metres: Double, seconds: Int) = listOf(WorkoutSet(0, weight, seconds = seconds, metres = metres, done = true))
+        val template = templates.save(finished("Sled", sled to push(100.0, 40.0, 45)), "Sled")
+        finished("Other", sled to push(60.0, 20.0, 38))
+        val set = opened(templates.start(template, 9)!!).exercises.single().sets.single()
+        assertEquals(Triple(100.0, 40.0, 38), Triple(set.weight, set.metres, set.seconds))
+    }
+
     private fun opens(plan: List<PlannedSet>, vararg last: WorkoutSet, type: ExerciseType = ExerciseType.WeightReps) =
         openingSets(plan, type, last.toList().ifEmpty { null }).map { it.weight to it.reps }
 

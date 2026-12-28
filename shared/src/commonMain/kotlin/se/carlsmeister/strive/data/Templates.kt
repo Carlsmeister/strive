@@ -45,7 +45,7 @@ internal interface Templates {
     suspend fun start(id: Long, now: Long): Long?
 }
 
-/** What a template keeps of the workout: every exercise not skipped that has a set. */
+/** What a template keeps of the workout: every exercise not skipped that has a set. The time over a distance is a result, not a target. */
 internal fun Workout.planned(): List<PlannedExercise> {
     val kept = exercises.filter { !it.skipped && it.sets.isNotEmpty() }
     return kept.zip(tidy(kept.map { Slot(it.id, it.superset) })) { e, slot ->
@@ -53,7 +53,7 @@ internal fun Workout.planned(): List<PlannedExercise> {
         val sets = e.sets.map { s ->
             PlannedSet(
                 s.kind, (s.repGoal ?: s.reps?.let { it..it }).takeIf { countsReps }, s.rirGoal, s.weight.takeIf { !countsReps },
-                s.metres.takeIf { e.type == ExerciseType.Distance }, s.seconds.takeIf { !countsReps }, s.rest,
+                s.metres.takeIf { e.type == ExerciseType.Distance }, s.seconds.takeIf { e.type == ExerciseType.Time }, s.rest,
             )
         }
         PlannedExercise(e.exerciseId, sets, e.cue, slot.group)
