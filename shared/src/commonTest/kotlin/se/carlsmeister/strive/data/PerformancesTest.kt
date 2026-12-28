@@ -45,6 +45,8 @@ class PerformancesTest {
     @Test
     fun theLastPerformanceReadsAsTheBoardsWriteIt() = runTest {
         finished(bench, 0, 1, set(100.0, 1, kind = SetKind.Warmup), set(80.0, 8, 2), set(82.5, 8, 2), set(82.5, 7, 1))
+        // text leaves out warm-ups itself, so the sets are checked too.
+        assertEquals(listOf(80.0 to 8, 82.5 to 8, 82.5 to 7), of(bench).sets.map { it.weight to it.reps })
         assertEquals("82.5 × 8", of(bench).text(ExerciseType.WeightReps, swedish = false))
         assertEquals("82,5 × 8", of(bench).text(ExerciseType.WeightReps, swedish = true))
         for ((type, set, text) in listOf(
