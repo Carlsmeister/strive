@@ -50,6 +50,7 @@ import se.carlsmeister.strive.data.defaultUnit
 import se.carlsmeister.strive.data.loggable
 import se.carlsmeister.strive.data.plates
 import se.carlsmeister.strive.data.unitIn
+import se.carlsmeister.strive.plan.SaveTemplatePrompt
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.StriveIcons
@@ -83,27 +84,29 @@ import strive.shared.generated.resources.ended
 import strive.shared.generated.resources.keep_editing
 import strive.shared.generated.resources.keep_going
 import strive.shared.generated.resources.log_and_save
+import strive.shared.generated.resources.save_as_template
 import strive.shared.generated.resources.save_without
 import strive.shared.generated.resources.started
 import strive.shared.generated.resources.superset_rest
 import strive.shared.generated.resources.unlogged
 import strive.shared.generated.resources.unsaved_question
 
-/** What lies over the edit: a question before it saves, drops, deletes or repeats, or the exercises' order. */
+/** What lies over the edit: a question before it saves, drops, deletes or repeats, the exercises' order, or a new template's name. */
 private sealed interface Over {
     data object Unlogged : Over
     data object Unsaved : Over
     data object Delete : Over
     data class AlreadyOpen(val name: String) : Over
     data object Order : Over
+    data object Naming : Over
 }
 
 /**
  * The edit of the past workout [id] (WO-25): the detail's heading, the times, and the active workout's rows with every exercise open, over
  * the workout's copy (ADR 0012), so nothing reaches the workout before Done. What ends the edit runs in [endings], which outlives the
- * screen: cut off by a tab switch after its write, it would leave the edit on the stack without a copy to show. [onDock] says when the
- * dock covers the screen's foot, [onAgain] repeats the copy it gets the id of, settling the toast itself once it starts, or gives the
- * workout already open, and [onOpenWorkout] goes to that one. Save as template arrives with #44.
+ * screen: cut off by a tab switch after its write, it would leave the edit on the stack without a copy to show. Save as template runs there
+ * too, and leaves the edit open and unsaved. [onDock] says when the dock covers the screen's foot, [onAgain] repeats the copy it gets the
+ * id of, settling the toast itself once it starts, or gives the workout already open, and [onOpenWorkout] goes to that one.
  */
 @Composable
 internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScope, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit,
@@ -143,6 +146,10 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
     }
     fun delete() = endings.launch { ending = true; toasts.settle(); sessions.discard(id); onDeleted() }
     fun again() = endings.launch { onAgain(-id)?.let { over = Over.AlreadyOpen(it.name) } }
+    fun saveTemplate(name: String) = endings.launch {
+        graph.templates.save(edited() ?: return@launch, name)
+        toasts.show(WorkoutToast.TemplateSaved)
+    }
 
     // Back closes the dock, then cancels as the bar does. Added after the navigation's own handlers, so it is asked first.
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true,
@@ -260,6 +267,8 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
                     Column(Modifier.padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(space.s8)) {
                         AddButton(stringResource(Res.string.add_exercises), 50.dp, MaterialTheme.shapes.large) { onAddExercises(w.id) }
                         ActionButton(stringResource(Res.string.do_again), { again() }, Modifier.fillMaxWidth().padding(top = space.s16), icon = StriveIcons.Play)
+                        // Without a set outside its skipped exercises the template would be empty.
+                        if (w.sets > 0) ActionButton(stringResource(Res.string.save_as_template), { over = Over.Naming }, Modifier.fillMaxWidth(), icon = StriveIcons.Copy)
                         ActionButton(stringResource(Res.string.delete_workout), { over = Over.Delete }, Modifier.fillMaxWidth(), ActionKind.Danger, icon = StriveIcons.Trash)
                     }
                 }
@@ -284,6 +293,7 @@ internal fun EditScreen(id: Long, padding: PaddingValues, endings: CoroutineScop
         when (val o = over) {
             null -> {}
             Over.Order -> OrderDialog(w) { over = null }
+            Over.Naming -> SaveTemplatePrompt(w, onSave = { over = null; saveTemplate(it) }, onDismiss = { over = null })
             Over.Unlogged -> {
                 val left = w.countedSets - w.countedLogged
                 ActionSheet(

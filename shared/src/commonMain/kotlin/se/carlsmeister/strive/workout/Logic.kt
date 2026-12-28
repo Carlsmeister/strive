@@ -73,6 +73,13 @@ internal fun summary(w: Workout, now: Long, unit: WeightUnit = WeightUnit.Kg): S
     )
 }
 
+/** A mean RIR to one decimal, halves up. */
+internal fun rirText(mean: Double, swedish: Boolean) = kilos((mean * 10).roundToLong() / 10.0, swedish)
+
+/** "1.8–2.3", or one number when both ends read the same. */
+internal fun rirText(goal: ClosedRange<Double>, swedish: Boolean) =
+    listOf(goal.start, goal.endInclusive).map { rirText(it, swedish) }.distinct().joinToString("–")
+
 /**
  * An exercise's best logged set, warm-ups left out; null when there is none. The heaviest, then the most reps; the longest time; for
  * distance the farthest, then the fastest.

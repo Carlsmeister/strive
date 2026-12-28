@@ -79,7 +79,8 @@ import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WorkoutSet
 import se.carlsmeister.strive.data.defaultUnit
 import se.carlsmeister.strive.data.unitIn
-import se.carlsmeister.strive.library.kilos
+import se.carlsmeister.strive.plan.SaveTemplatePrompt
+import se.carlsmeister.strive.plan.rirGoal
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.StriveIcons
@@ -87,6 +88,7 @@ import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.TextSizeUpTo
 import se.carlsmeister.strive.theme.calm
 import se.carlsmeister.strive.theme.win
+import se.carlsmeister.strive.ui.ActionButton
 import se.carlsmeister.strive.ui.BarButton
 import se.carlsmeister.strive.ui.InputField
 import se.carlsmeister.strive.ui.ListBlock
@@ -115,9 +117,11 @@ import strive.shared.generated.resources.nailed_it
 import strive.shared.generated.resources.name_time
 import strive.shared.generated.resources.note
 import strive.shared.generated.resources.off_script
+import strive.shared.generated.resources.rir_goal
 import strive.shared.generated.resources.rir_of
 import strive.shared.generated.resources.rpe_question
 import strive.shared.generated.resources.same_as_last
+import strive.shared.generated.resources.save_as_template
 import strive.shared.generated.resources.session_note
 import strive.shared.generated.resources.set_failure
 import strive.shared.generated.resources.started
@@ -130,7 +134,6 @@ import strive.shared.generated.resources.week
 import strive.shared.generated.resources.week_row
 import strive.shared.generated.resources.weekdays
 import kotlin.math.abs
-import kotlin.math.roundToLong
 import kotlin.time.Instant
 
 internal fun local(ms: Long): LocalDateTime = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault())
@@ -145,12 +148,12 @@ internal fun dayHeading(t: LocalDateTime) =
 /**
  * The summary after a workout (WO-21) and the session detail from History (WO-24), one screen: a headline, four tiles, RPE and the note,
  * the exercises folded to their best set against last time's, then the times. [after] a workout it ends in Done and the times can be
- * corrected; from History, back names [parent] and [onEdit] opens the edit. [fromTemplate] is a workout started from a template, which no
- * workout is until #44.
+ * corrected, and one without a template can be saved as one, which [onSaved] follows; from History, back names [parent] and [onEdit] opens
+ * the edit. The save runs in [saves], which outlives the screen: cut off by Done, it could be lost.
  */
 @Composable
-internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, parent: String?, onClose: () -> Unit, onEdit: () -> Unit = {},
-                           fromTemplate: Boolean = false) {
+internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, parent: String?, saves: CoroutineScope, onClose: () -> Unit,
+                           onEdit: () -> Unit = {}, onSaved: () -> Unit = {}) {
     val graph = LocalAppGraph.current
     val sessions = graph.sessions
     val workout by remember(id) { sessions.workout(id) }.collectAsState(null)
@@ -164,12 +167,13 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
     val scrolled by remember { derivedStateOf { scroll.value > 0 } }
     // The time being corrected, by its prompt's title.
     var correcting by remember { mutableStateOf<StringResource?>(null) }
-    // After a workout there is no shell whose glass source this screen is in, so it is its own, for the prompt's glass.
+    var naming by remember { mutableStateOf(false) }
+    // After a workout there is no shell whose glass source this screen is in, so it is its own, for the prompts' glass.
     val haze = rememberHazeState()
     val source = if (after) Modifier.hazeSource(haze).background(MaterialTheme.colorScheme.background) else Modifier
     val focus = LocalFocusManager.current
     // Return adds a line to the note, so a tap outside it closes the keyboard.
-    // A segment or a tappable row consumes its tap, so each clears the focus itself.
+    // A segment, a tappable row or a button consumes its tap, so each clears the focus itself.
     Column(Modifier.fillMaxSize().then(source).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }.padding(top = padding.calculateTopPadding())) {
         NavBar(if (after || scrolled) workout?.name.orEmpty() else "", back = parent, onBack = onClose, glassed = scrolled) {
             if (after) BarButton(stringResource(Res.string.done), onClose, filled = true) else NavText(stringResource(Res.string.edit), onEdit)
@@ -180,10 +184,19 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
         Column(
             Modifier.verticalScroll(scroll).padding(horizontal = space.s16).padding(top = space.s8, bottom = padding.calculateBottomPadding() + space.s24),
             verticalArrangement = Arrangement.spacedBy(space.s16),
-        ) { Summary(w, last, unit, after, fromTemplate, onCorrect = { focus.clearFocus(); correcting = it }) }
+        ) {
+            Summary(w, last, unit, after, onCorrect = { focus.clearFocus(); correcting = it })
+            // Without a set outside its skipped exercises the template would be empty.
+            if (after && w.templateId == null && w.sets > 0)
+                ActionButton(stringResource(Res.string.save_as_template), { focus.clearFocus(); naming = true }, Modifier.fillMaxWidth(), icon = StriveIcons.Copy)
+        }
     }
     val w = workout ?: return
-    correcting?.let { CompositionLocalProvider(LocalGlassSource provides haze) { CorrectTime(w, it, scope) { correcting = null } } }
+    CompositionLocalProvider(LocalGlassSource provides haze) {
+        correcting?.let { CorrectTime(w, it, scope) { correcting = null } }
+        if (naming) SaveTemplatePrompt(w, onSave = { name -> naming = false; saves.launch { graph.templates.save(w, name); onSaved() } },
+            onDismiss = { naming = false })
+    }
 }
 
 /**
@@ -209,7 +222,7 @@ internal fun CorrectTime(w: Workout, title: StringResource, scope: CoroutineScop
 }
 
 @Composable
-private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, unit: WeightUnit, after: Boolean, fromTemplate: Boolean, onCorrect: (StringResource) -> Unit) {
+private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, unit: WeightUnit, after: Boolean, onCorrect: (StringResource) -> Unit) {
     val sessions = LocalAppGraph.current.sessions
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
@@ -223,18 +236,22 @@ private fun Summary(w: Workout, last: Map<Long, List<WorkoutSet>>, unit: WeightU
         Modifier.padding(top = space.s4).graphicsLayer { alpha = moves[0].value; translationY = (1f - moves[0].value) * 8.dp.toPx() },
         verticalArrangement = Arrangement.spacedBy(space.s4),
     ) {
-        val headline = if (!after) dayHeading(start) else stringResource(if (fromTemplate) Res.string.nailed_it else Res.string.off_script)
+        val headline = if (!after) dayHeading(start) else stringResource(if (w.templateId != null) Res.string.nailed_it else Res.string.off_script)
         // `.whead .name`: 700 28/34.
         Text(headline, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium.board(), fontWeight = FontWeight.Bold)
         DateLine(w, dateFirst = after)
     }
 
     // Snitt-RIR replaces volume (decision 32); with RIR on only some sets it says how many (#17 choice 7).
+    val rirLines = if (s.rir == null) emptyList() else listOfNotNull(
+        rirGoal(w)?.let { stringResource(Res.string.rir_goal, rirText(it, swedish)) },
+        if (s.rirSets < s.sets) stringResource(Res.string.rir_of, s.rirSets, s.sets) else null,
+    )
     StatTiles(
         listOf(
             Stat(stringResource(Res.string.tile_time), "${s.minutes}", unit = stringResource(Res.string.min_unit)),
-            Stat(stringResource(Res.string.tile_rir), s.rir?.let { kilos((it * 10).roundToLong() / 10.0, swedish) },
-                sub = if (s.rir != null && s.rirSets < s.sets) stringResource(Res.string.rir_of, s.rirSets, s.sets) else null),
+            Stat(stringResource(Res.string.tile_rir), s.rir?.let { rirText(it, swedish) },
+                sub = rirLines.joinToString("\n").ifEmpty { null }),
             Stat(stringResource(Res.string.tile_sets), "${s.sets}"),
             Stat(stringResource(Res.string.tile_records), null), // records arrive with #46
         ),

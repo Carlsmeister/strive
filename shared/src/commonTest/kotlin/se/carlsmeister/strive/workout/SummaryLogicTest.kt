@@ -32,6 +32,16 @@ class SummaryLogicTest {
         assertEquals(2.0, s.rir)
     }
 
+    /** The first range is the goal of Carl's Push A. */
+    @Test
+    fun aMeanRirReadsWithOneDecimalAndAGoalOfOneNumberIsNotARange() {
+        assertEquals("1.8–2.3", rirText(1.75..2.25, swedish = false))
+        assertEquals("1,8–2,3", rirText(1.75..2.25, swedish = true))
+        assertEquals("2–3", rirText(2.0..3.0, swedish = false))
+        assertEquals("2", rirText(2.0..2.04, swedish = false))
+        assertEquals("1.7", rirText(5 / 3.0, swedish = false))
+    }
+
     @Test
     fun aWarmUpIsNeverTheBestSet() {
         val warmUp = set(100.0, 5, kind = SetKind.Warmup)

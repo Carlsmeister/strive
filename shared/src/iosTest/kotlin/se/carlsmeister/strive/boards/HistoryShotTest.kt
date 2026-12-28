@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
@@ -142,10 +143,7 @@ class HistoryShotTest {
     ) { ShellBoard() }
 }
 
-/**
- * Today's Push A, finished, on the summary alone, as a workout from a template ends: the app has none until #44, so [SummaryScreen] is
- * given what `App` cannot yet. Then [arrange].
- */
+/** Today's Push A, finished, on the summary alone, then [arrange]. */
 @OptIn(ExperimentalTestApi::class)
 private fun summaryBoard(id: String, waitFor: String, arrange: suspend ComposeUiTest.() -> Unit = {}) {
     var finished by mutableStateOf<Long?>(null)
@@ -157,7 +155,9 @@ private fun summaryBoard(id: String, waitFor: String, arrange: suspend ComposeUi
         arrange()
     }) {
         finished?.let {
-            Box(Modifier.padding(top = 54.dp)) { SummaryScreen(it, PaddingValues(), after = true, parent = null, onClose = {}, fromTemplate = true) }
+            Box(Modifier.padding(top = 54.dp)) {
+                SummaryScreen(it, PaddingValues(), after = true, parent = null, saves = rememberCoroutineScope(), onClose = {})
+            }
         }
     }
 }

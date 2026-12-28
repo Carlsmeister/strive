@@ -48,8 +48,11 @@ private fun spread(values: List<Double>): ClosedRange<Double>? = if (values.isEm
 /** The muscles a template trains: each exercise's primary one, once, in order. */
 internal val Template.muscles: List<Muscle> get() = exercises.map { it.muscle }.distinct()
 
-/** The name Save as template suggests: [untitled]'s workouts take the [day], a name some template has becomes [copy]'s, others stay. */
-internal fun templateName(name: String, untitled: String, day: String, taken: Set<String>, copy: (String) -> String): String {
+/**
+ * The name Save as template suggests: [untitled]'s workouts take the [day], a name some template has becomes [copy]'s, others stay. Inline,
+ * so that [copy] can read a string resource.
+ */
+internal inline fun templateName(name: String, untitled: String, day: String, taken: Set<String>, copy: (String) -> String): String {
     val own = if (name == untitled) "$name $day" else name
     return if (own in taken) copy(own) else own
 }

@@ -430,4 +430,8 @@
     <plurals name="target_drops"><item quantity="one">then a %2$s</item><item quantity="other">then %1$d %2$s</item></plurals>
     <plurals name="target_drop"><item quantity="one">drop set</item><item quantity="other">drop sets</item></plurals>
     <string name="target_rest">rest %1$s</string>
+    <string name="save_as_template">Save as template</string>
+    <string name="save_as_template_body">It appears in Plan, under Templates.</string>
+    <string name="copy_of">%1$s (copy)</string>
+    <string name="rir_goal">goal %1$s</string>
 </resources>

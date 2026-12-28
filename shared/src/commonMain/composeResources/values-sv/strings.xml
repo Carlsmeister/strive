@@ -430,4 +430,8 @@
     <plurals name="target_drops"><item quantity="one">sedan ett %2$s</item><item quantity="other">sedan %1$d %2$s</item></plurals>
     <plurals name="target_drop"><item quantity="one">dropset</item><item quantity="other">dropset</item></plurals>
     <string name="target_rest">vila %1$s</string>
+    <string name="save_as_template">Spara som mall</string>
+    <string name="save_as_template_body">Den hamnar i Plan, under Mallar.</string>
+    <string name="copy_of">%1$s (kopia)</string>
+    <string name="rir_goal">mål %1$s</string>
 </resources>

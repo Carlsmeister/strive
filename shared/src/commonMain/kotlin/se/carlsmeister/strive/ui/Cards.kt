@@ -78,7 +78,7 @@ internal fun EmptyState(icon: ImageVector, title: String, line: String?, modifie
     }
 }
 
-/** A stat tile's number: [key] over [value] with a grey [unit], and a [sub] line; no value is a grey dash. Numbers are never teal. */
+/** A stat tile's number: [key] over [value] with a grey [unit], and a `.sub` for each line of [sub]; no value is a grey dash. Numbers are never teal. */
 internal data class Stat(val key: String, val value: String?, val unit: String? = null, val sub: String? = null)
 
 // shortcut: only .stats.four and .stats.three; add .stats, two and two, when a screen draws it.
@@ -120,8 +120,9 @@ internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, weights
                             style = (if (weights != null) type.bodySmall else type.titleMedium).copy(fontFeatureSettings = null), softWrap = false,
                         )
                     }
-                    if (stat.sub != null) Text(stat.sub, color = colors.onSurfaceVariant,
-                        style = if (weights != null) type.labelSmall.copy(fontFeatureSettings = null) else muted)
+                    stat.sub?.lines()?.forEach {
+                        Text(it, color = colors.onSurfaceVariant, style = if (weights != null) type.labelSmall.copy(fontFeatureSettings = null) else muted)
+                    }
                 }
             }
         }

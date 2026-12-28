@@ -9,8 +9,15 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -20,24 +27,43 @@ import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.data.SetKind
+import se.carlsmeister.strive.data.Template
 import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.about_named
+import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.already_open_body
 import strive.shared.generated.resources.cancel
+import strive.shared.generated.resources.clear_text
+import strive.shared.generated.resources.do_again
 import strive.shared.generated.resources.done
+import strive.shared.generated.resources.edit
+import strive.shared.generated.resources.exercise_options
+import strive.shared.generated.resources.exercise_removed
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.keep_going
 import strive.shared.generated.resources.minimise
 import strive.shared.generated.resources.muscles_equipment
+import strive.shared.generated.resources.nailed_it
 import strive.shared.generated.resources.no_templates
+import strive.shared.generated.resources.off_script
+import strive.shared.generated.resources.remove_exercise
+import strive.shared.generated.resources.save
+import strive.shared.generated.resources.save_as_template
+import strive.shared.generated.resources.save_as_template_body
 import strive.shared.generated.resources.start_empty
 import strive.shared.generated.resources.start_template
 import strive.shared.generated.resources.tab_plan
+import strive.shared.generated.resources.tab_you
+import strive.shared.generated.resources.template_saved
+import strive.shared.generated.resources.tile_rir
+import strive.shared.generated.resources.unsaved_question
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
 /** Templates (#44) through the real screens. */
 @OptIn(ExperimentalTestApi::class)
@@ -49,16 +75,48 @@ class TemplateFlowTest {
     /** Push A's card, and not the bar of the workout of the same name. */
     private val PushA = hasText("Push A") and hasText("Chest · shoulders · triceps") and hasClickAction()
 
-    /** The app in English on Carl's sample data; [block] also gets the id of today's Push A, which is open. */
-    private fun sample(block: suspend ComposeUiTest.(AppGraph, Long) -> Unit) = inEnglish {
+    /** The app in English on 9 November, the sample data's day, with an empty log. */
+    private fun on9November(block: suspend ComposeUiTest.(AppGraph) -> Unit) = inEnglish {
         flow { graph ->
             try {
-                block(graph, SampleData.load(graph))
+                wallClock = object : Clock {
+                    override fun now() = SampleData.now
+                }
+                block(graph)
             } finally {
                 wallClock = Clock.System
             }
         }
     }
+
+    /** The app in English on Carl's sample data; [block] also gets the id of today's Push A, which is open. */
+    private fun sample(block: suspend ComposeUiTest.(AppGraph, Long) -> Unit) = on9November { graph -> block(graph, SampleData.load(graph)) }
+
+    /** Logs the one set of the open workout, which is on screen, and finishes it. */
+    private suspend fun ComposeUiTest.logAndFinish(graph: AppGraph) {
+        val set = graph.sessions.open().first()!!.exercises.single().sets.single()
+        graph.sessions.saveSet(set.copy(weight = 80.0, reps = 8, rir = 2, done = true))
+        see(hasText("1 of 1 sets", substring = true))
+        tap(Res.string.finish)
+    }
+
+    /** The edit of 2 November's Push A, scrolled to its end. */
+    private suspend fun ComposeUiTest.openPushAsEdit() {
+        tap(Res.string.tab_you)
+        tap(Res.string.all_activities)
+        tap(hasText("58 min", substring = true) and hasClickAction())
+        tap(Res.string.edit)
+        see(hasScrollToKeyAction())
+        toTheEditsEnd()
+    }
+
+    private fun ComposeUiTest.toTheEditsEnd() {
+        onNode(hasScrollToKeyAction()).performScrollToKey("end")
+        waitForIdle()
+    }
+
+    /** The prompt's field while it holds [name]. */
+    private fun naming(name: String) = hasSetTextAction() and hasText(name)
 
     private suspend fun ComposeUiTest.openPreview() {
         tap(Res.string.tab_plan)
@@ -210,5 +268,85 @@ class TemplateFlowTest {
         tap(Res.string.done)
         waitFor { !shows(about) }
         assertEquals(true, shows(button(getString(Res.string.start_template))))
+    }
+
+    /** From the library, so that Plan's root is not where Plan already was; Save is tapped twice, and saves once. */
+    @Test
+    fun anEmptyWorkoutIsSavedFromItsSummary() = on9November { graph ->
+        openLibrary()
+        startWorkout()
+        graph.sessions.add(graph.sessions.open().first()!!.id, listOf(graph.named(Bench).single().id))
+        logAndFinish(graph)
+        val headline = hasText(getString(Res.string.off_script))
+        see(headline)
+        tapBelow(Res.string.save_as_template)
+        see(hasText(getString(Res.string.save_as_template_body)))
+        see(naming("Workout 9 Nov"))
+        onNode(button(getString(Res.string.save))).performTouchInput { click(); click() }
+        see(hasText(getString(Res.string.template_saved)))
+        see(hasText("Workout 9 Nov") and hasText("1 exercise · 1 set") and hasClickAction())
+        assertEquals(true, shows(hasText(getString(Res.string.tab_plan)) and isSelected()))
+        waitFor { !shows(headline) }
+        // Long enough for a second save to have been written.
+        val saved = TimeSource.Monotonic.markNow()
+        waitFor { saved.elapsedNow() > 200.milliseconds }
+        assertEquals(listOf("Workout 9 Nov"), graph.templates.all().first().map { it.name })
+    }
+
+    @Test
+    fun aWorkoutFromATemplateIsNotOfferedAgain() = on9November { graph ->
+        graph.templates.create("Bench day", "", listOf(PlannedExercise(graph.named(Bench).single().id, listOf(PlannedSet(reps = 6..8, rir = 2..3)))))
+        tap(Res.string.tab_plan)
+        tap(hasText("Bench day") and hasClickAction())
+        tap(Res.string.start_template)
+        see(hasText(getString(Res.string.finish)))
+        logAndFinish(graph)
+        see(hasText(getString(Res.string.nailed_it)))
+        see(hasText(getString(Res.string.tile_rir)) and hasText("goal 2–3"))
+        assertEquals(false, shows(button(getString(Res.string.save_as_template))))
+    }
+
+    /** With the name emptied, so the suggestion is what it saves. */
+    @Test
+    fun aPastWorkoutIsSavedFromItsEdit() = sample { graph, _ ->
+        openPushAsEdit()
+        tap(Res.string.save_as_template)
+        see(naming("Push A (copy)"))
+        tapIcon(Res.string.clear_text)
+        waitFor { !shows(naming("Push A (copy)")) }
+        tap(Res.string.save)
+        see(hasText(getString(Res.string.template_saved)))
+        assertEquals(true, shows(button(getString(Res.string.do_again))))
+        tap(Res.string.cancel)
+        see(button(getString(Res.string.edit)))
+        assertEquals(false, shows(hasText(getString(Res.string.unsaved_question))))
+        val templates = graph.templates.all().first()
+        val saved = templates.first()
+        val pushA = templates.single { it.name == "Push A" }
+        assertEquals("Push A (copy)", saved.name)
+        assertEquals(pushA.note, saved.note)
+        fun goals(t: Template) = t.exercises.map { e -> e.name to e.plan.sets.map { Triple(it.kind, it.reps, it.rir) } }
+        assertEquals(goals(pushA), goals(saved))
+    }
+
+    @Test
+    fun anExerciseWaitingOnUndoIsLeftOut() = sample { graph, _ ->
+        graph.toastHoldMillis = Long.MAX_VALUE // only the save ends the removed toast
+        openPushAsEdit()
+        onNode(hasScrollToKeyAction()).performScrollToIndex(0)
+        waitForIdle()
+        // Bench Press BB's, the first exercise.
+        onAllNodes(hasContentDescription(getString(Res.string.exercise_options))).onFirst().performClick()
+        pick(Res.string.remove_exercise)
+        see(hasText(getString(Res.string.exercise_removed, Bench)))
+        toTheEditsEnd()
+        tap(Res.string.save_as_template)
+        see(naming("Push A (copy)"))
+        onNode(naming("Push A (copy)")).performTextReplacement("Push C")
+        tap(Res.string.save)
+        see(hasText(getString(Res.string.template_saved)))
+        val saved = graph.templates.all().first().first()
+        assertEquals("Push C", saved.name)
+        assertEquals(listOf("Incline Press DB", "Lateral Raise DB", "Tricep Dips", "Tricep Pushdown"), saved.exercises.map { it.name })
     }
 }

@@ -344,7 +344,19 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                         // The calm spring overshoots by a tenth: the page reaches that far past its right edge, so the workout never shows there.
                         val background = MaterialTheme.colorScheme.background
                         Box(Modifier.drawBehind { drawRect(background, size = size.copy(width = size.width * 1.1f)) }) {
-                            Page { SummaryScreen(route.id, safe, after = true, parent = null, onClose = { root.pop() }) }
+                            Page {
+                                SummaryScreen(route.id, safe, after = true, parent = null, saves = scope, onClose = { root.pop() }, onSaved = {
+                                    // Not when Done closed it meanwhile.
+                                    if (root.last() == route) {
+                                        // To the tabs, past an edit's picker or swap that lay under the workout: Plan would not show behind it.
+                                        while (root.last() != Tabs) root.pop()
+                                        val plan = stacks.getValue(Tab.Plan)
+                                        while (plan.size > 1) plan.pop()
+                                        selected = Tab.Plan
+                                        graph.toasts.show(WorkoutToast.TemplateSaved)
+                                    }
+                                })
+                            }
                         }
                     }
                 }
@@ -430,7 +442,8 @@ private fun TabsScreen(
                                 History -> HistoryScreen(padding, stringResource(Res.string.tab_you), onOpen = { stack += SessionDetail(it) }, onBack = { stack.pop() }, onStart = onStartWorkout)
                                 // Never null here: the button that leads here needs it too.
                                 Export -> LocalFiles.current?.let { files -> ExportScreen(padding, stringResource(Res.string.tab_you), files, onBack = { stack.pop() }) }
-                                is SessionDetail -> SummaryScreen(screen.id, padding, after = false, parent = stringResource(Res.string.all_activities), onClose = { stack.pop() },
+                                is SessionDetail -> SummaryScreen(screen.id, padding, after = false, parent = stringResource(Res.string.all_activities), saves = scope,
+                                    onClose = { stack.pop() },
                                     // Pushed once the copy is there, and only over this detail: a second tap, or one after back, pushes nothing.
                                     onEdit = {
                                         scope.launch {
