@@ -71,10 +71,11 @@ class PlanLogicTest {
     @Test
     fun theGoalIsTheMeanOfTheLoggedSetsRanges() {
         val logged = exercise(
-            WorkoutSet(0, done = true, kind = SetKind.Warmup, rirGoal = 5..5), WorkoutSet(0, done = true, rirGoal = 2..3),
-            WorkoutSet(0, done = true, rirGoal = 1..2), WorkoutSet(0, done = true), WorkoutSet(0, rirGoal = 0..0),
+            WorkoutSet(0, rir = 5, done = true, kind = SetKind.Warmup, rirGoal = 5..5), WorkoutSet(0, rir = 2, done = true, rirGoal = 2..3),
+            WorkoutSet(0, rir = 2, done = true, rirGoal = 1..2), WorkoutSet(0, rir = 0, done = true), WorkoutSet(0, rir = 0, rirGoal = 0..0),
+            WorkoutSet(0, done = true, rirGoal = 4..5), // no RIR logged, so the average does not count it either
         )
-        val skipped = exercise(WorkoutSet(0, done = true, rirGoal = 4..4), skipped = true)
+        val skipped = exercise(WorkoutSet(0, rir = 4, done = true, rirGoal = 4..4), skipped = true)
         assertEquals(1.5..2.5, rirGoal(workout(logged, skipped)))
         assertNull(rirGoal(workout(exercise(WorkoutSet(0, done = true)), skipped)))
     }

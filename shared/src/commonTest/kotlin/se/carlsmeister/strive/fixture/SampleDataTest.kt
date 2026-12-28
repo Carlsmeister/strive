@@ -16,6 +16,7 @@ import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.memoryDriver
 import se.carlsmeister.strive.plan.muscles
+import se.carlsmeister.strive.plan.rirGoal
 import se.carlsmeister.strive.workout.Segment
 import se.carlsmeister.strive.workout.WeekSum
 import se.carlsmeister.strive.workout.clock
@@ -161,6 +162,7 @@ class SampleDataTest {
         val s = summary(w, now())
         assertEquals(LocalDateTime(2026, 11, 9, 18, 6), w.endedAt!!.at())
         assertEquals(listOf<Any>(64L, 14, 13, 4_141.5), listOf<Any>(s.minutes, s.sets, s.rirSets, s.volume))
+        assertEquals(1.75..2.25, rirGoal(w))
         assertEquals("Sov 7 h. Axeln okej." to 8, w.note to w.rpe)
     }
 }

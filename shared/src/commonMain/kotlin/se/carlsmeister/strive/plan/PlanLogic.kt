@@ -57,9 +57,10 @@ internal inline fun templateName(name: String, untitled: String, day: String, ta
     return if (own in taken) copy(own) else own
 }
 
-/** The mean of the RIR goals over the logged working sets that have one, low and high; null without any. */
+/** The mean of the RIR goals over the working sets that have both a goal and a logged RIR, low and high; null without any. */
 internal fun rirGoal(w: Workout): ClosedRange<Double>? {
-    // Warm-ups and skipped exercises are left out, as the summary's average RIR leaves them out.
-    val goals = w.exercises.filterNot { it.skipped }.flatMap { it.sets }.filter { it.done && it.kind != SetKind.Warmup }.mapNotNull { it.rirGoal }
+    // Only sets that the summary's average RIR counts, so that the two are compared over the same sets.
+    val goals = w.exercises.filterNot { it.skipped }.flatMap { it.sets }
+        .filter { it.done && it.kind != SetKind.Warmup && it.rir != null }.mapNotNull { it.rirGoal }
     return if (goals.isEmpty()) null else goals.map { it.first }.average()..goals.map { it.last }.average()
 }
