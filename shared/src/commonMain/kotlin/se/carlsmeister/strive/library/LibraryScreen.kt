@@ -125,9 +125,10 @@ import strive.shared.generated.resources.swap_none
  * for a new exercise, which a search that nothing matches offers too, with its words as the name. Given [pick] it is the add-exercise
  * picker (Q19, EX-03): rows tick in the order tapped, and the bar at the bottom hands them over with Add, or two or more as one superset
  * with Superset given [onSuperset] (queue item 7). An exercise made here clears the search, is ticked, says New and stands first; a
- * search that finds it lists it under its muscle alone. Given [swapFor] as well it swaps that exercise (Q8, EX-04): one tap
- * picks. Its alternatives come first, in [alternatives]' order, or a card says how to give it one; it stands faded under its muscle; and
- * there is no way to make an exercise. [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
+ * search lists it only if it finds it, under its muscle, or still first when a chip or the filter hides it there. Given [swapFor] as well
+ * it swaps that exercise (Q8, EX-04): one tap picks. Its alternatives come first, in [alternatives]' order, or a card says how to give it
+ * one; it stands faded under its muscle; and there is no way to make an exercise. [parent] names the screen back goes to; the picker has
+ * none, as it ends in Cancel.
  */
 @Composable
 internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Long) -> Unit, onBack: () -> Unit, pick: ((List<Long>) -> Unit)? = null,

@@ -2,6 +2,7 @@ package se.carlsmeister.strive.flows
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
@@ -36,6 +39,7 @@ import strive.shared.generated.resources.archive
 import strive.shared.generated.resources.archived
 import strive.shared.generated.resources.archived_hidden
 import strive.shared.generated.resources.bubble_empty_desc
+import strive.shared.generated.resources.chip_mobility
 import strive.shared.generated.resources.created_by_you
 import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_exercise
@@ -146,6 +150,14 @@ class OwnExerciseFlowTest {
         choose(Res.string.primary_muscle, Res.string.muscle_core)
         save()
         see(button(Plank) and hasText(getString(Res.string.new_short)))
+        assertEquals(false, shows(none))
+        // The chip hides it under its muscle, so it is the search's only hit.
+        val mobility = button(getString(Res.string.chip_mobility)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Selected)
+        onNode(hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)).performScrollToNode(mobility)
+        tap(mobility)
+        search(Plank)
+        see(hasText(getString(Res.string.created_by_you)))
+        assertTrue(shows(button(Plank)))
         assertEquals(false, shows(none))
     }
 
