@@ -1,7 +1,11 @@
 package se.carlsmeister.strive.fixture
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toLocalDateTime
@@ -126,6 +130,16 @@ class SampleDataTest {
             ),
             graph.templates.all().first().map { t -> listOf(t.name, t.exercises.sumOf { it.plan.sets.size }, t.lastDone!!.at().date, t.muscles) },
         )
+    }
+
+    /** The board shots add the history to an app that is already on screen. */
+    @Test
+    fun templatesAlreadyShownGetTheirLastDoneFromTheHistory() = runTest {
+        SampleData.load(graph)
+        val shown = graph.templates.all().stateIn(backgroundScope)
+        SampleData.history(graph)
+        // In real time: the queries run on real threads, which runTest's virtual time would not wait for.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { shown.first { all -> all.all { it.lastDone != null } } } }
     }
 
     @Test

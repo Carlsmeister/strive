@@ -123,11 +123,11 @@ internal object SampleData {
     private suspend fun lastMonday(graph: AppGraph) {
         val id = pushA(
             graph, at(2, 17, 5),
-            listOf(set(40.0, 10, kind = SetKind.Warmup), set(77.5, 8, 3), set(80.0, 8, 3), set(80.0, 7, 2)),
+            listOf(set(40.0, 10), set(77.5, 8, 3),set(80.0, 8, 3), set(80.0, 7, 2)),
             listOf(set(26.0, 9, 2), set(26.0, 9, 2), set(26.0, 8, 1)),
             listOf(set(10.0, 13, 2), set(10.0, 13, 2), set(10.0, 12, 1)),
-            listOf(set(10.0, 9, 2), set(10.0, 8, 0, SetKind.Failure)),
-            listOf(set(30.0, 11, 2), set(30.0, 10, 1), set(20.0, 12, kind = SetKind.Drop)),
+            listOf(set(10.0, 9, 2), set(10.0, 8, 0)),
+            listOf(set(30.0, 11, 2), set(30.0, 10, 1), set(20.0, 12)),
             done = true,
         )
         graph.sessions.finish(id, Finish.WithoutThem, at(2, 18, 3))
@@ -141,11 +141,11 @@ internal object SampleData {
     private suspend fun today(graph: AppGraph): Long {
         val id = pushA(
             graph, at(9, 17, 2),
-            listOf(set(40.0, 10, kind = SetKind.Warmup, done = true), set(80.0, 8, 2, done = true), set(82.5, 8), set(80.0, 7)),
+            listOf(set(40.0, 10, done = true), set(80.0, 8, 2, done = true), set(82.5, 8), set(80.0, 7)),
             List(3) { set(26.0, 9) },
             List(3) { set(10.0, 13) },
-            listOf(set(10.0, 9), set(10.0, 9, kind = SetKind.Failure)),
-            listOf(set(30.0, 11), set(30.0, 11), set(20.0, 12, kind = SetKind.Drop)),
+            listOf(set(10.0, 9), set(10.0, 9)),
+            listOf(set(30.0, 11), set(30.0, 11), set(20.0, 12)),
         )
         return id
     }
@@ -198,6 +198,7 @@ internal object SampleData {
         graph.sessions.finish(pushA, Finish.WithoutThem, at(26, 18, 2, month = 10))
         graph.alone {
             it.execute(null, "UPDATE session SET template_id = (SELECT id FROM template WHERE name = session.name) WHERE template_id IS NULL", 0)
+            it.notifyListeners("session") // a write past the queries tells no screen by itself
         }
     }
 
