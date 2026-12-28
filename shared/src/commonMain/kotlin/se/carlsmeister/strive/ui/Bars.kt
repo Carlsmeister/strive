@@ -26,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -129,15 +130,15 @@ internal fun BarButton(label: String, onClick: () -> Unit, filled: Boolean) =
         }
     }
 
-/** `.lt`, a screen's large title (a tab's root such as Food, or History) with [actions] at the end. */
+/** `.lt`, a screen's large title (a tab's root such as Food, or History) with [actions] at the end; [style] is a board's own size (EX-05). */
 @Composable
-internal fun LargeTitle(title: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) =
+internal fun LargeTitle(title: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.headlineLarge,
+                        actions: @Composable RowScope.() -> Unit = {}) =
     Row(
         modifier.padding(top = StriveTheme.spacing.s4),
         horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, Modifier.weight(1f),
-            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = null))
+        Text(title, Modifier.weight(1f), style = style.css())
         actions()
     }
 

@@ -145,8 +145,8 @@ TYPE = {
 # San Francisco's tracking per point size, in 1/2048 em, read from SFNS.ttf's trak table with hb-shape (#81): every size the app
 # sets text in, so not the 7 sp space in a set's cell, a gap. Only Tokens.kt gets it: Chrome applies the table itself, so in
 # tokens.css it would count twice.
-TRACKING = {10: 24, 11: 12, 12: 0, 13: -12, 14: -22, 15: -32, 16: -40, 17: -52, 18: -50, 20: -46, 22: -24, 26: 17, 28: 28, 34: 24, 38: 20,
-            44: 17, 56: 11}
+TRACKING = {10: 24, 11: 12, 12: 0, 13: -12, 14: -22, 15: -32, 16: -40, 17: -52, 18: -50, 20: -46, 22: -24, 26: 17, 28: 28, 30: 27, 34: 24,
+            38: 20, 44: 17, 56: 11}
 SPACE = [4, 8, 12, 16, 20, 24, 32, 40, 48]
 BLUR = "24px"
 SHAPE = {"extra-small": "6px", "small": "10px", "medium": "12px", "large": "16px", "large-increased": "20px", "extra-large": "28px", "full": "9999px"}

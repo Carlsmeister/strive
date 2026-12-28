@@ -1,6 +1,9 @@
 package se.carlsmeister.strive.library
 
+import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.ExerciseType
 import se.carlsmeister.strive.data.Mark
 import se.carlsmeister.strive.data.Muscle
@@ -36,6 +39,18 @@ internal val Mark?.line: StringResource
         Mark.Yes -> Res.string.mark_yes_line; Mark.Sub -> Res.string.mark_sub_line; Mark.Test -> Res.string.mark_test_line
         Mark.No -> Res.string.mark_no_line; null -> Res.string.mark_none_line
     }
+
+/** The marks in the order EX-05-mark lists them. */
+internal val Marked: List<Mark?> = listOf(Mark.Yes, Mark.Sub, Mark.Test, Mark.No, null)
+
+/**
+ * The line under In my programmes: the [alternative]'s name for Swap once a chosen one can be suggested, so not an archived one, else what
+ * the mark does.
+ */
+@Composable
+internal fun programmeLine(mark: Mark?, alternative: Exercise?): String =
+    if (mark == Mark.Sub && alternative != null && !alternative.archived) stringResource(Res.string.alternative_first, alternative.name)
+    else stringResource(mark.line)
 
 /** Carl's movement patterns, stored in Swedish as his exercise library names them, in the chip row's order. */
 internal val Patterns = linkedMapOf(

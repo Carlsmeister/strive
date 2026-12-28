@@ -42,7 +42,6 @@ import strive.shared.generated.resources.add_count
 import strive.shared.generated.resources.add_exercises
 import strive.shared.generated.resources.add_none
 import strive.shared.generated.resources.alternatives
-import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.chip_mobility
 import strive.shared.generated.resources.create_named
@@ -78,7 +77,6 @@ import strive.shared.generated.resources.swap_line_pattern
 import strive.shared.generated.resources.swap_named
 import strive.shared.generated.resources.swap_none
 import strive.shared.generated.resources.tab_plan
-import strive.shared.generated.resources.tab_start
 import strive.shared.generated.resources.unsaved_question
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -235,12 +233,6 @@ class LibraryFlowTest {
         see(off)
         assertEquals(false, shows(on) || shows(remove))
         searchAndPatternStand()
-    }
-
-    private suspend fun ComposeUiTest.startWorkout() {
-        tapIcon(Res.string.tab_start)
-        tapIcon(Res.string.bubble_empty_desc)
-        see(hasText(getString(Res.string.finish)))
     }
 
     /** The Swap list for [name], the one exercise of a started workout. */

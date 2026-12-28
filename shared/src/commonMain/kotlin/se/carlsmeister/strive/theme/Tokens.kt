@@ -294,7 +294,7 @@ internal val MaterialShadowOffsetY: Dp = 8.dp
 internal val MaterialShadowRadius: Dp = 24.dp
 
 /** San Francisco's tracking per point size, in 1/2048 em. */
-internal val AppleTracking = mapOf(10f to 24, 11f to 12, 12f to 0, 13f to -12, 14f to -22, 15f to -32, 16f to -40, 17f to -52, 18f to -50, 20f to -46, 22f to -24, 26f to 17, 28f to 28, 34f to 24, 38f to 20, 44f to 17, 56f to 11)
+internal val AppleTracking = mapOf(10f to 24, 11f to 12, 12f to 0, 13f to -12, 14f to -22, 15f to -32, 16f to -40, 17f to -52, 18f to -50, 20f to -46, 22f to -24, 26f to 17, 28f to 28, 30f to 27, 34f to 24, 38f to 20, 44f to 17, 56f to 11)
 
 // Numbers use tabular figures (strive#15, Q5); tnum changes digits only. The line box is CSS's: half the leading above the first
 // line and half below the last.

@@ -330,13 +330,10 @@ private fun Logging(exercise: Exercise?, draft: ExerciseDraft, usage: Usage?, de
 @Composable
 private fun Programmes(draft: ExerciseDraft, alternative: Exercise?, edit: (ExerciseDraft.() -> ExerciseDraft) -> Unit, onAlternative: () -> Unit) {
     val swap = draft.mark == Mark.Sub
-    val footnote = if (swap && alternative != null && !alternative.archived) stringResource(Res.string.alternative_first, alternative.name)
-        else stringResource(draft.mark.line)
-    ListGroup(stringResource(Res.string.in_my_programmes), footnote = footnote) {
+    ListGroup(stringResource(Res.string.in_my_programmes), footnote = programmeLine(draft.mark, alternative)) {
         ListBlock(listOfNotNull<@Composable () -> Unit>(
             {
-                PullDownRow(stringResource(Res.string.mark), listOf(Mark.Yes, Mark.Sub, Mark.Test, Mark.No, null), draft.mark,
-                    { stringResource(it.label) }, quiet = true) { edit { copy(mark = it) } }
+                PullDownRow(stringResource(Res.string.mark), Marked, draft.mark, { stringResource(it.label) }, quiet = true) { edit { copy(mark = it) } }
             },
             if (swap) ({
                 ListRow(stringResource(Res.string.alternative), value = alternative?.name ?: stringResource(Res.string.choose), chevron = true,

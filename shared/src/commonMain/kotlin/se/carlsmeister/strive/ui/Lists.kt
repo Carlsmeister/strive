@@ -49,7 +49,7 @@ internal enum class RowTone { Plain, Action, Danger, Locked }
  * `.row`: the title left; a [value] (`.val`) and a [chevron] right; a [leading] glyph in a 30 dp tile (`.row.lead`). [centered] is
  * `.row.center`. [pullDown] is `.val.teal` with `ic-updown`: the value opens a pull-down (WO-12). [chip] draws the value as a `.chip`: a
  * tap changes it (WO-21's times). [glyph] follows the value in its own grey (EX-09, EX-10). [elastic] is for a long value: the title
- * wraps beside it, and past 220 dp, its chevron included, the value ends in an ellipsis.
+ * wraps beside it, and past 220 dp, its chevron included, the value ends in an ellipsis. [leadingSize] is the [leading] glyph's own.
  */
 @Composable
 internal fun ListRow(
@@ -64,6 +64,7 @@ internal fun ListRow(
     chip: Boolean = false,
     glyph: ImageVector? = null,
     elastic: Boolean = false,
+    leadingSize: Dp = 18.dp,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -75,7 +76,7 @@ internal fun ListRow(
     ) {
         if (leading != null) {
             Box(Modifier.size(30.dp).background(colors.surfaceContainerHigh, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                Icon(leading, contentDescription = null, Modifier.size(18.dp), tint = colors.onSurface)
+                Icon(leading, contentDescription = null, Modifier.size(leadingSize), tint = colors.onSurface)
             }
         }
         val ink = when (tone) {

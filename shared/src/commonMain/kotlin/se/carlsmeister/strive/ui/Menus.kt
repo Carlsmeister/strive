@@ -151,7 +151,7 @@ internal fun TextStyle.css() = copy(fontFeatureSettings = null)
  * `.mrow`: [text] left, a 20 dp [icon] or a [tail] right. [danger] is `.mrow.danger`, in error. A non-null [checked] adds `.lead`'s
  * 20 dp column holding an 18 dp `Check` (`ic-check s18`) at its start in primary when true; [back] is a submenu's back row
  * (`.mrow.lead.back`), in label-large and primary, as `.back` colours it, with an 18 dp `ChevL` in that column.
- * [tailBadge] draws the tail as a set's badge, 32 by 24 in 600 13 (WO-13-menu).
+ * [tailBadge] draws the tail as a set's badge, 32 by 24 in 600 13 (WO-13-menu). [line] is a grey `small` under the text (EX-05-mark).
  * It presses as a list row does: surface-container-highest, no scale.
  */
 @Composable
@@ -165,6 +165,7 @@ internal fun MenuRow(
     checked: Boolean? = null,
     back: Boolean = false,
     tailBadge: Boolean = false,
+    line: String? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -174,8 +175,8 @@ internal fun MenuRow(
     val ink = if (danger) colors.error else if (back) colors.primary else colors.onSurface
     val lead = checked != null || back
     // A border is whole device pixels, as Chrome draws the board's: 0.5 dp is 1 px at 3x, where a 0.5 dp layout rounds to 2.
-    val line = with(LocalDensity.current) { StriveTheme.borders.hairline.toPx().toInt().coerceAtLeast(1).toDp() }
-    Box(Modifier.layoutId(LINE).fillMaxWidth().height(line).background(colors.outlineVariant))
+    val hairline = with(LocalDensity.current) { StriveTheme.borders.hairline.toPx().toInt().coerceAtLeast(1).toDp() }
+    Box(Modifier.layoutId(LINE).fillMaxWidth().height(hairline).background(colors.outlineVariant))
     Row(
         Modifier.layoutId(ROW).fillMaxWidth()
             .clickable(source, indication = null, enabled = LocalMenuLive.current, role = Role.Button, onClick = onClick)
@@ -193,7 +194,10 @@ internal fun MenuRow(
                 }
             }
         }
-        Text(text, Modifier.weight(1f), color = ink, style = (if (back) type.labelLarge else type.bodyLarge).css())
+        Column(Modifier.weight(1f)) {
+            Text(text, color = ink, style = (if (back) type.labelLarge else type.bodyLarge).css())
+            if (line != null) Text(line, color = colors.onSurfaceVariant, style = type.bodySmall.css())
+        }
         icon?.let { Icon(it, null, Modifier.size(20.dp).testTag(MENU_ICON), tint = ink) }
         tail?.let {
             val color = if (tailColor == Color.Unspecified) colors.onSurfaceVariant else tailColor
@@ -211,17 +215,18 @@ internal fun MenuRow(
 /**
  * A `.row` whose value opens a [GlassMenu] of [options] read as [text], the [chosen] one checked. The row reads [value] where it says
  * less than the menu. The value is teal (WO-12), or grey when [quiet] (EX-09). Opening it clears the focus, or the keyboard would cover it.
+ * [line] says what each option does, in a menu then 286 dp wide (EX-05-mark).
  */
 @Composable
 internal fun <T> PullDownRow(label: String, options: List<T>, chosen: T, text: @Composable (T) -> String, quiet: Boolean = false,
-                             value: String? = null, onChoose: (T) -> Unit) {
+                             value: String? = null, line: (@Composable (T) -> String)? = null, onChoose: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
     Box {
         ListRow(label, value = value ?: text(chosen), pullDown = !quiet, glyph = if (quiet) StriveIcons.Updown else null,
             onClick = { focus.clearFocus(); open = true })
-        GlassMenu(open, { open = false }) {
-            for (o in options) MenuRow(text(o), { open = false; onChoose(o) }, checked = o == chosen)
+        GlassMenu(open, { open = false }, if (line != null) Modifier.width(286.dp) else Modifier) {
+            for (o in options) MenuRow(text(o), { open = false; onChoose(o) }, checked = o == chosen, line = line?.invoke(o))
         }
     }
 }

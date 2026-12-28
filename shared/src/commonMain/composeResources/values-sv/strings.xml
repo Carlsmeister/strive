@@ -56,7 +56,6 @@
     <string name="bar_weight">Stång</string>
     <string name="yes">Ja</string>
     <string name="no">Nej</string>
-    <string name="kg">%1$s kg</string>
     <string name="mark_yes">Ja</string>
     <string name="mark_sub">Byt</string>
     <string name="mark_test">Testa</string>
@@ -377,6 +376,14 @@
     <string name="archived_hidden">Arkiverad · dold i biblioteket</string>
     <string name="archived_line">Historiken finns kvar. Återställ lägger tillbaka övningen i biblioteket och övningsväljaren.</string>
     <string name="restore">Återställ</string>
+    <!-- An exercise's About (#60) -->
+    <string name="figure_front">Fram</string>
+    <string name="figure_back">Bak</string>
+    <string name="figure_line">Ingen illustration än. Strive ritar musklerna som arbetar tills det finns en.</string>
+    <string name="muscles_equipment">Muskler och utrustning</string>
+    <string name="primary">Primär</string>
+    <string name="about_settings">Inställningar</string>
+    <string name="change_in_edit">Ändra dem med ⋯ › Ändra.</string>
     <!-- The library, the picker and the Swap list (#60) -->
     <string name="search_count">Sök bland %1$d övningar</string>
     <string name="sort">Sortera</string>

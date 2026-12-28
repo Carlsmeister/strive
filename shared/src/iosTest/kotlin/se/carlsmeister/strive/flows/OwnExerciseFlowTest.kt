@@ -45,11 +45,9 @@ import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_exercise
 import strive.shared.generated.resources.discard_changes
 import strive.shared.generated.resources.done
-import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.equipment
 import strive.shared.generated.resources.equipment_bodyweight
 import strive.shared.generated.resources.exercise_name
-import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.instructions
 import strive.shared.generated.resources.instructions_hint
 import strive.shared.generated.resources.keep_editing
@@ -98,21 +96,6 @@ class OwnExerciseFlowTest {
     }
 
     private suspend fun ComposeUiTest.save() = tap(button(getString(Res.string.save)) and isEnabled())
-
-    /** From the exercise's page to its form. */
-    private suspend fun ComposeUiTest.openEdit() {
-        tapIcon(Res.string.exercise_options)
-        tap(inMenu(Res.string.edit))
-        see(hasText(getString(Res.string.save)))
-    }
-
-    /** Taps a row that may lie below the form's fold. */
-    private suspend fun ComposeUiTest.tapBelow(text: StringResource) {
-        val row = button(getString(text))
-        see(row)
-        onNode(row).performScrollTo()
-        tap(row)
-    }
 
     @Test
     fun anExerciseCreatedInThePickerIsTickedAndAdded() = flow { graph ->
