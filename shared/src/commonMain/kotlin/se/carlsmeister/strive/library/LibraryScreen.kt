@@ -121,10 +121,10 @@ import strive.shared.generated.resources.swap_none
  * The exercise library (#17 L1, EX-01): one list with a sticky heading per muscle, search, a sort menu, pattern chips, a filter sheet and +
  * for a new exercise, which a search that nothing matches offers too, with its words as the name. Given [pick] it is the add-exercise
  * picker (Q19, EX-03): rows tick in the order tapped, and the bar at the bottom hands them over with Add, or two or more as one superset
- * with Superset given [onSuperset] (queue item 7). An exercise made here is ticked, says New and stands first; a search that finds it
- * lists it under its muscle alone. Given [swapFor] as well it swaps that exercise (Q8, EX-04): one tap picks. Its alternatives come first,
- * in [alternatives]' order, or a card says how to give it one; it stands faded under its muscle; and there is no way to make an exercise.
- * [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
+ * with Superset given [onSuperset] (queue item 7). An exercise made here clears the search, is ticked, says New and stands first; a
+ * search that finds it lists it under its muscle alone. Given [swapFor] as well it swaps that exercise (Q8, EX-04): one tap
+ * picks. Its alternatives come first, in [alternatives]' order, or a card says how to give it one; it stands faded under its muscle; and
+ * there is no way to make an exercise. [parent] names the screen back goes to; the picker has none, as it ends in Cancel.
  */
 @Composable
 internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Long) -> Unit, onBack: () -> Unit, pick: ((List<Long>) -> Unit)? = null,
@@ -191,6 +191,7 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
             val searching = filter.query.isNotBlank()
             // EX-03-search draws no count in the picker.
             val matches = if (searching && !ticks) (sections.values.flatten() + suggested).distinctBy { it.id }.size else 0
+            val new = if (searching) mine.filter { it.matches(filter.query) && it !in sections[it.primary].orEmpty() } else mine
             val swedish = Locale.current.language == "sv"
             val row: @Composable (Exercise) -> Unit = { e ->
                 ExerciseRow(e, log[e.id]?.text(e.type, swedish), filter.query,
@@ -208,12 +209,12 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
                     Text(pluralStringResource(Res.plurals.match_count, matches, matches), Modifier.padding(start = 20.dp, end = 20.dp, bottom = space.s16),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelMedium.css())
                 }
-                if (sections.isEmpty() && mine.isEmpty() && suggested.isEmpty()) item(key = "none") {
+                if (sections.isEmpty() && new.isEmpty() && suggested.isEmpty()) item(key = "none") {
                     NoMatch(filter.query.trim(), hidden = searching && everything.any { it.matches(filter.query) },
                         onCreate = if (swapFor == null) ({ form = it }) else null)
                 }
                 if (swapped != null && mates.isEmpty() && !searching) item(key = "no alternatives") { NoAlternatives(swapped.name) }
-                block("created", Res.string.created_by_you, if (searching) mine.filter { it !in sections[it.primary].orEmpty() } else mine, row = row)
+                block("created", Res.string.created_by_you, new, row = row)
                 block("alternatives", Res.string.alternatives, suggested,
                     note = if (suggested.firstOrNull()?.id == swapped?.alternativeId) Res.string.swap_line else Res.string.swap_line_pattern, row = row)
                 for ((muscle, those) in sections) block(muscle.key, muscle.label, those, row = row)
@@ -231,6 +232,8 @@ internal fun LibraryScreen(padding: PaddingValues, parent: String?, onOpen: (Lon
                 if (pick != null) {
                     picked += id
                     created += id
+                    // So it is seen at once, whatever its name.
+                    change(filter.copy(query = ""))
                 }
             }, name = name)
         }

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
@@ -36,6 +37,7 @@ import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.chip_mobility
 import strive.shared.generated.resources.create_named
+import strive.shared.generated.resources.created_by_you
 import strive.shared.generated.resources.done
 import strive.shared.generated.resources.equipment_dumbbells
 import strive.shared.generated.resources.exercise_options
@@ -46,11 +48,14 @@ import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.mark_no
 import strive.shared.generated.resources.match_count
 import strive.shared.generated.resources.muscle_chest
+import strive.shared.generated.resources.muscle_core
 import strive.shared.generated.resources.no_match
 import strive.shared.generated.resources.no_match_hidden
 import strive.shared.generated.resources.no_match_line
 import strive.shared.generated.resources.pattern_horizontal_press
+import strive.shared.generated.resources.primary_muscle
 import strive.shared.generated.resources.remove_filter
+import strive.shared.generated.resources.save
 import strive.shared.generated.resources.sort
 import strive.shared.generated.resources.sort_most
 import strive.shared.generated.resources.sort_name
@@ -126,6 +131,28 @@ class LibraryFlowTest {
         tap(Res.string.cancel)
         waitFor { !shows(name) }
         assertEquals(false, shows(hasText(getString(Res.string.unsaved_question))))
+    }
+
+    /** What was made in the picker is no hit unless the search finds it. */
+    @Test
+    fun aSearchThatMissesACreatedExerciseOffersCreate() = flow {
+        startWorkout()
+        tap(Res.string.add_exercises)
+        val names = listOf("Copenhagen Plank", "zzzz")
+        for (name in names) {
+            // With spaces around it in the search field, so only the form's field is exactly the name.
+            search(" $name ")
+            see(hasText(getString(Res.string.no_match)))
+            assertEquals(false, shows(button(names.first())))
+            tap(button(getString(Res.string.create_named, name)))
+            see(hasText(name) and hasSetTextAction())
+            tap(Res.string.primary_muscle)
+            pick(Res.string.muscle_core)
+            tap(Res.string.save)
+            see(button(name) and isOn())
+        }
+        val (heading, chest) = listOf(Res.string.created_by_you, Res.string.muscle_chest).map { top(hasText(getString(it))) }
+        for (name in names) assertTrue(top(button(name) and isOn()) in heading..chest, "$name under Created by you")
     }
 
     @Test
