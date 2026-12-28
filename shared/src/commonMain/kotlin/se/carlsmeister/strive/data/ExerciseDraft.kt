@@ -53,6 +53,9 @@ internal data class ExerciseDraft(
 internal val ExerciseType.weighs
     get() = this == ExerciseType.WeightReps || this == ExerciseType.BodyweightReps || this == ExerciseType.Distance
 
+/** Whether a set of the type records reps and RIR; the others record seconds. */
+internal val ExerciseType.countsReps get() = this != ExerciseType.Time && this != ExerciseType.Distance
+
 /** The instructions in the app's language, or in the other when it has none. */
 internal fun Exercise.stepsIn(swedish: Boolean) = if (swedish) stepsSv.ifEmpty { stepsEn } else stepsEn.ifEmpty { stepsSv }
 

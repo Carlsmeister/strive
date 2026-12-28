@@ -45,7 +45,9 @@ are the set's opening values.
 edit can change it.
 
 The tables are in `Template.sq`, the workout's columns in `Session.sq`, the migration in `8.sqm`, and what
-each write does with the cue and the goals in the KDoc of `Sessions` (`data/Sessions.kt`).
+each write does with the cue and the goals in the KDoc of `Sessions` (`data/Sessions.kt`). `SqlTemplates`
+(`data/Templates.kt`) makes the copies when a workout starts, and `usage` in `Exercise.sq` counts the
+templates.
 
 ## Consequences
 

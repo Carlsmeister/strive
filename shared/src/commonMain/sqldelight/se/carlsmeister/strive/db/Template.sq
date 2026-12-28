@@ -40,3 +40,28 @@ CREATE TABLE template_set (
 
 CREATE INDEX template_exercise_template ON template_exercise(template_id);
 CREATE INDEX template_set_exercise ON template_set(template_exercise_id);
+
+-- Every template, flat: one row per set, or per exercise or template without one. Newest first, ordered for grouping. last_done is the
+-- latest start of a finished workout from it; an edit's copy does not count (ADR 0012).
+rows:
+SELECT t.id, t.name, t.note, t.archived, d.last_done,
+    te.id AS te_id, te.exercise_id, te.cue, te.superset, te.progression, e.name AS exercise_name, e.type, e.primary_muscle, e.unit,
+    ts.id AS set_id, ts.kind, ts.reps_min, ts.reps_max, ts.rir_min, ts.rir_max, ts.weight, ts.metres, ts.seconds, ts.rest_seconds
+FROM template t
+LEFT JOIN (
+    SELECT template_id, MAX(started_at) AS last_done FROM session WHERE ended_at IS NOT NULL AND id > 0 GROUP BY template_id
+) d ON d.template_id = t.id
+LEFT JOIN template_exercise te ON te.template_id = t.id
+LEFT JOIN exercise e ON e.id = te.exercise_id
+LEFT JOIN template_set ts ON ts.template_exercise_id = te.id
+ORDER BY t.id DESC, te.position, ts.position;
+
+insertTemplate:
+INSERT INTO template(name, note) VALUES (?, ?);
+
+insertExercise:
+INSERT INTO template_exercise(template_id, exercise_id, position, cue, superset, progression) VALUES (?, ?, ?, ?, ?, ?);
+
+insertSet:
+INSERT INTO template_set(template_exercise_id, position, kind, reps_min, reps_max, rir_min, rir_max, weight, metres, seconds, rest_seconds)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

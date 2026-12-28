@@ -135,8 +135,7 @@ internal fun numberAsWorking(sets: List<WorkoutSet>, index: Int) = 1 + sets.take
  */
 internal fun previousOf(sets: List<WorkoutSet>, index: Int, last: List<WorkoutSet>?): WorkoutSet? {
     val kind = sets[index].kind
-    fun same(other: SetKind) = if (kind.numbered) other.numbered else other == kind
-    return last?.filter { same(it.kind) }?.getOrNull(sets.take(index).count { same(it.kind) })
+    return last?.filter { kind.countsWith(it.kind) }?.getOrNull(sets.take(index).count { kind.countsWith(it.kind) })
 }
 
 /** The focus card's meta row (#42 P6). */

@@ -1,5 +1,6 @@
 package se.carlsmeister.strive.data
 
+import se.carlsmeister.strive.db.SessionQueries
 import se.carlsmeister.strive.db.SetsOf
 import se.carlsmeister.strive.db.StriveDatabase
 import app.cash.sqldelight.coroutines.asFlow
@@ -35,6 +36,9 @@ internal data class WorkoutSet(
  */
 internal enum class SetKind(val key: String, val letter: String?, val numbered: Boolean) {
     Normal("normal", null, true), Warmup("warmup", "W", false), Drop("drop", "D", false), Failure("failure", null, true);
+
+    /** Whether the two are counted in one series: working and failure sets are, warm-ups and drop sets each among their own. */
+    fun countsWith(other: SetKind) = if (numbered) other.numbered else other == this
 
     companion object {
         fun of(key: String) = entries.firstOrNull { it.key == key } ?: Normal
@@ -303,9 +307,8 @@ internal class SqlSessions(
 
     override fun history() = queries.finishedRows(::Row).asFlow().mapToList(io).map(::workouts)
 
-    override fun previous(sessionId: Long) = queries.previousSets(sessionId) { exerciseId, id, weight, reps, seconds, metres, rir, done, kind, rest ->
-        exerciseId to WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
-    }.asFlow().mapToList(io).map { rows -> rows.groupBy({ it.first }, { it.second }) }
+    override fun previous(sessionId: Long) =
+        queries.lastTime(sessionId).asFlow().mapToList(io).map { rows -> rows.groupBy({ it.first }, { it.second }) }
 
     override fun performances() = queries.performances { exerciseId, workouts, endedAt, id, weight, reps, seconds, metres, rir, done, kind, rest ->
         val set = WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
@@ -424,15 +427,13 @@ internal class SqlSessions(
             val perSideDiffers = type == ExerciseType.Time && from.perSide != to.per_side
             if (from.type != type || from.unitIn(default) != (WeightUnit.of(to.unit) ?: default) || perSideDiffers) {
                 if (from.sets.any { it.done }) return@transactionWithResult false
-                val countsReps = type in setOf(ExerciseType.WeightReps, ExerciseType.BodyweightReps, ExerciseType.Reps)
                 for (set in from.sets) {
                     queries.updateSet(
-                        null, set.reps?.toLong().takeIf { countsReps },
-                        set.seconds?.toLong().takeIf { type == ExerciseType.Time || type == ExerciseType.Distance },
-                        set.metres.takeIf { type == ExerciseType.Distance }, set.rir?.toLong().takeIf { countsReps }, set.done, set.rest?.toLong(), set.id,
+                        null, set.reps?.toLong().takeIf { type.countsReps }, set.seconds?.toLong().takeIf { !type.countsReps },
+                        set.metres.takeIf { type == ExerciseType.Distance }, set.rir?.toLong().takeIf { type.countsReps }, set.done, set.rest?.toLong(), set.id,
                     )
                 }
-                if (!countsReps) queries.clearGoals(sessionExerciseId)
+                if (!type.countsReps) queries.clearGoals(sessionExerciseId)
             }
             queries.swapExercise(exerciseId, sessionExerciseId)
             queries.setCue("", sessionExerciseId)
@@ -561,7 +562,12 @@ private class Row(
     val templateId: Long?, val cue: String?, val repsMin: Long?, val repsMax: Long?, val rirMin: Long?, val rirMax: Long?,
 )
 
-private fun range(min: Long?, max: Long?) = if (min == null || max == null) null else min.toInt()..max.toInt()
+/** Last time's sets, each with its exercise's id, as [Sessions.previous] has them. */
+internal fun SessionQueries.lastTime(sessionId: Long) = previousSets(sessionId) { exerciseId, id, weight, reps, seconds, metres, rir, done, kind, rest ->
+    exerciseId to WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
+}
+
+internal fun range(min: Long?, max: Long?) = if (min == null || max == null) null else min.toInt()..max.toInt()
 
 /** Groups the rows, already in workout, exercise and set order, back into workouts. */
 private fun workouts(rows: List<Row>): List<Workout> = rows.groupBy { it.id }.values.map { workout ->

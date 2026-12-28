@@ -143,6 +143,11 @@ INSERT INTO workout_set(session_exercise_id, position, weight, reps, seconds, me
 VALUES (:session_exercise_id, (SELECT COALESCE(MAX(position), -1) + 1 FROM workout_set WHERE session_exercise_id = :session_exercise_id),
     :weight, :reps, :seconds, :metres, :rest_seconds, :reps_min, :reps_max, :rir_min, :rir_max);
 
+-- A set of a workout started from a template, not logged.
+insertPlannedSet:
+INSERT INTO workout_set(session_exercise_id, position, kind, weight, reps, seconds, metres, rest_seconds, reps_min, reps_max, rir_min, rir_max)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
 lastSet:
 SELECT * FROM workout_set WHERE session_exercise_id = ? ORDER BY position DESC LIMIT 1;
 

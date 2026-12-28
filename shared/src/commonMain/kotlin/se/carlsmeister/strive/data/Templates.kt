@@ -1,0 +1,161 @@
+package se.carlsmeister.strive.data
+
+import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import se.carlsmeister.strive.db.Rows
+import se.carlsmeister.strive.db.StriveDatabase
+import se.carlsmeister.strive.workout.previousOf
+import kotlin.coroutines.CoroutineContext
+
+/** A target set. A null [weight] opens with last time's; a null [rest] is the default in Settings. */
+internal data class PlannedSet(
+    val kind: SetKind = SetKind.Normal, val reps: IntRange? = null, val rir: IntRange? = null, val weight: Double? = null,
+    val metres: Double? = null, val seconds: Int? = null, val rest: Int? = null,
+)
+
+internal data class PlannedExercise(
+    val exerciseId: Long, val sets: List<PlannedSet>, val cue: String = "", val superset: Long? = null, val progression: Boolean = true,
+)
+
+/** A [plan] with what its exercise is called and records. */
+internal data class TemplateExercise(val plan: PlannedExercise, val name: String, val type: ExerciseType, val muscle: Muscle, val unit: WeightUnit?)
+
+/** [lastDone] is when the latest finished workout started from it began, null for never. */
+internal data class Template(
+    val id: Long, val name: String, val note: String, val archived: Boolean, val exercises: List<TemplateExercise>, val lastDone: Long?,
+)
+
+internal interface Templates {
+    /** Every template, archived ones too, newest first. */
+    fun all(): Flow<List<Template>>
+
+    fun byId(id: Long): Flow<Template?>
+
+    suspend fun create(name: String, note: String, exercises: List<PlannedExercise>): Long
+
+    /** Saves [workout], open, finished or an edit's copy, as a new template: see [planned]. Its own template's note comes along while that one exists. */
+    suspend fun save(workout: Workout, name: String): Long
+
+    /** An open workout from the template, its sets as [openingSets] has them. Null, with nothing started, while a workout is open or once the template is gone. */
+    suspend fun start(id: Long, now: Long): Long?
+}
+
+/** What a template keeps of the workout: every exercise not skipped that has a set. */
+internal fun Workout.planned(): List<PlannedExercise> {
+    val kept = exercises.filter { !it.skipped && it.sets.isNotEmpty() }
+    return kept.zip(tidy(kept.map { Slot(it.id, it.superset) })) { e, slot ->
+        val countsReps = e.type.countsReps
+        val sets = e.sets.map { s ->
+            PlannedSet(
+                s.kind, (s.repGoal ?: s.reps?.let { it..it }).takeIf { countsReps }, s.rirGoal, s.weight.takeIf { !countsReps },
+                s.metres.takeIf { e.type == ExerciseType.Distance }, s.seconds.takeIf { !countsReps }, s.rest,
+            )
+        }
+        PlannedExercise(e.exerciseId, sets, e.cue, slot.group)
+    }
+}
+
+/** The sets a workout opens with for [plan] on an exercise of [type], given [last] time's; their ids are 0. */
+internal fun openingSets(plan: List<PlannedSet>, type: ExerciseType, last: List<WorkoutSet>?): List<WorkoutSet> {
+    val kinds = plan.map { WorkoutSet(0, kind = it.kind) }
+    // An exercise in a template can be given another type, so a value or a goal the type does not record is left out here, as a swap does.
+    return plan.foldIndexed(emptyList()) { i, opened, set ->
+        val was = previousOf(kinds, i, last) ?: opened.lastOrNull { it.kind.countsWith(set.kind) }
+        opened + WorkoutSet(
+            id = 0,
+            weight = (set.weight ?: was?.weight).takeIf { type.weighs },
+            reps = (if (set.reps == null) was?.reps else was?.reps?.coerceIn(set.reps) ?: set.reps.first).takeIf { type.countsReps },
+            seconds = (set.seconds ?: was?.seconds).takeIf { !type.countsReps },
+            metres = (set.metres ?: was?.metres).takeIf { type == ExerciseType.Distance },
+            kind = set.kind, rest = set.rest, repGoal = set.reps.takeIf { type.countsReps }, rirGoal = set.rir.takeIf { type.countsReps },
+        )
+    }
+}
+
+internal class SqlTemplates(private val database: StriveDatabase, private val io: CoroutineContext = Dispatchers.IO) : Templates {
+    private val queries = database.templateQueries
+    private val sessions = database.sessionQueries
+
+    override fun all() = queries.rows().asFlow().mapToList(io).map(::templates)
+
+    override fun byId(id: Long) = all().map { all -> all.firstOrNull { it.id == id } }
+
+    private fun stored(id: Long) = templates(queries.rows().executeAsList()).firstOrNull { it.id == id }
+
+    private fun lastId() = sessions.lastId().executeAsOne()
+
+    override suspend fun create(name: String, note: String, exercises: List<PlannedExercise>) = withContext(io) {
+        database.transactionWithResult { insert(name, note, exercises) }
+    }
+
+    override suspend fun save(workout: Workout, name: String) = withContext(io) {
+        database.transactionWithResult { insert(name, workout.templateId?.let(::stored)?.note.orEmpty(), workout.planned()) }
+    }
+
+    private fun insert(name: String, note: String, exercises: List<PlannedExercise>): Long {
+        queries.insertTemplate(name, note)
+        val template = lastId()
+        exercises.forEachIndexed { i, e ->
+            queries.insertExercise(template, e.exerciseId, i.toLong(), e.cue, e.superset, e.progression)
+            val added = lastId()
+            e.sets.forEachIndexed { n, s ->
+                queries.insertSet(
+                    added, n.toLong(), s.kind.key, s.reps?.first?.toLong(), s.reps?.last?.toLong(), s.rir?.first?.toLong(), s.rir?.last?.toLong(),
+                    s.weight, s.metres, s.seconds?.toLong(), s.rest?.toLong(),
+                )
+            }
+        }
+        return template
+    }
+
+    override suspend fun start(id: Long, now: Long) = withContext(io) {
+        database.transactionWithResult {
+            val template = stored(id)
+            if (template == null || sessions.openRows().executeAsList().isNotEmpty()) return@transactionWithResult null
+            sessions.insertSession(template.name, now, id)
+            val workout = lastId()
+            val added = template.exercises.mapIndexed { i, e ->
+                sessions.insertExercise(workout, e.plan.exerciseId)
+                lastId().also {
+                    sessions.setCue(e.plan.cue, it)
+                    sessions.place(i.toLong(), e.plan.superset, it)
+                }
+            }
+            // Last time is looked up for the exercises in the workout, so they are all in it first.
+            val last = sessions.lastTime(workout).executeAsList().groupBy({ it.first }, { it.second })
+            template.exercises.zip(added) { e, target ->
+                openingSets(e.plan.sets, e.type, last[e.plan.exerciseId]).forEachIndexed { i, s ->
+                    sessions.insertPlannedSet(
+                        target, i.toLong(), s.kind.key, s.weight, s.reps?.toLong(), s.seconds?.toLong(), s.metres, s.rest?.toLong(),
+                        s.repGoal?.first?.toLong(), s.repGoal?.last?.toLong(), s.rirGoal?.first?.toLong(), s.rirGoal?.last?.toLong(),
+                    )
+                }
+            }
+            workout
+        }
+    }
+}
+
+/** Groups the rows, already in template, exercise and set order, into templates. */
+private fun templates(rows: List<Rows>): List<Template> = rows.groupBy { it.id }.values.map { template ->
+    val t = template.first()
+    val exercises = template.filter { it.te_id != null }.groupBy { it.te_id }.values.map { exercise ->
+        val e = exercise.first()
+        val sets = exercise.filter { it.set_id != null }.map {
+            PlannedSet(
+                SetKind.of(it.kind!!), range(it.reps_min, it.reps_max), range(it.rir_min, it.rir_max), it.weight, it.metres, it.seconds?.toInt(),
+                it.rest_seconds?.toInt(),
+            )
+        }
+        TemplateExercise(
+            PlannedExercise(e.exercise_id!!, sets, e.cue!!, e.superset, e.progression!!), e.exercise_name!!, ExerciseType.of(e.type!!),
+            Muscle.of(e.primary_muscle!!), WeightUnit.of(e.unit),
+        )
+    }
+    Template(t.id, t.name, t.note, t.archived, exercises, t.last_done)
+}

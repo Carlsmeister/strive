@@ -36,6 +36,7 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     private val sqlExercises = SqlExercises(database, io)
     internal val exercises: Exercises = sqlExercises
     internal val sessions: Sessions = SqlSessions(database, io)
+    internal val templates: Templates = SqlTemplates(database, io)
 
     /** Timers and the last export's write, which outlive the screen, on Default so they run in real time under UI tests too (P5). */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -233,6 +233,11 @@ class RestoreTest {
     }
 
     @Test
+    fun aFileWhoseTemplatesCannotBeReadIsRefused() = runTest {
+        refusesUnreadable(fileOf { it.execute(null, "DROP TABLE template_set", 0) })
+    }
+
+    @Test
     fun aFileWithoutTheDeletedSeedTableIsRefused() = runTest {
         refusesUnreadable(fileOf { it.execute(null, "DROP TABLE deleted_seed", 0) })
     }

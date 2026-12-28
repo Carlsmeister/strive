@@ -92,8 +92,9 @@ private val Sentences = KeyboardOptions(capitalization = KeyboardCapitalization.
 
 /**
  * The form as a full-height sheet: a new exercise when [exercise] is null (EX-09), called [name] from the start, else that one's edit
- * (EX-10), which can also archive it and, when no workout has it, delete it. Nothing of the draft is stored before Save. It closes once a
- * write has answered, by [onSaved] with the exercise's id, [onDeleted], or [onDismiss] after Archive; a write that was refused leaves it open.
+ * (EX-10), which can also archive it and, when no workout or template has it, delete it. Nothing of the draft is stored before Save. It
+ * closes once a write has answered, by [onSaved] with the exercise's id, [onDeleted], or [onDismiss] after Archive; a write that was
+ * refused leaves it open.
  */
 @Composable
 internal fun ExerciseForm(exercise: Exercise?, onDismiss: () -> Unit, onSaved: (Long) -> Unit, onDeleted: () -> Unit = {}, name: String = "") {
@@ -343,7 +344,7 @@ private fun Programmes(draft: ExerciseDraft, alternative: Exercise?, edit: (Exer
     }
 }
 
-/** Archive and Delete, with why one is missing. Nothing until [usage] is read, nor for an archived exercise a workout has. */
+/** Archive and Delete, with why one is missing. Nothing until [usage] is read, nor for an archived exercise in use. */
 @Composable
 private fun Ending(exercise: Exercise, usage: Usage?, onArchive: () -> Unit, onDelete: () -> Unit) {
     if (usage == null || (exercise.archived && usage.used)) return

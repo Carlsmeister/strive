@@ -364,7 +364,7 @@
     <string name="alternative_first">Swap: the alternative, %1$s, is suggested first.</string>
     <string name="sticky_hint">Shown every time you do it</string>
     <string name="archive">Archive</string>
-    <string name="archive_line">Archive hides %1$s from the library and keeps its history. Only an exercise that is in no workout can be deleted.</string>
+    <string name="archive_line">Archive hides %1$s from the library and keeps its history. Only an exercise that is in no workout and no template can be deleted.</string>
     <string name="delete_exercise">Delete exercise</string>
     <string name="delete_exercise_line">%1$s is in no workout, so it can be deleted.</string>
     <string name="delete_named">Delete %1$s?</string>

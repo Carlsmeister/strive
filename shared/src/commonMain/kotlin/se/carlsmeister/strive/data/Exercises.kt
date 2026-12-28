@@ -73,8 +73,8 @@ internal data class Exercise(
 )
 
 /**
- * What an exercise has been used for: [used] when any workout has it, also one skipped without sets, [sets] with an edit's copies, and the
- * [logged] sets without them.
+ * What an exercise has been used for: [used] when any workout has it, also one skipped without sets, or any template; a workout's [sets]
+ * with an edit's copies, and the [logged] sets without them.
  */
 internal data class Usage(val used: Boolean = false, val sets: Int = 0, val logged: Int = 0)
 
@@ -105,7 +105,7 @@ internal interface Exercises {
     /** An archived exercise is left out of [all] and [Sessions.recent], and stays in the workouts that have it. */
     suspend fun setArchived(id: Long, archived: Boolean)
 
-    /** False, with nothing changed, when a workout has the exercise. No later seed brings a deleted built-in one back. */
+    /** False, with nothing changed, when a workout or a template has the exercise. No later seed brings a deleted built-in one back. */
     suspend fun delete(id: Long): Boolean
 
     suspend fun setMark(id: Long, mark: Mark?)
@@ -150,7 +150,7 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
 
     override fun usage(id: Long) = usageOf(id).asFlow().mapToOne(io)
 
-    private fun usageOf(id: Long) = queries.usage(id) { uses, sets, logged -> Usage(uses > 0, sets.toInt(), logged.toInt()) }
+    private fun usageOf(id: Long) = queries.usage(id) { uses, sets, logged -> Usage(uses!! > 0, sets.toInt(), logged.toInt()) }
 
     override suspend fun create(draft: ExerciseDraft, swedish: Boolean) = withContext(io) {
         database.transactionWithResult {

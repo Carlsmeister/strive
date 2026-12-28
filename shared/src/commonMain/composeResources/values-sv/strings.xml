@@ -364,7 +364,7 @@
     <string name="alternative_first">Byt: alternativet, %1$s, föreslås först.</string>
     <string name="sticky_hint">Visas varje gång du gör den</string>
     <string name="archive">Arkivera</string>
-    <string name="archive_line">Arkivera döljer %1$s i biblioteket och behåller historiken. Bara en övning som inte finns i något pass kan tas bort.</string>
+    <string name="archive_line">Arkivera döljer %1$s i biblioteket och behåller historiken. Bara en övning som inte finns i något pass eller någon mall kan tas bort.</string>
     <string name="delete_exercise">Ta bort övningen</string>
     <string name="delete_exercise_line">%1$s finns inte i något pass och kan tas bort.</string>
     <string name="delete_named">Ta bort %1$s?</string>

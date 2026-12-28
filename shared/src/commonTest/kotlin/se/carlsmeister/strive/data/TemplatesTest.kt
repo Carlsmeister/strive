@@ -1,0 +1,278 @@
+package se.carlsmeister.strive.data
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import se.carlsmeister.strive.db.StriveDatabase
+import se.carlsmeister.strive.workout.changed
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class TemplatesTest {
+    private val driver = memoryDriver()
+    private val database = StriveDatabase(driver)
+    private val sessions = SqlSessions(database)
+    private val templates = SqlTemplates(database)
+    private val bench = exercise("Bench Press BB")
+    private val incline = exercise("Incline Press DB")
+    private val row = exercise("Row BB")
+    private val plank = exercise("Plank", "time")
+    private val sled = exercise("Sled Push", "distance")
+    private var clock = 0L
+
+    private val target = PlannedSet(reps = 6..8, rir = 2..3, weight = 80.0, rest = 120)
+
+    private fun exercise(name: String, type: String = "weight_reps"): Long {
+        database.exerciseQueries.insertSeed(name, "", "chest", "", "", "", type, false, 2.5, 20.0, "strength", "", "", "", "")
+        return database.exerciseQueries.all().executeAsList().first { it.name == name }.id
+    }
+
+    private suspend fun opened(id: Long) = sessions.workout(id).first()!!
+
+    private suspend fun read(template: Long) = templates.byId(template).first()!!
+
+    /** Adds the exercise to the workout with [sets], stored as they are. */
+    private suspend fun fill(workout: Long, exercise: Long, sets: List<WorkoutSet>) {
+        sessions.add(workout, listOf(exercise))
+        repeat(sets.size - 1) { sessions.addSet(opened(workout).exercises.last().id) }
+        sets.zip(opened(workout).exercises.last().sets) { set, stored ->
+            sessions.saveSet(set.copy(id = stored.id))
+            database.sessionQueries.setKind(set.kind.key, stored.id)
+        }
+    }
+
+    /** A finished workout, each one later than the one before. */
+    private suspend fun finished(name: String, vararg exercises: Pair<Long, List<WorkoutSet>>): Workout {
+        val id = sessions.start(name, ++clock)
+        for ((exercise, sets) in exercises) fill(id, exercise, sets)
+        sessions.finish(id, Finish.WithoutThem, clock)
+        return opened(id)
+    }
+
+    /** A template with one bench set, [target]. */
+    private suspend fun benchTemplate() = templates.create("Push A", "Long rests.", listOf(PlannedExercise(bench, listOf(target), "Slow down.")))
+
+    /** A finished workout from [template], started at [at]. */
+    private suspend fun doneFrom(template: Long, at: Long): Workout {
+        val id = templates.start(template, at)!!
+        sessions.finish(id, Finish.LogAsTheyStand, at)
+        return opened(id)
+    }
+
+    private fun deleteRowsOf(template: Long) {
+        driver.execute(null, "DELETE FROM template_set WHERE template_exercise_id IN (SELECT id FROM template_exercise WHERE template_id = $template)", 0)
+        driver.execute(null, "DELETE FROM template_exercise WHERE template_id = $template", 0)
+        driver.execute(null, "DELETE FROM template WHERE id = $template", 0)
+    }
+
+    /** What a workout from a template keeps of it. */
+    private fun Workout.kept() = exercises.single().let { e -> listOf(templateId, e.cue, e.sets.map { it.repGoal to it.rirGoal }) }
+
+    @Test
+    fun aCreatedTemplateReadsBackAsItWasMade() = runTest {
+        SqlExercises(database).setSettings(bench, 5.0, 45.0, WeightUnit.Lb)
+        val plans = listOf(
+            PlannedExercise(bench, listOf(PlannedSet(SetKind.Warmup, 10..10), target), "Slow down.", progression = false),
+            PlannedExercise(plank, listOf(PlannedSet(seconds = 45)), superset = 1),
+            PlannedExercise(sled, listOf(PlannedSet(metres = 40.0, weight = 100.0)), superset = 1),
+        )
+        val id = templates.create("Push A", "Long rests.", plans)
+        val expected = Template(
+            id, "Push A", "Long rests.", archived = false, lastDone = null,
+            exercises = listOf(
+                TemplateExercise(plans[0], "Bench Press BB", ExerciseType.WeightReps, Muscle.Chest, WeightUnit.Lb),
+                TemplateExercise(plans[1], "Plank", ExerciseType.Time, Muscle.Chest, null),
+                TemplateExercise(plans[2], "Sled Push", ExerciseType.Distance, Muscle.Chest, null),
+            ),
+        )
+        assertEquals(expected, read(id))
+        assertNull(templates.byId(id + 1).first())
+    }
+
+    @Test
+    fun aStartedTemplateOpensWithItsExercisesTargetsAndCue() = runTest {
+        finished("Pass", bench to listOf(
+            WorkoutSet(0, 40.0, 10, rir = 5, done = true, kind = SetKind.Warmup), WorkoutSet(0, 77.5, 8, rir = 2, done = true),
+            WorkoutSet(0, 80.0, 5, rir = 0, done = true),
+        ))
+        val working = PlannedSet(reps = 6..8, rir = 2..3, rest = 120)
+        val template = templates.create("Push A", "", listOf(
+            PlannedExercise(bench, listOf(PlannedSet(SetKind.Warmup, 10..10), working, working), "Skulderbladen ihop."),
+            PlannedExercise(incline, listOf(PlannedSet(reps = 8..12)), superset = 1),
+            PlannedExercise(row, listOf(PlannedSet(reps = 8..12)), superset = 1),
+        ))
+        val id = templates.start(template, 9)!!
+        val open = sessions.open().first()!!
+        assertEquals(listOf(id, "Push A", 9L, template), listOf(open.id, open.name, open.startedAt, open.templateId))
+        assertEquals(
+            listOf(Triple(bench, "Skulderbladen ihop.", null), Triple(incline, "", 1L), Triple(row, "", 1L)),
+            open.exercises.map { Triple(it.exerciseId, it.cue, it.superset) },
+        )
+        assertEquals(
+            listOf(
+                WorkoutSet(0, 40.0, 10, kind = SetKind.Warmup, repGoal = 10..10),
+                WorkoutSet(0, 77.5, 8, rest = 120, repGoal = 6..8, rirGoal = 2..3),
+                WorkoutSet(0, 80.0, 6, rest = 120, repGoal = 6..8, rirGoal = 2..3),
+            ),
+            open.exercises.first().sets.map { it.copy(id = 0) },
+        )
+    }
+
+    @Test
+    fun aSledPushOpensWithItsMetresAndItsWeight() = runTest {
+        val first = finished("Sled", sled to listOf(WorkoutSet(0, weight = 100.0, metres = 40.0, done = true)))
+        val template = templates.save(first, "Sled")
+        // Done lighter and shorter since, so the values can only be the template's.
+        finished("Other", sled to listOf(WorkoutSet(0, weight = 60.0, metres = 20.0, done = true)))
+        val set = opened(templates.start(template, 9)!!).exercises.single().sets.single()
+        assertEquals(100.0 to 40.0, set.weight to set.metres)
+        assertFalse(set.done)
+    }
+
+    private fun opens(plan: List<PlannedSet>, vararg last: WorkoutSet, type: ExerciseType = ExerciseType.WeightReps) =
+        openingSets(plan, type, last.toList().ifEmpty { null }).map { it.weight to it.reps }
+
+    @Test
+    fun aSetWithoutALastTimeOpensLikeTheOneBeforeIt() {
+        assertEquals(List(3) { 50.0 to 9 }, opens(List(3) { PlannedSet(reps = 8..10) }, WorkoutSet(1, 50.0, 9)))
+        assertEquals(
+            List(2) { 10.0 to 9 },
+            opens(listOf(PlannedSet(reps = 8..12), PlannedSet(SetKind.Failure, 8..12)), WorkoutSet(1, 10.0, 9), type = ExerciseType.BodyweightReps),
+        )
+        assertEquals(
+            listOf(50.0 to 9, null to 12),
+            opens(listOf(PlannedSet(reps = 8..10), PlannedSet(SetKind.Drop, 12..15)), WorkoutSet(1, 50.0, 9)),
+        )
+        assertEquals(List(3) { null to 8 }, opens(List(3) { PlannedSet(reps = 8..10) }))
+    }
+
+    @Test
+    fun aPlannedWeightWinsOverLastTimes() {
+        assertEquals(
+            listOf(10.0 to 9),
+            opens(listOf(PlannedSet(reps = 8..12, weight = 10.0)), WorkoutSet(1, 15.0, 9), type = ExerciseType.BodyweightReps),
+        )
+    }
+
+    /** An exercise in a template alone can still be given another type. */
+    @Test
+    fun aSetOpensOnlyWithWhatItsTypeRecords() {
+        val plan = listOf(PlannedSet(reps = 6..8, rir = 2..3, weight = 80.0, metres = 40.0, seconds = 30, rest = 120))
+        val goals = WorkoutSet(0, rest = 120, repGoal = 6..8, rirGoal = 2..3)
+        val expected = mapOf(
+            ExerciseType.WeightReps to goals.copy(weight = 80.0, reps = 6),
+            ExerciseType.BodyweightReps to goals.copy(weight = 80.0, reps = 6),
+            ExerciseType.Reps to goals.copy(reps = 6),
+            ExerciseType.Time to WorkoutSet(0, seconds = 30, rest = 120),
+            ExerciseType.Distance to WorkoutSet(0, weight = 80.0, metres = 40.0, seconds = 30, rest = 120),
+        )
+        assertEquals(expected, ExerciseType.entries.associateWith { openingSets(plan, it, null).single() })
+    }
+
+    @Test
+    fun aWorkoutKeepsItsTargetsWhenItsTemplateIsGone() = runTest {
+        val template = benchTemplate()
+        val id = templates.start(template, 1)!!
+        deleteRowsOf(template)
+        assertEquals(listOf(template, "Slow down.", listOf(6..8 to 2..3)), opened(id).kept())
+        assertEquals("", read(templates.save(opened(id), "Push A")).note)
+    }
+
+    @Test
+    fun anEditKeepsTheTemplateItsCueAndItsTargets() = runTest {
+        val template = benchTemplate()
+        val original = doneFrom(template, 1_000)
+        val copy = sessions.edit(original.id)
+        assertFalse(changed(original, opened(copy)))
+        sessions.setStart(copy, 3_601_000)
+        assertEquals(1_000, read(template).lastDone)
+        sessions.saveEdit(original.id, Finish.WithoutThem)
+        assertEquals(3_601_000, read(template).lastDone)
+        assertEquals(original.kept(), opened(original.id).kept())
+    }
+
+    @Test
+    fun doingItAgainKeepsTheTemplate() = runTest {
+        val template = benchTemplate()
+        val first = doneFrom(template, 1)
+        val again = sessions.again(first.id, 5)!!
+        assertEquals(first.kept(), opened(again).kept())
+        assertEquals(1, read(template).lastDone)
+        sessions.finish(again, Finish.LogAsTheyStand, 6)
+        assertEquals(5, read(template).lastDone)
+    }
+
+    @Test
+    fun aTemplateSavedFromAnExerciseSwappedToATimedOneHasNoGoals() = runTest {
+        val id = templates.start(benchTemplate(), 1)!!
+        val swapped = opened(id).exercises.single()
+        assertTrue(sessions.swap(swapped.id, plank))
+        sessions.saveSet(opened(id).exercises.single().sets.single().copy(seconds = 45))
+        val saved = read(templates.save(opened(id), "Core"))
+        assertEquals(PlannedExercise(plank, listOf(PlannedSet(seconds = 45, rest = 120))), saved.exercises.single().plan)
+    }
+
+    @Test
+    fun savingLeavesOutSkippedExercisesWeightsAndRir() = runTest {
+        val id = sessions.start("Push", 1)
+        sessions.add(id, listOf(bench, row), superset = true)
+        val (first, partner) = opened(id).exercises
+        sessions.saveSet(first.sets.single().copy(weight = 80.0, reps = 8, rir = 2, rest = 90, done = true))
+        sessions.skip(partner.id, true)
+        val template = read(templates.save(opened(id), "Push A"))
+        assertEquals("Push A" to "", template.name to template.note)
+        assertEquals(listOf(PlannedExercise(bench, listOf(PlannedSet(reps = 8..8, rest = 90)))), template.exercises.map { it.plan })
+    }
+
+    @Test
+    fun aWorkoutFromATemplateSavedAgainKeepsTheGoalsTheCueAndTheTemplatesNote() = runTest {
+        val id = templates.start(benchTemplate(), 1)!!
+        sessions.saveSet(opened(id).exercises.single().sets.single().copy(reps = 5, rir = 0, done = true))
+        sessions.setNote(id, "Tired today.")
+        sessions.finish(id, Finish.WithoutThem, 2)
+        val saved = read(templates.save(opened(id), "Push B"))
+        assertEquals("Long rests.", saved.note)
+        assertEquals(PlannedExercise(bench, listOf(target.copy(weight = null)), "Slow down."), saved.exercises.single().plan)
+    }
+
+    @Test
+    fun aTemplateDoesNotStartOverAnOpenWorkout() = runTest {
+        val template = benchTemplate()
+        assertNull(templates.start(template + 1, 1))
+        assertNull(sessions.open().first())
+        val open = templates.start(template, 2)!!
+        assertNull(templates.start(template, 3))
+        assertEquals(listOf(open), database.sessionQueries.openRows().executeAsList().map { it.id })
+    }
+
+    @Test
+    fun lastDoneIsTheLatestFinishedWorkout() = runTest {
+        val template = benchTemplate()
+        val id = templates.start(template, 3)!!
+        assertNull(read(template).lastDone)
+        sessions.finish(id, Finish.LogAsTheyStand, 4)
+        assertEquals(3, read(template).lastDone)
+        doneFrom(template, 7)
+        doneFrom(benchTemplate(), 9)
+        assertEquals(7, read(template).lastDone)
+    }
+
+    @Test
+    fun templatesComeNewestFirst() = runTest {
+        for (name in listOf("Push", "Pull", "Legs")) templates.create(name, "", emptyList())
+        assertEquals(listOf("Legs", "Pull", "Push"), templates.all().first().map { it.name })
+    }
+
+    @Test
+    fun aDeletedTemplatesIdIsNotUsedAgain() = runTest {
+        val old = benchTemplate()
+        doneFrom(old, 1)
+        deleteRowsOf(old)
+        val new = benchTemplate()
+        assertNotEquals(old, new)
+        assertNull(read(new).lastDone)
+    }
+}
