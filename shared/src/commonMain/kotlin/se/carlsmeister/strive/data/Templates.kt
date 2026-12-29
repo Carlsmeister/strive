@@ -30,6 +30,15 @@ internal data class Template(
     val id: Long, val name: String, val note: String, val archived: Boolean, val exercises: List<TemplateExercise>, val lastDone: Long?,
 )
 
+/** The ids of the first exercise and the first set a workout opened with; the others follow in the template's order. */
+internal data class FirstRows(val exercise: Long, val set: Long)
+
+/**
+ * The Settings key for the id of the workout [Templates.start] started last and its [FirstRows]. Whoever lets a template be edited while its
+ * workout is open (#61) must handle it: the rows' places in the template no longer hold.
+ */
+internal const val OPENED_KEY = "workout_opened"
+
 internal interface Templates {
     /** Every template, archived ones too, newest first. */
     fun all(): Flow<List<Template>>
@@ -43,6 +52,9 @@ internal interface Templates {
 
     /** An open workout from the template, its sets as [openingSets] has them. Null, with nothing started, while a workout is open or once the template is gone. */
     suspend fun start(id: Long, now: Long): Long?
+
+    /** What [start] opened [workout] with. Null for one it did not start last, such as one from [Sessions.again]. */
+    suspend fun firstRows(workout: Long): FirstRows?
 
     /** A new template called [name] with the note and exercises of this one, not archived even if this one is. Null once the template is gone. */
     suspend fun duplicate(id: Long, name: String): Long?
@@ -164,7 +176,6 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
         database.transactionWithResult {
             val template = stored(id)
             if (template == null || sessions.openRows().executeAsList().isNotEmpty()) return@transactionWithResult null
-            database.settingQueries.put(REPEATED_KEY, "")
             sessions.insertSession(template.name, now, id)
             val workout = lastId()
             val added = template.exercises.mapIndexed { i, e ->
@@ -184,8 +195,15 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
                     )
                 }
             }
+            val firstSet = lastId() - template.exercises.sumOf { it.plan.sets.size } + 1
+            database.settingQueries.put(OPENED_KEY, "$workout ${added.firstOrNull() ?: 0} $firstSet")
             workout
         }
+    }
+
+    override suspend fun firstRows(workout: Long) = withContext(io) {
+        val ids = database.settingQueries.get(OPENED_KEY).executeAsOneOrNull().orEmpty().split(' ').mapNotNull { it.toLongOrNull() }
+        if (ids.firstOrNull() == workout) FirstRows(ids[1], ids[2]) else null
     }
 }
 

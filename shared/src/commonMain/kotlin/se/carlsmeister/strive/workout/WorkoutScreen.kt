@@ -322,9 +322,11 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Uni
         if (how == Finish.LogAsTheyStand) focus?.let { (e, i) -> e.sets[i] }?.takeIf { it.rir != focusRir }?.let { sessions.saveSet(withPick(it, current, focusRir)) }
         // Read before the finish, which drops the sets not logged. None is open when a second tap's finish comes after the first one's.
         val before = sessions.open().first() ?: return@launch
-        val template = before.templateId?.takeUnless { sessions.repeated(before) }?.let { graph.templates.byId(it).first() }
+        val template = before.templateId?.let { graph.templates.byId(it).first() }
+        val opened = graph.templates.firstRows(before.id)
         sessions.finish(before.id, how, now())
-        onFinished(before.id, template?.let { templateUpdate(it, before, sessions.workout(before.id).first()!!, defaultRest) })
+        val finished = sessions.workout(before.id).first()!!
+        onFinished(before.id, if (template == null || opened == null) null else templateUpdate(template, opened, before, finished, defaultRest))
     }
     fun discard() = scope.launch { toasts.settle(); sessions.discard(w.id); onMinimise() }
 

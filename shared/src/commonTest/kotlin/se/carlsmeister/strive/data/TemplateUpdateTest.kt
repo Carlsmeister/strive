@@ -13,7 +13,7 @@ import se.carlsmeister.strive.data.TemplateChange.Supersets
 import se.carlsmeister.strive.db.StriveDatabase
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -22,6 +22,7 @@ private const val INCLINE = "Incline Press DB"
 private const val LATERAL = "Lateral Raise DB"
 private const val DIPS = "Dips"
 private const val PUSHDOWN = "Pushdown Rope"
+private const val SLED = "Sled Push"
 
 class TemplateUpdateTest {
     private val driver = memoryDriver()
@@ -68,7 +69,7 @@ class TemplateUpdateTest {
         act(opened(id))
         val before = opened(id)
         sessions.finish(id, how, ++clock)
-        return templateUpdate(read(template), before, opened(id), defaultRest = 120)
+        return templateUpdate(read(template), templates.firstRows(id)!!, before, opened(id), defaultRest = 120)
     }
 
     /** The changes of a workout from [template], a new base template when null, and the template's exercises after the update. */
@@ -240,6 +241,102 @@ class TemplateUpdateTest {
     }
 
     @Test
+    fun aDeletedSetTakesItsOwnTargetWithItThoughTheOthersGoalsAreTheSame() = runTest {
+        val sled = exercise(SLED, "distance")
+        val pushes = listOf(40.0, 50.0, 60.0).map { PlannedSet(metres = it) }
+        val rested = listOf(120, 120, 180).map { PlannedSet(reps = 6..8, rest = it) }
+        for ((exercise, planned) in listOf(sled to pushes, bench to rested)) {
+            val template = templates.create("Push C", "", listOf(PlannedExercise(exercise, planned)))
+            val (changes, after) = updated(template) { w ->
+                val sets = w.of(exercise).sets
+                sessions.deleteSet(sets.first().id)
+                sets.drop(1).forEach { log(it.copy(metres = it.metres?.plus(5))) }
+            }
+            assertEquals(listOf<TemplateChange>(Sets(if (exercise == sled) SLED else BENCH, 3, 2)), changes)
+            assertEquals(planned.drop(1), after.single().sets)
+        }
+    }
+
+    @Test
+    fun theSameExerciseTwiceKeepsEachOnesOwnPlan() = runTest {
+        val heavy = PlannedExercise(bench, List(3) { PlannedSet(reps = 3..5, rest = 180) }, "Heavy.")
+        val between = PlannedExercise(incline, List(3) { paired })
+        val light = PlannedExercise(bench, List(3) { PlannedSet(reps = 10..12, rest = 60) }, "Light.")
+        suspend fun template() = templates.create("Bench day", "", listOf(heavy, between, light))
+
+        val (removed, left) = updated(template()) { w -> sessions.removeExercise(w.exercises.first().id) }
+        assertEquals(listOf<TemplateChange>(Removed(BENCH)), removed)
+        assertEquals(listOf(between, light), left)
+
+        val (moved, order) = updated(template()) { w -> sessions.reorder(w.exercises.asReversed().map { it.id }) }
+        assertEquals(listOf<TemplateChange>(Order), moved)
+        assertEquals(listOf(light, between, heavy), order)
+    }
+
+    @Test
+    fun aSwapThatWasSkippedLeavesTheTemplatesOwn() = runTest {
+        suspend fun swapAndSkip(w: Workout) {
+            val row = w.of(bench).id
+            sessions.swap(row, pushdown)
+            sessions.skip(row, true)
+        }
+        assertNull(changed(base()) { swapAndSkip(it) })
+        val template = base()
+        val planned = plans(template)
+        val (changes, after) = updated(template) { w ->
+            swapAndSkip(w)
+            sessions.removeExercise(w.of(dips).id)
+        }
+        assertEquals(listOf<TemplateChange>(Removed(DIPS)), changes)
+        assertEquals(planned.dropLast(1), after)
+    }
+
+    @Test
+    fun anUnloggedAdditionIsNotListedBesideARemoval() = runTest {
+        val (changes, after) = updated { w ->
+            sessions.removeExercise(w.of(lateral).id)
+            sessions.add(w.id, listOf(pushdown))
+        }
+        assertEquals(listOf<TemplateChange>(Removed(LATERAL)), changes)
+        assertEquals(listOf(bench, incline, dips), after.map { it.exerciseId })
+    }
+
+    @Test
+    fun anExerciseRemovedAndAddedAgainKeepsItsPlan() = runTest {
+        val (changes, after) = updated { w ->
+            sessions.removeExercise(w.of(bench).id)
+            sessions.add(w.id, listOf(bench))
+            log(opened(w.id).of(bench).sets.single())
+        }
+        assertEquals(listOf(Sets(BENCH, 4, 1), Order), changes)
+        assertEquals(PlannedExercise(bench, listOf(working), "Slow down.", progression = false), after.last())
+    }
+
+    @Test
+    fun aTemplateIsNeverLeftWithoutExercises() = runTest {
+        suspend fun template() = templates.create("Push B", "", listOf(PlannedExercise(bench, listOf(working, working))))
+        assertNull(changed(template()) { w ->
+            val row = w.of(bench).id
+            sessions.swap(row, pushdown)
+            log(opened(w.id).of(pushdown).sets.first())
+            sessions.skip(row, true)
+        })
+        assertNull(changed(template()) { sessions.removeExercise(it.of(bench).id) })
+    }
+
+    @Test
+    fun everyDifferentRestIsListedOnce() = runTest {
+        val (changes, after) = updated { w ->
+            val sets = w.of(bench).sets
+            sessions.saveSet(sets.first().copy(rest = 90))
+            sessions.saveSet(sets.last().copy(rest = 180))
+        }
+        assertEquals(listOf<TemplateChange>(Rest(BENCH, 120, 90), Rest(BENCH, 120, 180)), changes)
+        assertEquals(listOf<Int?>(90, 120, 120, 180), after.first().sets.map { it.rest })
+        assertEquals(listOf<TemplateChange>(Rest(BENCH, 120, 180)), updated { sessions.setRestAll(it.of(bench).id, 180) }.first)
+    }
+
+    @Test
     fun anotherOrderAndAnotherSupersetAreListed() = runTest {
         val (moved, order) = updated { w -> sessions.reorder(listOf(dips, bench, incline, lateral).map { w.of(it).id }) }
         assertEquals(listOf<TemplateChange>(Order), moved)
@@ -310,22 +407,27 @@ class TemplateUpdateTest {
             val first = templates.start(template, ++clock)!!
             log(opened(first).of(bench).sets[1])
             sessions.finish(first, Finish.WithoutThem, ++clock)
-            assertFalse(sessions.repeated(opened(first)))
+            assertNotNull(templates.firstRows(first))
             return sessions.again(first, ++clock)!!
         }
         val again = repeated()
-        assertTrue(sessions.repeated(opened(again)))
-        assertTrue(SqlSessions(database).repeated(opened(again)))
+        assertNull(templates.firstRows(again))
         sessions.setStart(again, ++clock)
-        assertTrue(sessions.repeated(opened(again)))
         assertNull(templates.start(template, ++clock))
-        assertTrue(sessions.repeated(opened(again)))
+        assertNull(templates.firstRows(again))
         sessions.discard(again)
         val started = templates.start(template, ++clock)!!
-        assertFalse(sessions.repeated(opened(started)))
-        sessions.discard(started)
+        val (exercise, set) = opened(started).exercises.first().let { it.id to it.sets.first().id }
+        assertEquals(FirstRows(exercise, set), SqlTemplates(database).firstRows(started))
 
-        sessions.discard(repeated())
-        assertFalse(sessions.repeated(opened(sessions.start("Workout", ++clock))))
+        // Discarded, its id goes to the next workout.
+        val finished = sessions.history().first().first().id
+        sessions.discard(started)
+        assertEquals(started, sessions.again(finished, ++clock))
+        assertNull(templates.firstRows(started))
+
+        // One started empty has no template to ask about, whatever id it gets.
+        sessions.discard(started)
+        assertNull(opened(sessions.start("Workout", ++clock)).templateId)
     }
 }
