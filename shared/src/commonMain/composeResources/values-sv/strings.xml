@@ -445,5 +445,7 @@
     <string name="archived_templates_note">Arkiverade mallar syns inte i Plan eller under Start. Historiken behåller deras pass.</string>
     <string name="no_archived">Inga arkiverade mallar</string>
     <string name="no_archived_line">Arkivera en mall från dess ⋯ så syns den inte i Plan. Dess pass finns kvar i historiken.</string>
+    <string name="all_archived">Alla mallar är arkiverade</string>
+    <string name="all_archived_line">Öppna ⋯ och Visa arkiverade för att återställa en.</string>
     <string name="share_superset">Superset, vila %1$s efter varvet:</string>
 </resources>

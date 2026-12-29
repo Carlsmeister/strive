@@ -27,8 +27,9 @@ internal sealed interface WorkoutToast {
 
 /**
  * How long [toast] holds: [millis], with two exceptions. A Removed toast while a screen reader runs holds until Undo, another toast or
- * `settle`: VoiceOver cannot reach Undo within a few seconds, and the removal deletes logged sets for good. A template's note holds twice
- * as long, since it is read, not glanced at.
+ * `settle`: VoiceOver cannot reach Undo within a few seconds, and the removal deletes logged sets for good. An Archived toast is no
+ * exception, though it has Undo too: its write is already made, and the archived list restores the template. A template's note holds twice as
+ * long, since it is read, not glanced at.
  */
 internal fun holdFor(toast: WorkoutToast, millis: Long, screenReader: Boolean) = when {
     screenReader && toast is WorkoutToast.Removed -> Long.MAX_VALUE

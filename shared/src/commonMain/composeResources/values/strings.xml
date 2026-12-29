@@ -445,5 +445,7 @@
     <string name="archived_templates_note">Archived templates leave Plan and the Start sheet. Your history keeps their workouts.</string>
     <string name="no_archived">No archived templates</string>
     <string name="no_archived_line">Archive a template from its ⋯ to keep it out of Plan. Its workouts stay in your history.</string>
+    <string name="all_archived">All templates are archived</string>
+    <string name="all_archived_line">Open ⋯ and Show archived to restore one.</string>
     <string name="share_superset">Superset, rest %1$s after the round:</string>
 </resources>

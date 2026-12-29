@@ -2,11 +2,11 @@ package se.carlsmeister.strive.flows
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.FileExchange
@@ -14,12 +14,14 @@ import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.fixture.SampleData
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.all_activities
+import strive.shared.generated.resources.all_archived
 import strive.shared.generated.resources.archive
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_named
 import strive.shared.generated.resources.duplicate
 import strive.shared.generated.resources.no_archived
+import strive.shared.generated.resources.no_templates
 import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.restore
 import strive.shared.generated.resources.share
@@ -86,14 +88,27 @@ class TemplateActionFlowTest {
     }
 
     @Test
+    fun planSaysWhenEveryTemplateIsArchived() = sample { graph, _ ->
+        tap(Res.string.tab_plan)
+        see(PushACard)
+        for (t in graph.templates.all().first()) graph.templates.setArchived(t.id, true)
+        see(hasText(getString(Res.string.all_archived)))
+        assertEquals(false, shows(hasText(getString(Res.string.no_templates))))
+    }
+
+    @Test
     fun duplicateAddsACopyFirstInTheRow() = sample { _, _ ->
         tap(Res.string.tab_plan)
         openOptions("Push A")
         pick(Res.string.duplicate)
         val copy = hasText("Push A (copy)") and hasText("Never done") and hasClickAction()
         see(copy)
-        onNode(copy).assertIsDisplayed()
-        waitFor { onNode(copy).fetchSemanticsNode().boundsInRoot.right <= onNode(PushACard).fetchSemanticsNode().boundsInRoot.left }
+        // At the row's margin, as the row holds the old first card there until it scrolls back to its start.
+        val margin = with(density) { 16.dp.toPx() }
+        waitFor {
+            val bounds = onNode(copy).fetchSemanticsNode().boundsInRoot
+            bounds.left == margin && bounds.right <= onNode(PushACard).fetchSemanticsNode().boundsInRoot.left
+        }
     }
 
     @Test

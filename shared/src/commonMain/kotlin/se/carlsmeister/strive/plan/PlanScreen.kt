@@ -78,6 +78,8 @@ import se.carlsmeister.strive.workout.local
 import se.carlsmeister.strive.workout.shortDay
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.about_minutes
+import strive.shared.generated.resources.all_archived
+import strive.shared.generated.resources.all_archived_line
 import strive.shared.generated.resources.exercise_count
 import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.import_later
@@ -142,7 +144,7 @@ private fun Page(all: List<Template>, exercises: Int, rest: Int, unit: WeightUni
                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall.css())
             if (all.isNotEmpty()) TemplatesOptions(archived = all.size - templates.size, onArchived)
         }
-        if (templates.isEmpty()) NoTemplates(onStartWorkout, side) else TemplateRow(templates, rest, unit, saves, onTemplate)
+        if (templates.isEmpty()) NoTemplates(archived = all.isNotEmpty(), onStartWorkout, side) else TemplateRow(templates, rest, unit, saves, onTemplate)
         ListBlock(
             listOf(
                 {
@@ -164,10 +166,11 @@ private fun Page(all: List<Template>, exercises: Int, rest: Int, unit: WeightUni
     if (titleGone) NavBar(stringResource(Res.string.tab_plan), Modifier.panel().background(MaterialTheme.colorScheme.background), glassed = true)
 }
 
-/** PL-01-notmpl's card. */
+/** PL-01-notmpl's card; [archived] is when there are templates but every one is archived. */
 @Composable
-private fun NoTemplates(onStartWorkout: () -> Unit, modifier: Modifier) = EmptyState(
-    StriveIcons.Lift, stringResource(Res.string.no_templates), stringResource(Res.string.no_templates_line),
+private fun NoTemplates(archived: Boolean, onStartWorkout: () -> Unit, modifier: Modifier) = EmptyState(
+    StriveIcons.Lift, stringResource(if (archived) Res.string.all_archived else Res.string.no_templates),
+    stringResource(if (archived) Res.string.all_archived_line else Res.string.no_templates_line),
     modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large),
 ) { ActionButton(stringResource(Res.string.start_empty), onStartWorkout, Modifier.fillMaxWidth()) }
 
