@@ -407,7 +407,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Built:** partly: `workout/SummaryScreen.kt` (headline, tiles, RPE, note, folded exercises with their best set against last
   time, editable start and end, the ISO week), `App.kt` (the push in). Its flow and shot tests ran in the simulator on
   2026-12-25. Not yet run on a phone. The goal under Avg RIR, "Nailed it." and Save as
-  template are built since (#44, part 1), and were shot in the simulator on 2026-12-29. Done → WO-22 is built too (#44, part 2),
+  template are built since (#44, part 1), shot in the simulator on 2026-12-29, not yet run on a phone. Done → WO-22 is built too (#44, part 2),
   not yet run in the simulator or on a phone. Not built: records (shows "–", #46), week · block from the programme (#47), the
   name in the headline (#63).
 
@@ -438,7 +438,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Source:** #17 Q29, Q30; #14 inventory.
 - **Built:** partly: `workout/SummaryScreen.kt` (after = false), with Edit. Its flow and shot tests ran in the simulator on
   2026-12-25. Not yet run on a phone. The goal under Avg RIR is built since (#44, part 1),
-  shot in the simulator on 2026-12-29. Not built: records (#46), week · block (#47), runs (#67).
+  shot in the simulator on 2026-12-29, not yet run on a phone. Not built: records (#46), week · block (#47), runs (#67).
 
 **WO-25 · Session detail, editing**
 - **Purpose:** correct a past workout.
@@ -450,7 +450,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Source:** #17 Q30.
 - **Built:** partly: `workout/EditScreen.kt`, over a copy of the workout until Done (ADR 0012), with the workout's own rows and
   `workout/Dock.kt`. Its flow and shot tests ran in the simulator on 2026-12-25. Not yet run on a phone. Save as template is
-  built since (#44, part 1), shot in the simulator on 2026-12-29. Not built: week · block (#47).
+  built since (#44, part 1), not yet run on a phone. Its prompt was shot over the edit in the simulator on 2026-12-29
+  (WO-23-edit); the button itself, below the window, is in no shot. Not built: week · block (#47).
 
 **WO-26 · History**
 - **Purpose:** what Carl did, by week, like a diary.
