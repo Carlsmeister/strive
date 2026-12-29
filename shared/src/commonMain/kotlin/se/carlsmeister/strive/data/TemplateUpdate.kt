@@ -26,9 +26,9 @@ internal data class TemplateUpdate(val templateId: Long, val name: String, val c
 /**
  * What the workout changed in [template]: [first] is what it opened with, [before] the workout as it stood when Finish was tapped, [finished]
  * what it left. Null when nothing counts as a change, or when no exercise would be left. Weights, reps, RIR, failure marks, skipped exercises,
- * sets not reached and additions never logged do not count. An exercise that stays keeps the template's cue and progression, and each set it
- * opened with its own target, unless its kind changed. One swapped and then skipped leaves the template's own. A null rest reads as
- * [defaultRest].
+ * sets not reached and additions never logged do not count, but for an exercise that took the id of a removed last one. An exercise that stays
+ * keeps the template's cue and progression, and each set it opened with its own target, unless its kind changed. One swapped and then skipped
+ * leaves the template's own. A null rest reads as [defaultRest].
  */
 internal fun templateUpdate(template: Template, first: FirstRows, before: Workout, finished: Workout, defaultRest: Int): TemplateUpdate? {
     // Finish deletes what was never logged, so only the workout before it tells a set not reached from one taken away.
@@ -36,12 +36,13 @@ internal fun templateUpdate(template: Template, first: FirstRows, before: Workou
     val planned = template.exercises
     // A swap keeps the row. SQLite gives the last row's id again once it is deleted, so another exercise added then reads as a swap.
     fun place(e: SessionExercise) = (e.id - first.exercise).toInt().takeIf { it in planned.indices }
-    fun stayed(e: SessionExercise) = place(e)?.takeIf { e.skipped || planned[it].plan.exerciseId == e.exerciseId }
+    fun stayed(e: SessionExercise) = place(e)?.takeIf { planned[it].plan.exerciseId == e.exerciseId }
     val there = before.exercises.filter { it.skipped || it.sets.isNotEmpty() }
     val unpaired = (planned.indices - there.mapNotNull(::stayed)).toMutableList()
     val pairs = there.map { e ->
-        // One that came later is the template's own when that was removed and added again.
-        e to if (place(e) != null) stayed(e) else unpaired.firstOrNull { planned[it].plan.exerciseId == e.exerciseId }?.also { unpaired.remove(it) }
+        // An exercise removed and added again can have any id, so it is looked for before its row reads as a swap.
+        val again = unpaired.firstOrNull { planned[it].plan.exerciseId == e.exerciseId } ?: place(e).takeIf { e.skipped && it in unpaired }
+        e to (stayed(e) ?: again?.also { unpaired.remove(it) })
     }
     val kept = pairs.filter { (e, own) -> own != null || !e.skipped && (place(e) != null || e.sets.any { it.id in logged }) }
 
@@ -51,18 +52,27 @@ internal fun templateUpdate(template: Template, first: FirstRows, before: Workou
         if (own == null) return@zip e.planned(slot.group)
         val plan = planned[own].plan
         if (e.skipped) return@zip plan.copy(superset = slot.group)
-        val opened = first.set + planned.take(own).sumOf { it.plan.sets.size }
-        // An exercise added again, or whose every set was replaced, has the targets in the order its sets came.
-        val start = if (e.sets.any { it.id in opened until opened + plan.sets.size }) opened else e.sets.minOf { it.id }
-        val aimed = e.sets.map { it to plan.sets.getOrNull((it.id - start).toInt()) }.filter { (s, target) -> target != null || s.id in logged }
+        val start = first.set + planned.take(own).sumOf { it.plan.sets.size }
+        // A new set's id is the highest there is plus one, so from the first id here that another exercise's set holds, all came later. An id
+        // given again to a set that was deleted before Finish leaves no trace, so a later set can still read as one the exercise opened with.
+        val others = before.exercises.filter { it.id != e.id }.flatMap { it.sets }.map { it.id }.toSet()
+        val opened = (start until start + plan.sets.size).takeWhile { it !in others }
+        // With none it opened with, or one from before its place, it was added again or had every set replaced: they take the targets as they came.
+        val replaced = e.sets.none { it.id in opened } || e.sets.any { it.id < start }
+        val places = if (replaced) e.sets.map { it.id }.sorted() else opened
+        val aimed = e.sets.map { it to plan.sets.getOrNull(places.indexOf(it.id)) }.filter { (s, target) -> target != null || s.id in logged }
             .map { (s, target) -> s to target?.takeIf { it.kind.countsWith(s.kind) } }
-        if (series(aimed.map { it.first.kind }) != series(plan.sets.map { it.kind })) {
+        fun aim(s: WorkoutSet, target: PlannedSet?) = target ?: plan.sets.lastOrNull { it.kind.countsWith(s.kind) }?.copy(kind = s.kind)
+        val sameSeries = series(aimed.map { it.first.kind }) == series(plan.sets.map { it.kind })
+        if (!sameSeries) {
             sets += if (aimed.size == plan.sets.size) TemplateChange.Kinds(e.name) else TemplateChange.Sets(e.name, plan.sets.size, aimed.size)
         }
-        rests += aimed.mapNotNull { (s, target) -> target?.let { TemplateChange.Rest(e.name, it.rest ?: defaultRest, restOf(s, defaultRest)) } }
-            .filter { it.from != it.to }.distinct()
+        // With the series unchanged, no other line tells of a set without a target.
+        rests += aimed.mapNotNull { (s, target) ->
+            (if (sameSeries) aim(s, target) else target)?.let { TemplateChange.Rest(e.name, it.rest ?: defaultRest, restOf(s, defaultRest)) }
+        }.filter { it.from != it.to }.distinct()
         plan.copy(superset = slot.group, sets = aimed.map { (s, target) ->
-            val aim = target ?: plan.sets.lastOrNull { it.kind.countsWith(s.kind) }?.copy(kind = s.kind) ?: return@map s.planned(e.type)
+            val aim = aim(s, target) ?: return@map s.planned(e.type)
             if (restOf(s, defaultRest) == (aim.rest ?: defaultRest)) aim else aim.copy(rest = s.rest)
         })
     }

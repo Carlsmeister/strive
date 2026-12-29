@@ -312,6 +312,85 @@ class TemplateUpdateTest {
         assertEquals(PlannedExercise(bench, listOf(working), "Slow down.", progression = false), after.last())
     }
 
+    /** Three sets that aim at different reps, so a set with another one's target shows. */
+    private fun ladder(exercise: Long) =
+        PlannedExercise(exercise, listOf(3..5, 6..8, 9..11).map { PlannedSet(reps = it, rest = 120) }, "Slow down.", progression = false)
+
+    private suspend fun ladders(vararg exercises: Long) = templates.create("Push E", "", exercises.map(::ladder))
+
+    /** Adds the exercise with [sets] sets, all logged. SQLite gives their rows the ids the last rows had, when those are gone. */
+    private suspend fun addLogged(w: Workout, exercise: Long, sets: Int) {
+        sessions.add(w.id, listOf(exercise))
+        repeat(sets - 1) { sessions.addSet(opened(w.id).of(exercise).id) }
+        opened(w.id).of(exercise).sets.forEach { log(it) }
+    }
+
+    @Test
+    fun anExerciseAddedAgainUnderAnothersIdKeepsItsPlan() = runTest {
+        val (changes, after) = updated(ladders(bench, incline, lateral, pushdown)) { w ->
+            for (gone in listOf(lateral, pushdown)) sessions.removeExercise(w.of(gone).id)
+            addLogged(w, pushdown, sets = 3)
+        }
+        assertEquals(listOf<TemplateChange>(Removed(LATERAL)), changes)
+        assertEquals(listOf(bench, incline, pushdown).map(::ladder), after)
+    }
+
+    @Test
+    fun anExerciseAddedAgainUnderAnothersIdAndSkippedKeepsItsPlan() = runTest {
+        val (changes, after) = updated(ladders(bench, incline, lateral, pushdown)) { w ->
+            for (gone in listOf(lateral, pushdown)) sessions.removeExercise(w.of(gone).id)
+            sessions.add(w.id, listOf(pushdown))
+            sessions.skip(opened(w.id).of(pushdown).id, true)
+        }
+        assertEquals(listOf<TemplateChange>(Removed(LATERAL)), changes)
+        assertEquals(listOf(bench, incline, pushdown).map(::ladder), after)
+    }
+
+    @Test
+    fun anExerciseAddedAgainKeepsItsTargetsThoughAnotherTookASetsId() = runTest {
+        val (changes, after) = updated(ladders(bench, pushdown)) { w ->
+            sessions.removeExercise(w.of(pushdown).id)
+            sessions.addSet(w.of(bench).id)
+            addLogged(w, pushdown, sets = 3)
+            opened(w.id).of(bench).sets.forEach { log(it) }
+        }
+        assertEquals(listOf<TemplateChange>(Sets(BENCH, 3, 4)), changes)
+        assertEquals(ladder(pushdown), after.last())
+    }
+
+    @Test
+    fun anExerciseAddedAgainAfterAnotherKeepsItsTargets() = runTest {
+        val (changes, after) = updated(ladders(bench, pushdown)) { w ->
+            sessions.removeExercise(w.of(pushdown).id)
+            addLogged(w, dips, sets = 1)
+            addLogged(w, pushdown, sets = 3)
+        }
+        assertEquals(listOf<TemplateChange>(Added(DIPS)), changes)
+        assertEquals(ladder(pushdown), after.last())
+    }
+
+    @Test
+    fun anExerciseAddedAgainWithASetMoreKeepsItsTargets() = runTest {
+        val (changes, after) = updated(ladders(bench, incline, lateral, pushdown)) { w ->
+            for (gone in listOf(lateral, pushdown)) sessions.removeExercise(w.of(gone).id)
+            addLogged(w, pushdown, sets = 4)
+        }
+        assertEquals(listOf(Removed(LATERAL), Sets(PUSHDOWN, 3, 4)), changes)
+        assertEquals(ladder(pushdown).let { it.copy(sets = it.sets + it.sets.last()) }, after.last())
+    }
+
+    @Test
+    fun anotherRestOnASetInPlaceOfADeletedOneIsListed() = runTest {
+        val template = templates.create("Push B", "", listOf(PlannedExercise(bench, List(3) { working })))
+        val update = changed(template) { w ->
+            sessions.deleteSet(w.of(bench).sets.first().id)
+            sessions.addSet(w.of(bench).id)
+            log(opened(w.id).of(bench).sets.last().copy(rest = 60))
+        }
+        assertEquals(listOf<TemplateChange>(Rest(BENCH, 120, 60)), update?.changes)
+        assertEquals(listOf<Int?>(120, 120, 60), update?.exercises?.single()?.sets?.map { it.rest })
+    }
+
     @Test
     fun aTemplateIsNeverLeftWithoutExercises() = runTest {
         suspend fun template() = templates.create("Push B", "", listOf(PlannedExercise(bench, listOf(working, working))))
