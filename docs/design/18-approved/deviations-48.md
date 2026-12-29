@@ -13,8 +13,8 @@ side, so within about 1 pt. 40 in all at #48. #81 closed the text widths, marked
 of that line on the two WO-03 boards, so 38 remained. The shots of the suite run at 523bee3, with #81 in, were then compared with their
 boards on all 67 WO boards in both modes, these nine included. The widths #81 closed hold but for one, the 123 key's on WO-05-plates, which
 is a line again. The focus card's values are now under 1 pt off on six boards, read as deviations-42's intro says, so those are closed too:
-38 + 1 − 6, so 33 remained. #44 draws Bench Press BB's Plan note, whose line on 4 boards is gone, so 29 remain. That is read from the code
-and the sample data, and not compared on a shot yet. Where a measurement below still has rows about 20 pt higher for the note, it is from before.
+38 + 1 − 6, so 33 remained. #44 draws Bench Press BB's Plan note, whose line on 4 boards is gone, so 29 remained. The
+4 were shot and compared on 2026-12-29 in both modes: the note is drawn, and WO-13-warmup shows the rows' small drift, so 30 remain.
 
 **What this file leaves to deviations-42.** Six of the nine boards (WO-01-picked, WO-02-s2, WO-03-strip, WO-03-end, WO-04-new,
 WO-13-moved) are #42's too, and every deviations-42 row on them not marked "Closed by #48" or "Closed by #81" still stands there and is
@@ -30,7 +30,7 @@ closed on those three); every other difference is a line of its own.
 |---|---|
 | WO-01, WO-02, WO-03 | 01-picked 2 · 02-s2 1 · 03-strip 1 · 03-end 1 |
 | WO-04, WO-05 | 04-new 3 · 04-heavy 7 · 05-plates 7 |
-| WO-13 | 13-moved 3 · 13-warmup 4 |
+| WO-13 | 13-moved 3 · 13-warmup 5 |
 
 But for the lines below, the plates line, the dock's bar line, the Plates key and its plate mode, and WO-13-moved's 55 × 3 rung match their boards: the
 sleeve's plates, sizes and colours (the last keyed plate `primary` on WO-05-plates), "per side", the wrap on WO-04-heavy, the
@@ -47,12 +47,13 @@ sleeve's plates, sizes and colours (the last keyed plate `primary` on WO-05-plat
 | WO-04-new, WO-04-heavy, WO-05-plates | The dock's foot | The dock sits 34–35 pt lower (WO-04-heavy's top 497 against 463, WO-05-plates' 370 against 335), so the shot shows more above it: Bench Press BB's or Deadlift BB's header on WO-04-new and heavy, the RIR row on WO-05-plates. Inside the dock every gap and height matches with the shot moved up 34 | The test window has no home-indicator inset; on a phone `navigationBarsPadding` adds it (deviations-42) | Test harness (no home-indicator inset) |
 | WO-04-heavy, WO-05-plates | The dock's top edge | Both draw the light hairline along the dock's top on the same path, but the board's fades down the 28 pt corners towards the screen's edge and the shot's holds. In dark-HC, the left corner's stroke stays above luma 45 all the way down in the shot (WO-05-plates 374.7–396.7 pt, WO-04-heavy 502.7–524.7) and drops under it after 8–15 pt on the board (340.3–355.3, 468.3–483.3) | As deviations-42's WO-04-new, which counts it there: the board's `.dock` keeps only `.glass`'s top border, which Chrome tapers round the radius; `glass` strokes its hairline at one width and one colour | #42 |
 | WO-04-new, WO-04-heavy, WO-05-plates, WO-13-warmup | The glass's teal glow, dark only | Shows through the dock and the set type menu, narrower and weaker than the board's | As deviations-42: the shared `Modifier.glass` | Carl to settle |
-| WO-05-plates | The dock's foot under Next | The list's "Rest 2:00" shows through the dock's glass at the window's foot (about 836–844 pt), where the board's dock is plain glass with nothing legible behind it. Legible in dark; faint in dark-HC (text luma 31 on a 27–28 background, about 1.1:1) but readable in a crop | The shared `Modifier.glass` lets list text show through, as on #42's WO-05-weight (dark) | Carl to settle |
+| WO-05-plates | The dock's foot under Next | The foot of set 2's sleeve shows through the dock's glass, a grey piece about 5 pt wide at 828–834 pt, faintly in dark and not in dark-HC. The board's dock is plain glass. "Rest 2:00" showed there until #44's Plan note moved the rows down | The shared `Modifier.glass` lets the list show through, as on #42's WO-05-weight (dark) | Carl to settle |
 | WO-05-plates | The plate keys' and Empty's outline | ⅓ pt on the board (25 … 1.25, ⌫, the greyed 15, Empty), ⅔ pt in the shot, same colour, both modes | The keys stroke the shared hairline border (0.5 pt, 2 px at 3×) in the keypad's key style, which the 123 keypad shares; the board's 0.5 px renders 1 px. The hairline value is generated | Carl to settle |
 | WO-04-heavy | The header's count | "3 of 17 sets" where the board reads "1 of 14 sets" | The board keeps WO-02-s2's header; Deadlift BB adds three sets, two logged | #48 |
 | WO-04-heavy | The focus card's meta row | "last set" where the board reads "rest 3:00 after", and its dock reads Rest 2:00 | The board contradicts itself, and set 3 of 3 is Deadlift BB's last set, which reads "last set" (#42, polish-diff's WO-03). The shot keeps the default rest, 2:00, as the dock draws it | #48 |
 | WO-04-heavy | The focus card's Log button | "Log set 3" where the board reads "Log set 2" | The board keeps WO-02-s2's label on Deadlift BB's set 3 | #48 |
-| WO-13-warmup | The set type menu's place and width | 264 pt wide at x 8–272, opened down from the W badge (612–836), where the board draws it 250 wide at 16–266, opened up over the focus card (400–585) | As deviations-42's WO-13-menu: the shared `GlassMenu` has one width and opens below its button while the room lasts | #86 |
+| WO-13-warmup | The set type menu's place and width | 264 pt wide at x 8–272, where the board draws it 250 wide at 16–266. Both open up over the focus card, at 366–592 and 400–586: the caption (the next line) makes it taller, and it ends 6 pt lower | As deviations-42's WO-13-menu: the shared `GlassMenu` has one width and place | #86 |
+| WO-13-warmup | Rows below the focus card, up and down | 0.7 pt lower at the first rows, 1.0 at set 2 and 1.3 at its plates line, in both modes | As deviations-42's line of that name | #42 |
 | WO-13-warmup | The menu's caption | "The set stays where it is." heads the menu; the board draws none | **Contradiction between boards, for Carl:** the fixture's warm-up is logged (40 × 10 ✓), and WO-13-logged draws the caption for a logged set, as the inventory's WO-13 and design-1 describe it; WO-13-warmup leaves it off. The app follows WO-13-logged | Carl to settle |
 | WO-13-moved | The next warm-up's badge | Filled amber, where the board fills it teal | As deviations-42's WO-13-moved: WO-01-picked fills it amber | Carl to settle |
 | WO-01-picked | Sets 1 and 3 | 77.5 × 8 and 80 × 7, last Monday's sets, where the board draws 80 × 8 three times | As deviations-42: equal weights are #45's progression rule | #45 |

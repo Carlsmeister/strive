@@ -38,8 +38,8 @@ boards (#60, part 3), with a drawn figure of the worked muscles until illustrati
 compared with them in the simulator on 2026-12-28. Not yet run on a phone.
 Templates are built in part (#44, part 1, ADR 0016): save a workout as one from its summary or its edit, see them on
 Plan, and start a workout from one. The workout shows its cue and the summary its RIR goal; the goal for reps is stored
-and not shown yet (#45). An exercise that a template has can no longer be deleted. Not yet run in the simulator or on a
-phone, and not compared with their boards.
+and not shown yet (#45). An exercise that a template has can no longer be deleted. Compared with 11 of their boards in
+the simulator on 2026-12-29. Not yet run on a phone, and not checked on Android.
 Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
 (#97, part 2), duplicating, sharing, archiving and deleting a template, templates under Start and the alert that
 updates one after a workout (#44, part 2), the template editor (#61), hints, records, programmes, runs, and the
