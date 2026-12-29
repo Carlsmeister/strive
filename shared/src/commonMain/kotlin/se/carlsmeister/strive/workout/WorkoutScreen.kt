@@ -142,6 +142,7 @@ import strive.shared.generated.resources.swapped_for
 import strive.shared.generated.resources.undo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.StringResource
@@ -151,6 +152,7 @@ import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.data.Rest
 import se.carlsmeister.strive.data.SessionExercise
+import se.carlsmeister.strive.data.TemplateUpdate
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.WorkoutSet
@@ -162,6 +164,7 @@ import se.carlsmeister.strive.data.plates
 import se.carlsmeister.strive.data.defaultUnit
 import se.carlsmeister.strive.data.unitIn
 import se.carlsmeister.strive.data.loggable
+import se.carlsmeister.strive.data.templateUpdate
 import se.carlsmeister.strive.library.kilos
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.ShapeFull
@@ -241,10 +244,10 @@ internal fun progress(w: Workout, now: Long): String {
 /**
  * The active workout as design D draws it (decision 39, #17 choices 1–6, F1): one bar on top, the large title, the focus card, then
  * the exercise in focus with its sets and the rest between them, the others folded. Everything is written as it happens, so a killed
- * app comes back to this screen's state.
+ * app comes back to this screen's state. [onFinished] gets the workout's id and what it changed in its template, null for nothing to ask about.
  */
 @Composable
-internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit, onFinished: (Long) -> Unit) {
+internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit, onFinished: (Long, TemplateUpdate?) -> Unit) {
     val graph = LocalAppGraph.current
     val sessions = graph.sessions
     val workout by remember { sessions.open() }.collectAsState(null)
@@ -317,8 +320,11 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Uni
         toasts.settle()
         // The card's pick is only on screen until its set is logged, and the sheet can log it as it stands.
         if (how == Finish.LogAsTheyStand) focus?.let { (e, i) -> e.sets[i] }?.takeIf { it.rir != focusRir }?.let { sessions.saveSet(withPick(it, current, focusRir)) }
-        sessions.finish(w.id, how, now())
-        onFinished(w.id)
+        // Read before the finish, which drops the sets not logged. None is open when a second tap's finish comes after the first one's.
+        val before = sessions.open().first() ?: return@launch
+        val template = before.templateId?.takeUnless { sessions.repeated(before) }?.let { graph.templates.byId(it).first() }
+        sessions.finish(before.id, how, now())
+        onFinished(before.id, template?.let { templateUpdate(it, before, sessions.workout(before.id).first()!!, defaultRest) })
     }
     fun discard() = scope.launch { toasts.settle(); sessions.discard(w.id); onMinimise() }
 

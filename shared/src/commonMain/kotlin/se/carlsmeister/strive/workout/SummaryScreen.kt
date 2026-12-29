@@ -57,6 +57,9 @@ import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CoroutineScope
@@ -74,12 +77,14 @@ import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.data.SessionExercise
 import se.carlsmeister.strive.data.SetKind
+import se.carlsmeister.strive.data.TemplateUpdate
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WorkoutSet
 import se.carlsmeister.strive.data.defaultUnit
 import se.carlsmeister.strive.data.unitIn
 import se.carlsmeister.strive.plan.SaveTemplatePrompt
+import se.carlsmeister.strive.plan.UpdateTemplatePrompt
 import se.carlsmeister.strive.plan.rirGoal
 import se.carlsmeister.strive.theme.LocalGlassSource
 import se.carlsmeister.strive.theme.Motion
@@ -149,11 +154,12 @@ internal fun dayHeading(t: LocalDateTime) =
  * The summary after a workout (WO-21) and the session detail from History (WO-24), one screen: a headline, four tiles, RPE and the note,
  * the exercises folded to their best set against last time's, then the times. [after] a workout it ends in Done and the times can be
  * corrected, and one without a template can be saved as one, which [onSaved] follows; from History, back names [parent] and [onEdit] opens
- * the edit. The save runs in [saves], which outlives the screen: cut off by Done, it could be lost.
+ * the edit. The save runs in [saves], which outlives the screen: cut off by Done, it could be lost. While [update] names what the workout
+ * changed in its template, Done and the system's back ask about that first (WO-22), and either answer closes; Update writes in [saves] too.
  */
 @Composable
 internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, parent: String?, saves: CoroutineScope, onClose: () -> Unit,
-                           onEdit: () -> Unit = {}, onSaved: () -> Unit = {}) {
+                           onEdit: () -> Unit = {}, onSaved: () -> Unit = {}, update: TemplateUpdate? = null) {
     val graph = LocalAppGraph.current
     val sessions = graph.sessions
     val workout by remember(id) { sessions.workout(id) }.collectAsState(null)
@@ -172,11 +178,15 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
     val haze = rememberHazeState()
     val source = if (after) Modifier.hazeSource(haze).background(MaterialTheme.colorScheme.background) else Modifier
     val focus = LocalFocusManager.current
+    var asking by remember { mutableStateOf(false) }
+    fun ask() { focus.clearFocus(); asking = true }
+    // Added after the navigation's own handler, so it is asked first.
+    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = update != null, onBackCompleted = ::ask)
     // Return adds a line to the note, so a tap outside it closes the keyboard.
     // A segment, a tappable row or a button consumes its tap, so each clears the focus itself.
     Column(Modifier.fillMaxSize().then(source).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }.padding(top = padding.calculateTopPadding())) {
         NavBar(if (after || scrolled) workout?.name.orEmpty() else "", back = parent, onBack = onClose, glassed = scrolled) {
-            if (after) BarButton(stringResource(Res.string.done), onClose, filled = true) else NavText(stringResource(Res.string.edit), onEdit)
+            if (after) BarButton(stringResource(Res.string.done), if (update != null) ::ask else onClose, filled = true) else NavText(stringResource(Res.string.edit), onEdit)
         }
         val w = workout ?: return@Column
         val last = previous ?: return@Column
@@ -196,6 +206,12 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
         correcting?.let { CorrectTime(w, it, scope) { correcting = null } }
         if (naming) SaveTemplatePrompt(w, onSave = { name -> naming = false; saves.launch { graph.templates.save(w, name); onSaved() } },
             onDismiss = { naming = false })
+        if (asking && update != null) UpdateTemplatePrompt(
+            update,
+            onUpdate = { asking = false; saves.launch { graph.templates.update(update) }; onClose() },
+            onKeep = { asking = false; onClose() },
+            onDismiss = { asking = false },
+        )
     }
 }
 

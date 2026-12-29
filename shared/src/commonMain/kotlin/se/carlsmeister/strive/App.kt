@@ -35,6 +35,7 @@ import strive.shared.generated.resources.last_done_desc
 import strive.shared.generated.resources.name_time
 import strive.shared.generated.resources.never_done
 import se.carlsmeister.strive.data.SessionExercise
+import se.carlsmeister.strive.data.TemplateUpdate
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.calm
@@ -154,7 +155,8 @@ private data object ActiveWorkout : Route
 /** The library as a picker for a workout, or for an edit's copy. */
 private data class PickExercises(val sessionId: Long) : Route
 private data class SwapExercise(val sessionExerciseId: Long, val exerciseId: Long) : Route
-private data class Finished(val id: Long) : Route
+/** The summary after a workout. [update] is held here and not stored, so an app killed on the summary never asks about it (WO-22). */
+private data class Finished(val id: Long, val update: TemplateUpdate?) : Route
 /** A template before a workout from it, only ever pushed over the tabs. */
 private data class TemplatePreview(val id: Long) : Route
 private sealed interface Screen
@@ -313,7 +315,7 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 // Pushed once, however fast the taps come: a second picker would stay open under the first (#92).
                                 onAddExercises = { id -> if (root.last() == ActiveWorkout) root += PickExercises(id) },
                                 onSwap = { e -> if (root.last() == ActiveWorkout) root += SwapExercise(e.id, e.exerciseId) },
-                                onFinished = { id -> root[root.lastIndex] = Finished(id) },
+                                onFinished = { id, update -> root[root.lastIndex] = Finished(id, update) },
                             )
                         }
                     }
@@ -357,7 +359,9 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                         val background = MaterialTheme.colorScheme.background
                         Box(Modifier.drawBehind { drawRect(background, size = size.copy(width = size.width * 1.1f)) }) {
                             Page {
-                                SummaryScreen(route.id, safe, after = true, parent = null, saves = scope, onClose = { root.pop() }, onSaved = {
+                                // Closed once, however fast the taps come: under it can lie an edit's picker or a template's preview.
+                                fun close() { if (root.last() == route) root.pop() }
+                                SummaryScreen(route.id, safe, after = true, parent = null, saves = scope, update = route.update, onClose = ::close, onSaved = {
                                     // Not when Done closed it meanwhile.
                                     if (root.last() == route) {
                                         // To the tabs, past an edit's picker or swap, or a template's preview, that lay under the workout: Plan

@@ -450,4 +450,18 @@
     <string name="all_archived">All templates are archived</string>
     <string name="all_archived_line">Open ⋯ and Show archived to restore one.</string>
     <string name="share_superset">Superset, rest %1$s after the round:</string>
+    <string name="update_template_question">Update the template %1$s?</string>
+    <plurals name="workout_changed"><item quantity="one">This workout changed one thing.</item><item quantity="other">This workout changed %1$s things.</item></plurals>
+    <!-- 2 to 9; from ten the count is in digits. -->
+    <string-array name="number_words"><item>two</item><item>three</item><item>four</item><item>five</item><item>six</item><item>seven</item><item>eight</item><item>nine</item></string-array>
+    <string name="change_added">Added %1$s</string>
+    <string name="change_removed">Removed %1$s</string>
+    <string name="change_sets">Sets %1$d → %2$d on %3$s</string>
+    <string name="change_kinds">Set types on %1$s</string>
+    <string name="change_rest">Rest %1$s → %2$s on %3$s</string>
+    <string name="change_order">The order of the exercises</string>
+    <string name="change_supersets">The supersets</string>
+    <string name="weights_unchanged">Weights are not changed.</string>
+    <string name="keep_as_is">Keep as it is</string>
+    <string name="update">Update</string>
 </resources>

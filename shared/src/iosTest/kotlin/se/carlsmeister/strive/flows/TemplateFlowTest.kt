@@ -17,7 +17,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
@@ -30,7 +29,6 @@ import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.Template
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.about_named
-import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.already_open_body
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.clear_text
@@ -53,7 +51,6 @@ import strive.shared.generated.resources.save_as_template_body
 import strive.shared.generated.resources.start_empty
 import strive.shared.generated.resources.start_template
 import strive.shared.generated.resources.tab_plan
-import strive.shared.generated.resources.tab_you
 import strive.shared.generated.resources.template_saved
 import strive.shared.generated.resources.tile_rir
 import strive.shared.generated.resources.unsaved_question
@@ -68,29 +65,6 @@ class TemplateFlowTest {
     /** A template of four sets of [Bench]. */
     private suspend fun AppGraph.template(name: String) =
         templates.create(name, "", listOf(PlannedExercise(named(Bench).single().id, List(4) { PlannedSet() })))
-
-    /** Logs the one set of the open workout, which is on screen, and finishes it. */
-    private suspend fun ComposeUiTest.logAndFinish(graph: AppGraph) {
-        val set = graph.sessions.open().first()!!.exercises.single().sets.single()
-        graph.sessions.saveSet(set.copy(weight = 80.0, reps = 8, rir = 2, done = true))
-        see(hasText("1 of 1 sets", substring = true))
-        tap(Res.string.finish)
-    }
-
-    /** The edit of 2 November's Push A, scrolled to its end. */
-    private suspend fun ComposeUiTest.openPushAsEdit() {
-        tap(Res.string.tab_you)
-        tap(Res.string.all_activities)
-        tap(hasText("58 min", substring = true) and hasClickAction())
-        tap(Res.string.edit)
-        see(hasScrollToKeyAction())
-        toTheEditsEnd()
-    }
-
-    private fun ComposeUiTest.toTheEditsEnd() {
-        onNode(hasScrollToKeyAction()).performScrollToKey("end")
-        waitForIdle()
-    }
 
     /** The prompt's field while it holds [name]. */
     private fun naming(name: String) = hasSetTextAction() and hasText(name)

@@ -450,4 +450,18 @@
     <string name="all_archived">Alla mallar är arkiverade</string>
     <string name="all_archived_line">Öppna ⋯ och Visa arkiverade för att återställa en.</string>
     <string name="share_superset">Superset, vila %1$s efter varvet:</string>
+    <string name="update_template_question">Uppdatera mallen %1$s?</string>
+    <plurals name="workout_changed"><item quantity="one">Passet ändrade en sak.</item><item quantity="other">Passet ändrade %1$s saker.</item></plurals>
+    <!-- 2 to 9; from ten the count is in digits. -->
+    <string-array name="number_words"><item>två</item><item>tre</item><item>fyra</item><item>fem</item><item>sex</item><item>sju</item><item>åtta</item><item>nio</item></string-array>
+    <string name="change_added">Lade till %1$s</string>
+    <string name="change_removed">Tog bort %1$s</string>
+    <string name="change_sets">Set %1$d → %2$d på %3$s</string>
+    <string name="change_kinds">Settyper på %1$s</string>
+    <string name="change_rest">Vila %1$s → %2$s på %3$s</string>
+    <string name="change_order">Övningarnas ordning</string>
+    <string name="change_supersets">Superseten</string>
+    <string name="weights_unchanged">Vikterna ändras inte.</string>
+    <string name="keep_as_is">Behåll som den är</string>
+    <string name="update">Uppdatera</string>
 </resources>

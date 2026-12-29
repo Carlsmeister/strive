@@ -11,17 +11,24 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.DirectNavigationEventInput
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.FileExchange
+import se.carlsmeister.strive.boards.inEnglish
+import se.carlsmeister.strive.boards.openTheWorkout
 import se.carlsmeister.strive.data.AppGraph
+import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.fixture.SampleData
+import se.carlsmeister.strive.workout.WorkoutToast
+import se.carlsmeister.strive.workout.now
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.all_archived
@@ -33,8 +40,12 @@ import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.close_start
 import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_named
+import strive.shared.generated.resources.do_again
+import strive.shared.generated.resources.done
 import strive.shared.generated.resources.duplicate
 import strive.shared.generated.resources.finish
+import strive.shared.generated.resources.keep_as_is
+import strive.shared.generated.resources.nailed_it
 import strive.shared.generated.resources.no_archived
 import strive.shared.generated.resources.no_templates
 import strive.shared.generated.resources.options_for
@@ -49,6 +60,7 @@ import strive.shared.generated.resources.tab_you
 import strive.shared.generated.resources.template_archived
 import strive.shared.generated.resources.templates_options
 import strive.shared.generated.resources.undo
+import strive.shared.generated.resources.update
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -189,9 +201,9 @@ class TemplateActionFlowTest {
         block(graph)
     }
 
-    /** The template Bench day, of one set. */
+    /** The template Bench day, of one set at 60 kg. */
     private suspend fun AppGraph.benchDay() =
-        templates.create("Bench day", "", listOf(PlannedExercise(named(Bench).single().id, listOf(PlannedSet()))))
+        templates.create("Bench day", "", listOf(PlannedExercise(named(Bench).single().id, listOf(PlannedSet(weight = 60.0)))))
 
     /** Taps [bubble], then [spot] six times while the bubbles and the grid swap places, which takes 350 ms. */
     private fun ComposeUiTest.tapThenKeepTapping(bubble: SemanticsNodeInteraction, spot: Offset) {
@@ -297,5 +309,109 @@ class TemplateActionFlowTest {
             waitFor { !shows(from) }
             assertEquals(true, shows(hasContentDescription(getString(Res.string.bubble_empty_desc))))
         }
+    }
+
+    private suspend fun AppGraph.pushA() = templates.all().first().single { it.name == "Push A" }
+
+    /**
+     * Finishes today's Push A on screen, with Incline Press DB's rest at 2:00 and Tricep Pushdown's removal still waiting on Undo, then taps
+     * Done.
+     */
+    private suspend fun ComposeUiTest.finishChangedPushA(graph: AppGraph) {
+        graph.toastHoldMillis = Long.MAX_VALUE // only the finish ends the removed toast
+        openTheWorkout()
+        val exercises = graph.sessions.open().first()!!.exercises
+        graph.sessions.setRestAll(exercises.single { it.name == "Incline Press DB" }.id, 120)
+        exercises.single { it.name == "Tricep Pushdown" }.let { graph.toasts.show(WorkoutToast.Removed(it.name, it.id)) }
+        tap(Res.string.finish)
+        tap(button("Save without them"))
+        tap(Res.string.done)
+        see(hasText("Update the template Push A?"))
+    }
+
+    /** Bench day started and opened from its bar. */
+    private suspend fun ComposeUiTest.openBenchDay(graph: AppGraph) {
+        graph.templates.start(graph.benchDay(), now())
+        openTheWorkout()
+    }
+
+    private suspend fun ComposeUiTest.seeTheTabs() = see(hasContentDescription(getString(Res.string.tab_start)))
+
+    @Test
+    fun updateChangesTheTemplateAfterTheSummary() = sample { graph, _ ->
+        val before = graph.pushA()
+        finishChangedPushA(graph)
+        for (line in listOf(
+            "This workout changed two things.", "Removed Tricep Pushdown", "Rest 1:30 → 2:00 on Incline Press DB", "Weights are not changed.",
+        )) assertEquals(true, shows(hasText(line)), line)
+        tap(Res.string.update)
+        seeTheTabs()
+        // The write may land after the tabs show.
+        waitFor { runBlocking { graph.pushA() }.exercises.size == 4 }
+        val after = graph.pushA()
+        assertEquals(before.exercises.map { it.name } - "Tricep Pushdown", after.exercises.map { it.name })
+        assertEquals(List(3) { 120 }, after.exercises.single { it.name == "Incline Press DB" }.plan.sets.map { it.rest })
+    }
+
+    @Test
+    fun keepAsItIsLeavesTheTemplate() = sample { graph, _ ->
+        finishChangedPushA(graph)
+        val before = graph.pushA()
+        tap(Res.string.keep_as_is)
+        seeTheTabs()
+        assertEquals(before, graph.pushA())
+    }
+
+    @Test
+    fun aNewWeightAsksNothing() = on9November { graph ->
+        openBenchDay(graph)
+        logAndFinish(graph)
+        tap(Res.string.done)
+        seeTheTabs()
+    }
+
+    /** The system's back asks as Done does; a tap beside the question leaves the summary, and Done asks again. */
+    @Test
+    fun backAsksToo() {
+        val back = DirectNavigationEventInput()
+        inEnglish {
+            flow(back = back) { graph ->
+                openBenchDay(graph)
+                graph.sessions.setRestAll(graph.sessions.open().first()!!.exercises.single().id, 45)
+                logAndFinish(graph)
+                val headline = hasText(getString(Res.string.nailed_it))
+                val question = hasText("Update the template Bench day?")
+                see(headline)
+                runOnIdle { back.backCompleted() }
+                see(question)
+                assertEquals(true, shows(hasText("This workout changed one thing.")))
+                onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(centerX, 60f)) }
+                waitFor { !shows(question) }
+                assertEquals(true, shows(headline))
+                tap(Res.string.done)
+                see(question)
+            }
+        }
+    }
+
+    @Test
+    fun aWorkoutWithoutATemplateAsksNothing() = on9November { graph ->
+        startWorkout()
+        graph.sessions.add(graph.sessions.open().first()!!.id, listOf(graph.named(Bench).single().id))
+        logAndFinish(graph)
+        tap(Res.string.done)
+        seeTheTabs()
+    }
+
+    /** Today's Push A with only Bench Press BB's first sets logged, done again: far from its template, but no change made in the gym. */
+    @Test
+    fun aRepeatedWorkoutAsksNothing() = sample { graph, today ->
+        graph.sessions.finish(today, Finish.WithoutThem, now())
+        openPushAsEdit("24 min")
+        tap(Res.string.do_again)
+        see(hasText(getString(Res.string.finish)))
+        logAndFinish(graph)
+        tap(Res.string.done)
+        seeTheTabs()
     }
 }

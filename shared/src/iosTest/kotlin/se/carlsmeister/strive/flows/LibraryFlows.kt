@@ -13,12 +13,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runInternalSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -41,6 +43,7 @@ import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.theme.LocalTextScale
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
+import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.exercise_library
@@ -50,6 +53,7 @@ import strive.shared.generated.resources.save
 import strive.shared.generated.resources.start_template
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_start
+import strive.shared.generated.resources.tab_you
 import kotlin.time.Clock
 
 // What the flows through the library, the picker and the exercise form (#60) and through templates (#44) share.
@@ -206,4 +210,29 @@ internal suspend fun ComposeUiTest.startWorkout() {
     tapIcon(Res.string.tab_start)
     tapIcon(Res.string.bubble_empty_desc)
     see(hasText(getString(Res.string.finish)))
+}
+
+/** Logs every set of the open workout, which is on screen in English and has one working set, and finishes it. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.logAndFinish(graph: AppGraph) {
+    for (set in graph.sessions.open().first()!!.exercises.flatMap { it.sets }) graph.sessions.saveSet(set.copy(weight = 80.0, reps = 8, rir = 2, done = true))
+    see(hasText("1 of 1 sets", substring = true))
+    tap(Res.string.finish)
+}
+
+/** The edit of the sample's Push A that took [length], 2 November's unless told otherwise, scrolled to its end. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.openPushAsEdit(length: String = "58 min") {
+    tap(Res.string.tab_you)
+    tap(Res.string.all_activities)
+    tap(hasText(length, substring = true) and hasClickAction())
+    tap(Res.string.edit)
+    see(hasScrollToKeyAction())
+    toTheEditsEnd()
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.toTheEditsEnd() {
+    onNode(hasScrollToKeyAction()).performScrollToKey("end")
+    waitForIdle()
 }
