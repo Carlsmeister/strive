@@ -879,8 +879,9 @@ class FlowTest {
         // On screen: Bench's header first, above every other exercise; its warm-up and set 1 logged; the focus on its set 2.
         val header = hasText("Bench Press BB") and hasClickAction()
         wait("Bench's header") { test.onAllNodes(header).fetchSemanticsNodes().isNotEmpty() }
-        val top = test.onNode(header).fetchSemanticsNode().boundsInRoot.top
-        assertTrue(test.onAllNodes(hasText("Incline Press DB", substring = true)).fetchSemanticsNodes().all { it.boundsInRoot.top > top })
+        // Not boundsInRoot, which is clipped: Incline's header is just below the window, where that reads 0.
+        val top = test.onNode(header).fetchSemanticsNode().positionInRoot.y
+        assertTrue(test.onAllNodes(hasText("Incline Press DB", substring = true)).fetchSemanticsNodes().all { it.positionInRoot.y > top })
         for (row in 1..2) test.onNode(hasContentDescription(s(Res.string.logged)) and hasAnyAncestor(hasTestTag("set Bench Press BB $row"))).assertExists()
         test.onNode(hasText(s(Res.string.log_set, "2")) and hasAnyAncestor(hasTestTag("focus"))).assertExists()
         test.onNode(hasText("Bench Press BB", substring = true, ignoreCase = true) and hasAnyAncestor(hasTestTag("focus"))).assertExists()
