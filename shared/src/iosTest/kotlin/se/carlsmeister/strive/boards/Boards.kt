@@ -53,7 +53,8 @@ internal val DarkModes = listOf(Mode.Dark, Mode.DarkHc)
 internal const val BOARD_SHOTS = "/tmp/strive-board-shots"
 
 /**
- * Shoots [content] on Carl's sample data at 390 × 844 pt and density 3 (R9), once per mode, as `[BOARD_SHOTS]/[id]-<mode>.png`.
+ * Shoots [content] on Carl's sample data, or on what [load] writes instead, at 390 × 844 pt and density 3 (R9), once per mode, as
+ * `[BOARD_SHOTS]/[id]-<mode>.png`.
  * [arrange] runs once after the first idle, before the first shot: a tap or a write that brings the board's state on screen.
  * [waitFor] is a text the board shows once arranged and its data has arrived, in every mode: reads run on Dispatchers.IO, which
  * waitForIdle does not wait for. In the first mode it is awaited after [arrange], so it may name what only [arrange] brings.
@@ -66,6 +67,7 @@ internal fun boardShots(
     waitFor: String? = null,
     reduceTransparency: Boolean = false,
     alerts: RestAlerts = NoRestAlerts,
+    load: suspend (AppGraph) -> Unit = { SampleData.load(it) },
     arrange: suspend ComposeUiTest.(AppGraph) -> Unit = {},
     content: @Composable () -> Unit,
 ) = inEnglish {
@@ -74,7 +76,7 @@ internal fun boardShots(
     graph.toastHoldMillis = Long.MAX_VALUE
     try {
         runSkikoComposeUiTest(Size(1170f, 2532f), Density(3f)) {
-            SampleData.load(graph)
+            load(graph)
             var mode by mutableStateOf(modes.first())
             setContent {
                 CompositionLocalProvider(

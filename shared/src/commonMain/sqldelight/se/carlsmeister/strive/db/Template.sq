@@ -1,0 +1,67 @@
+import kotlin.Boolean;
+
+-- A workout to start again and again (ADR 0016). archived hides it from Plan and keeps it. AUTOINCREMENT, so that a deleted template's id
+-- is never given to a new one: the workouts started from it still hold that id.
+CREATE TABLE template (
+    id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    archived INTEGER AS Boolean NOT NULL DEFAULT 0
+);
+
+-- An exercise in a template, in order. superset as in session_exercise. cue is shown as Plan over its sets. progression is on unless
+-- turned off for the exercise.
+CREATE TABLE template_exercise (
+    id INTEGER NOT NULL PRIMARY KEY,
+    template_id INTEGER NOT NULL REFERENCES template(id),
+    exercise_id INTEGER NOT NULL REFERENCES exercise(id),
+    position INTEGER NOT NULL,
+    cue TEXT NOT NULL DEFAULT '',
+    superset INTEGER,
+    progression INTEGER AS Boolean NOT NULL DEFAULT 1
+);
+
+-- One target set. kind as in workout_set. Reps and RIR are ranges, both ends included, both null for none. A null weight is the one from
+-- last time; rest_seconds null is the default in Settings.
+CREATE TABLE template_set (
+    id INTEGER NOT NULL PRIMARY KEY,
+    template_exercise_id INTEGER NOT NULL REFERENCES template_exercise(id),
+    position INTEGER NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'normal',
+    reps_min INTEGER,
+    reps_max INTEGER,
+    rir_min INTEGER,
+    rir_max INTEGER,
+    weight REAL,
+    metres REAL,
+    seconds INTEGER,
+    rest_seconds INTEGER
+);
+
+CREATE INDEX template_exercise_template ON template_exercise(template_id);
+CREATE INDEX template_set_exercise ON template_set(template_exercise_id);
+
+-- Every template, flat: one row per set, or per exercise or template without one. Newest first, ordered for grouping. last_done is the
+-- latest start of a finished workout from it; an edit's copy does not count (ADR 0012).
+rows:
+SELECT t.id, t.name, t.note, t.archived, d.last_done,
+    te.id AS te_id, te.exercise_id, te.cue, te.superset, te.progression, e.name AS exercise_name, e.type, e.primary_muscle, e.unit,
+    ts.id AS set_id, ts.kind, ts.reps_min, ts.reps_max, ts.rir_min, ts.rir_max, ts.weight, ts.metres, ts.seconds, ts.rest_seconds
+FROM template t
+LEFT JOIN (
+    SELECT template_id, MAX(started_at) AS last_done FROM session WHERE ended_at IS NOT NULL AND id > 0 GROUP BY template_id
+) d ON d.template_id = t.id
+LEFT JOIN template_exercise te ON te.template_id = t.id
+LEFT JOIN exercise e ON e.id = te.exercise_id
+LEFT JOIN template_set ts ON ts.template_exercise_id = te.id
+ORDER BY t.id DESC, te.position, ts.position;
+
+insertTemplate:
+INSERT INTO template(name, note) VALUES (?, ?);
+
+insertExercise:
+INSERT INTO template_exercise(template_id, exercise_id, position, cue, superset, progression) VALUES (?, ?, ?, ?, ?, ?);
+
+insertSet:
+INSERT INTO template_set(template_exercise_id, position, kind, reps_min, reps_max, rir_min, rir_max, weight, metres, seconds, rest_seconds)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);

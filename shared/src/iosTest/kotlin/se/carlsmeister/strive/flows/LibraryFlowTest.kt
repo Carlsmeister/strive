@@ -48,6 +48,7 @@ import strive.shared.generated.resources.create_named
 import strive.shared.generated.resources.created_by_you
 import strive.shared.generated.resources.done
 import strive.shared.generated.resources.equipment_dumbbells
+import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.filter
 import strive.shared.generated.resources.filter_clear
@@ -55,7 +56,6 @@ import strive.shared.generated.resources.filter_on
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.mark_no
 import strive.shared.generated.resources.match_count
-import strive.shared.generated.resources.library
 import strive.shared.generated.resources.muscle_chest
 import strive.shared.generated.resources.muscle_core
 import strive.shared.generated.resources.no_match
@@ -149,7 +149,7 @@ class LibraryFlowTest {
     @Test
     fun theKeyboardDoesNotCoverCreate() = flow(Size(1125f, 2001f), keyboard = 780) {
         tap(Res.string.tab_plan)
-        tap(Res.string.library)
+        tap(Res.string.exercise_library)
         search("zzzz")
         val create = button(getString(Res.string.create_named, "zzzz"))
         see(create)

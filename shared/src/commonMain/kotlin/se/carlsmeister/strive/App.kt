@@ -72,6 +72,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -92,6 +93,8 @@ import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.export.ExportScreen
 import se.carlsmeister.strive.library.ExerciseScreen
 import se.carlsmeister.strive.library.LibraryScreen
+import se.carlsmeister.strive.plan.PlanScreen
+import se.carlsmeister.strive.plan.TemplateScreen
 import se.carlsmeister.strive.theme.StriveTheme
 import org.jetbrains.compose.resources.stringResource
 import strive.shared.generated.resources.Res
@@ -143,6 +146,8 @@ private data object ActiveWorkout : Route
 private data class PickExercises(val sessionId: Long) : Route
 private data class SwapExercise(val sessionExerciseId: Long, val exerciseId: Long) : Route
 private data class Finished(val id: Long) : Route
+/** A template before a workout from it, only ever pushed over the tabs. */
+private data class TemplatePreview(val id: Long) : Route
 private sealed interface Screen
 private data class Stub(val tab: Tab, val depth: Int) : Screen
 private data object Library : Screen
@@ -255,6 +260,22 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
             if (sessions.again(id, now()) != null) showWorkout()
             null
         }
+        // The same for a template, from its [preview]. Without a workout open, start gives null only for a template that is gone: then the
+        // preview closes, and nothing opens.
+        suspend fun startTemplate(preview: TemplatePreview): Workout? = starting.withLock {
+            if (root.last() != preview) return@withLock null
+            sessions.open().first()?.let { return@withLock it }
+            graph.toasts.settle()
+            val note = graph.templates.byId(preview.id).first()?.note.orEmpty()
+            val workout = graph.templates.start(preview.id, now())
+            // Not when X closed it meanwhile.
+            if (root.last() == preview) root.pop()
+            if (workout != null) {
+                showWorkout()
+                if (note.isNotBlank()) graph.toasts.show(WorkoutToast.TemplateNote(note))
+            }
+            null
+        }
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val reduceMotion = StriveTheme.reduceMotion
         NavDisplay(
@@ -267,7 +288,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                             onStartWorkout = ::startWorkout, onStartRun = { root += Session(Res.string.start_run) }, onRestore = ::showWorkout,
                             // From an edit, pushed once as from the open workout below.
                             onAddExercises = { id -> if (root.last() == Tabs) root += PickExercises(id) },
-                            onSwap = { e -> if (root.last() == Tabs) root += SwapExercise(e.id, e.exerciseId) }, onAgain = ::startAgain)
+                            onSwap = { e -> if (root.last() == Tabs) root += SwapExercise(e.id, e.exerciseId) }, onAgain = ::startAgain,
+                            onTemplate = { id -> if (root.last() == Tabs) root += TemplatePreview(id) })
                     }
                     is Session -> NavEntry(route) {
                         Page { Placeholder(stringResource(route.title), Modifier.safeContentPadding(), close = { root.pop() }) }
@@ -312,11 +334,31 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 pick = { swap(it.single()) })
                         }
                     }
+                    is TemplatePreview -> NavEntry(route, metadata = rise(reduceMotion)) {
+                        Page {
+                            fun close() { if (root.last() == route) root.pop() }
+                            TemplateScreen(route.id, safe, starts = scope, onClose = ::close, onStart = { startTemplate(route) },
+                                onOpenWorkout = { close(); showWorkout() })
+                        }
+                    }
                     is Finished -> NavEntry(route, metadata = pushIn(reduceMotion)) {
                         // The calm spring overshoots by a tenth: the page reaches that far past its right edge, so the workout never shows there.
                         val background = MaterialTheme.colorScheme.background
                         Box(Modifier.drawBehind { drawRect(background, size = size.copy(width = size.width * 1.1f)) }) {
-                            Page { SummaryScreen(route.id, safe, after = true, parent = null, onClose = { root.pop() }) }
+                            Page {
+                                SummaryScreen(route.id, safe, after = true, parent = null, saves = scope, onClose = { root.pop() }, onSaved = {
+                                    // Not when Done closed it meanwhile.
+                                    if (root.last() == route) {
+                                        // To the tabs, past an edit's picker or swap, or a template's preview, that lay under the workout: Plan
+                                        // would not show behind it.
+                                        while (root.last() != Tabs) root.pop()
+                                        val plan = stacks.getValue(Tab.Plan)
+                                        while (plan.size > 1) plan.pop()
+                                        selected = Tab.Plan
+                                        graph.toasts.show(WorkoutToast.TemplateSaved)
+                                    }
+                                })
+                            }
                         }
                     }
                 }
@@ -340,6 +382,7 @@ private fun TabsScreen(
     onAddExercises: (Long) -> Unit,
     onSwap: (SessionExercise) -> Unit,
     onAgain: suspend (Long) -> Workout?,
+    onTemplate: (Long) -> Unit,
 ) {
     val sessions = LocalAppGraph.current.sessions
     // Open, Start shows its bubbles over the screen.
@@ -349,11 +392,9 @@ private fun TabsScreen(
     val tabState = rememberSaveableStateHolder()
     val haze = rememberHazeState()
     val density = LocalDensity.current
-    val gap = barBottom(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+    val gap by rememberUpdatedState(barBottom(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
     var stackHeight by remember { mutableStateOf(0.dp) }
     var tabBarHeight by remember { mutableStateOf(0.dp) }
-    // Screens run on under the floating bottom stack; each pads its own content clear of it.
-    val padding = PaddingValues(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(), bottom = stackHeight + gap)
     // The shell's one clock, ticking only while a workout is open; a second one kept UI tests from going idle.
     val now = if (open != null) rememberNow() else 0L
     val rest by LocalAppGraph.current.resting.running.collectAsState()
@@ -372,8 +413,14 @@ private fun TabsScreen(
                     onBack = { stack.pop() },
                     entryProvider = { screen ->
                         NavEntry(screen, metadata = if (screen is EditSession) crossFade() else emptyMap()) { Page {
+                            // Screens run on under the floating bottom stack; each pads its own content clear of it. Read here and not outside: an
+                            // entry keeps the values it captured first, and the stack is measured after that (#44's toast lay behind the tab bar).
+                            val padding = PaddingValues(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(), bottom = stackHeight + gap)
                             when (screen) {
                                 Stub(Tab.Food, 1) -> FoodScreen(padding)
+                                // The library is pushed once, however fast the taps come.
+                                Stub(Tab.Plan, 1) -> PlanScreen(padding, onTemplate, onStartWorkout = onStartWorkout,
+                                    onLibrary = { if (stack.last() == screen) stack += Library })
                                 is Stub -> {
                                     val title = stringResource(screen.tab.title)
                                     fun named(depth: Int) = if (depth == 1) title else "$title $depth"
@@ -383,7 +430,6 @@ private fun TabsScreen(
                                         back = if (screen.depth > 1) named(screen.depth - 1) else null,
                                         onBack = { stack.pop() },
                                         next = { stack += Stub(screen.tab, screen.depth + 1) },
-                                        library = if (screen.tab == Tab.Plan && screen.depth == 1) ({ stack += Library }) else null,
                                         activities = if (screen.tab == Tab.You && screen.depth == 1) ({ stack += History }) else null,
                                         // Pushed once, however fast the taps come.
                                         export = if (screen.tab == Tab.You && screen.depth == 1 && LocalFiles.current != null)
@@ -399,7 +445,8 @@ private fun TabsScreen(
                                 History -> HistoryScreen(padding, stringResource(Res.string.tab_you), onOpen = { stack += SessionDetail(it) }, onBack = { stack.pop() }, onStart = onStartWorkout)
                                 // Never null here: the button that leads here needs it too.
                                 Export -> LocalFiles.current?.let { files -> ExportScreen(padding, stringResource(Res.string.tab_you), files, onBack = { stack.pop() }) }
-                                is SessionDetail -> SummaryScreen(screen.id, padding, after = false, parent = stringResource(Res.string.all_activities), onClose = { stack.pop() },
+                                is SessionDetail -> SummaryScreen(screen.id, padding, after = false, parent = stringResource(Res.string.all_activities), saves = scope,
+                                    onClose = { stack.pop() },
                                     // Pushed once the copy is there, and only over this detail: a second tap, or one after back, pushes nothing.
                                     onEdit = {
                                         scope.launch {
@@ -493,7 +540,6 @@ private fun Placeholder(
     onBack: () -> Unit = {},
     close: (() -> Unit)? = null,
     next: (() -> Unit)? = null,
-    library: (() -> Unit)? = null,
     activities: (() -> Unit)? = null,
     export: (() -> Unit)? = null,
     backup: BackupActions? = null,
@@ -507,7 +553,6 @@ private fun Placeholder(
         back?.let { BackLabel(it, onBack) }
         Text(title, style = MaterialTheme.typography.headlineMedium)
         next?.let { Button(it) { Text(stringResource(Res.string.next_screen)) } }
-        library?.let { Button(it) { Text(stringResource(Res.string.library)) } }
         activities?.let { Button(it) { Text(stringResource(Res.string.all_activities)) } }
         export?.let { Button(it) { Text(stringResource(Res.string.export)) } }
         backup?.let {

@@ -181,6 +181,15 @@ class WorkoutToastsTest {
     }
 
     @Test
+    fun aTemplatesNoteHoldsTwiceAsLong() {
+        val note = WorkoutToast.TemplateNote("x")
+        assertEquals(8_000, holdFor(note, 4_000, screenReader = false))
+        // What the board shots hold a toast for; doubled, it would overflow to a hold that ends at once.
+        assertEquals(Long.MAX_VALUE, holdFor(note, Long.MAX_VALUE, screenReader = false))
+        assertEquals(4_000, holdFor(WorkoutToast.TemplateSaved, 4_000, screenReader = false))
+    }
+
+    @Test
     fun eachToastHoldsForTheHoldReadWhenItIsShown() = runTest {
         var hold = 1_000L
         val toasts = WorkoutToasts(backgroundScope, {}) { hold }

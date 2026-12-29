@@ -1,14 +1,22 @@
 package se.carlsmeister.strive.fixture
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toLocalDateTime
 import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.Mark
+import se.carlsmeister.strive.data.Muscle
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.memoryDriver
+import se.carlsmeister.strive.plan.muscles
+import se.carlsmeister.strive.plan.rirGoal
 import se.carlsmeister.strive.workout.Segment
 import se.carlsmeister.strive.workout.WeekSum
 import se.carlsmeister.strive.workout.clock
@@ -109,6 +117,44 @@ class SampleDataTest {
     }
 
     @Test
+    fun theTemplatesAreTheInventorys() = runTest {
+        val today = SampleData.load(graph)
+        SampleData.history(graph)
+        graph.sessions.discard(today)
+        assertEquals(
+            listOf(
+                listOf("Push A", 15, LocalDate(2026, 11, 2), listOf(Muscle.Chest, Muscle.Shoulders, Muscle.Triceps)),
+                listOf("Pull A", 13, LocalDate(2026, 11, 5), listOf(Muscle.Back, Muscle.Biceps)),
+                listOf("Ben A", 14, LocalDate(2026, 11, 3), listOf(Muscle.Quads, Muscle.Hamstrings, Muscle.Calves)),
+                listOf("Push B", 12, LocalDate(2026, 11, 7), listOf(Muscle.Shoulders, Muscle.Chest, Muscle.Triceps)),
+                listOf("Armar", 9, LocalDate(2026, 10, 28), listOf(Muscle.Biceps, Muscle.Triceps)),
+            ),
+            graph.templates.all().first().map { t -> listOf(t.name, t.exercises.sumOf { it.plan.sets.size }, t.lastDone!!.at().date, t.muscles) },
+        )
+    }
+
+    /** The board shots add the history to an app that is already on screen. */
+    @Test
+    fun templatesAlreadyShownGetTheirLastDoneFromTheHistory() = runTest {
+        SampleData.load(graph)
+        val shown = graph.templates.all().stateIn(backgroundScope)
+        SampleData.history(graph)
+        // In real time: the queries run on real threads, which runTest's virtual time would not wait for.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { shown.first { all -> all.all { it.lastDone != null } } } }
+    }
+
+    @Test
+    fun bothPushAsKeepWhatTheirTemplateAimsAt() = runTest {
+        val today = SampleData.load(graph)
+        val template = graph.templates.all().first().first { it.name == "Push A" }
+        for (w in listOf(graph.sessions.workout(today).first()!!, graph.sessions.history().first().single())) {
+            assertEquals(template.id, w.templateId)
+            assertEquals("Skulderbladen ihop.", w.exercises.first().cue)
+            assertEquals(template.exercises.map { it.plan.sets.map { s -> s.reps to s.rir } }, w.exercises.map { it.sets.map { s -> s.repGoal to s.rirGoal } })
+        }
+    }
+
+    @Test
     fun todaysSummaryAddsUp() = runTest {
         val id = SampleData.load(graph)
         SampleData.finishToday(graph, id)
@@ -116,6 +162,7 @@ class SampleDataTest {
         val s = summary(w, now())
         assertEquals(LocalDateTime(2026, 11, 9, 18, 6), w.endedAt!!.at())
         assertEquals(listOf<Any>(64L, 14, 13, 4_141.5), listOf<Any>(s.minutes, s.sets, s.rirSets, s.volume))
+        assertEquals(1.75..2.25, rirGoal(w))
         assertEquals("Sov 7 h. Axeln okej." to 8, w.note to w.rpe)
     }
 }

@@ -150,5 +150,5 @@ private fun Worked(names: String, alpha: Float) = Row(Modifier, Arrangement.spac
 
 /** "Triceps, shoulders": the names in one line, a capital on the first alone. */
 @Composable
-internal fun muscleNames(muscles: List<Muscle>): String =
-    muscles.map { stringResource(it.label) }.mapIndexed { i, name -> if (i == 0) name else name.lowercase() }.joinToString(", ")
+internal fun muscleNames(muscles: List<Muscle>, separator: String = ", "): String =
+    muscles.map { stringResource(it.label) }.mapIndexed { i, name -> if (i == 0) name else name.lowercase() }.joinToString(separator)

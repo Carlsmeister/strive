@@ -364,7 +364,7 @@
     <string name="alternative_first">Swap: the alternative, %1$s, is suggested first.</string>
     <string name="sticky_hint">Shown every time you do it</string>
     <string name="archive">Archive</string>
-    <string name="archive_line">Archive hides %1$s from the library and keeps its history. Only an exercise that is in no workout can be deleted.</string>
+    <string name="archive_line">Archive hides %1$s from the library and keeps its history. Only an exercise that is in no workout and no template can be deleted.</string>
     <string name="delete_exercise">Delete exercise</string>
     <string name="delete_exercise_line">%1$s is in no workout, so it can be deleted.</string>
     <string name="delete_named">Delete %1$s?</string>
@@ -407,4 +407,31 @@
     <string name="swap_line">Its Swap alternative first, then the same pattern. The sets stay.</string>
     <string name="swap_line_pattern">The same pattern. The sets stay.</string>
     <string name="swap_none">No alternatives to show. Edit %1$s in the library: set In my programmes to Swap and choose its alternative.</string>
+    <!-- Plan and its templates (#44) -->
+    <string name="templates">Templates</string>
+    <string name="no_templates">No templates yet</string>
+    <string name="no_templates_line">A template holds the exercises you train. Finish a workout and save it as one.</string>
+    <string name="start_empty">Start empty workout</string>
+    <plurals name="exercise_count"><item quantity="one">%1$d exercise</item><item quantity="other">%1$d exercises</item></plurals>
+    <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d sets</item></plurals>
+    <string name="about_minutes">about %1$d min</string>
+    <string name="last_done">Last done %1$s</string>
+    <string name="never_done">Never done</string>
+    <string name="template_saved">Saved as template</string>
+    <string name="exercise_library">Exercise library</string>
+    <string name="import_strong">Import from Strong</string>
+    <string name="import_later">Comes with import</string>
+    <string name="start_template">Start workout</string>
+    <string name="tile_minutes">Minutes</string>
+    <string name="about_named">About %1$s</string>
+    <plurals name="target_warmups"><item quantity="one">%1$d warm-up</item><item quantity="other">%1$d warm-ups</item></plurals>
+    <plurals name="target_failure"><item quantity="one">set %1$s %2$s</item><item quantity="other">sets %1$s %2$s</item></plurals>
+    <string name="target_to_failure">to failure</string>
+    <plurals name="target_drops"><item quantity="one">then a %2$s</item><item quantity="other">then %1$d %2$s</item></plurals>
+    <plurals name="target_drop"><item quantity="one">drop set</item><item quantity="other">drop sets</item></plurals>
+    <string name="target_rest">rest\u00A0%1$s</string>
+    <string name="save_as_template">Save as template</string>
+    <string name="save_as_template_body">It appears in Plan, under Templates.</string>
+    <string name="copy_of">%1$s (copy)</string>
+    <string name="rir_goal">goal %1$s</string>
 </resources>

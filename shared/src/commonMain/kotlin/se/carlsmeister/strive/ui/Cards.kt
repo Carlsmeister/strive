@@ -78,35 +78,37 @@ internal fun EmptyState(icon: ImageVector, title: String, line: String?, modifie
     }
 }
 
-/** A stat tile's number: [key] over [value] with a grey [unit], and a [sub] line; no value is a grey dash. Numbers are never teal. */
+/** A stat tile's number: [key] over [value] with a grey [unit], and a `.sub` for each line of [sub]; no value is a grey dash. Numbers are never teal. */
 internal data class Stat(val key: String, val value: String?, val unit: String? = null, val sub: String? = null)
 
-// shortcut: only .stats.four, the style the card draws; add .stats and .three when a screen draws them.
+// shortcut: only .stats.four and .stats.three; add .stats, two and two, when a screen draws it.
 /**
  * `.stats.four`: a tile per number in equal columns, every tile in a row as tall as its tallest. [weights] sets the columns as WO-21 and
  * WO-24 do, which also draw the unit and the sub line smaller. Text over the standard size takes the tiles two and two, then one by one,
- * since the next tile would cover a number too wide for its own. [tile] goes outside each tile, for its entrance.
+ * since the next tile would cover a number too wide for its own. [tile] goes outside each tile, for its entrance. [three] is
+ * `.stats.three` (PL-04): three in a row, the key larger and 12 dp of padding all round.
  */
 @Composable
-internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, weights: List<Float>? = null, tile: (Int) -> Modifier = { Modifier }) {
+internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, weights: List<Float>? = null, three: Boolean = false,
+                       tile: (Int) -> Modifier = { Modifier }) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
     val space = StriveTheme.spacing
     // Each `.stat` text's rule sets `font:`, which resets `.strive`'s tabular-nums: the card's figures are proportional.
     val muted = type.labelMedium.copy(fontFeatureSettings = null)
     val scale = LocalDensity.current.fontScale
-    val columns = if (scale <= 1f) 4 else if (scale <= 2f) 2 else 1
+    val columns = if (scale <= 1f) (if (three) 3 else 4) else if (scale <= 2f) 2 else 1
     Column(modifier, verticalArrangement = Arrangement.spacedBy(space.s8)) {
         for (row in stats.indices.chunked(columns)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(space.s8)) {
             for (i in row) {
                 val stat = stats[i]
                 Column(
                     tile(i).weight(if (columns == 4 && weights != null) weights[i] else 1f).fillMaxHeight()
-                        .background(colors.surface, MaterialTheme.shapes.large).padding(horizontal = space.s12, vertical = space.s8)
+                        .background(colors.surface, MaterialTheme.shapes.large).padding(horizontal = space.s12, vertical = if (three) space.s12 else space.s8)
                         .semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(stat.key, color = colors.onSurfaceVariant, style = muted)
+                    Text(stat.key, color = colors.onSurfaceVariant, style = if (three) type.titleSmall.css() else muted)
                     // `.v` never wraps: "64 min" overhangs its tile's padding, as on the card, rather than breaking.
                     Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true)) {
                         // 600 22/28
@@ -118,8 +120,9 @@ internal fun StatTiles(stats: List<Stat>, modifier: Modifier = Modifier, weights
                             style = (if (weights != null) type.bodySmall else type.titleMedium).copy(fontFeatureSettings = null), softWrap = false,
                         )
                     }
-                    if (stat.sub != null) Text(stat.sub, color = colors.onSurfaceVariant,
-                        style = if (weights != null) type.labelSmall.copy(fontFeatureSettings = null) else muted)
+                    stat.sub?.lines()?.forEach {
+                        Text(it, color = colors.onSurfaceVariant, style = if (weights != null) type.labelSmall.copy(fontFeatureSettings = null) else muted)
+                    }
                 }
             }
         }

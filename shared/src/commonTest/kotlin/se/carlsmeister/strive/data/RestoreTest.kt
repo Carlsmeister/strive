@@ -90,12 +90,12 @@ internal suspend fun olderLog(): ByteArray = fileOf { driver ->
 }
 
 /**
- * What a person has in the app: the open workout, the finished ones, every exercise with its note and mark, and the settings: the unit,
- * plates and bars.
+ * What a person has in the app: the open workout, the finished ones, the templates, every exercise with its note and mark, and the
+ * settings: the unit, plates and bars.
  */
 internal suspend fun AppHost.all() = graph!!.let {
-    listOf(it.sessions.open().first(), it.sessions.history().first(), it.exercises.all().first(), it.settings.get(UNIT_KEY).first(),
-        it.settings.plates(WeightUnit.Lb).first(), it.settings.bars(WeightUnit.Lb).first())
+    listOf(it.sessions.open().first(), it.sessions.history().first(), it.templates.all().first(), it.exercises.all().first(),
+        it.settings.get(UNIT_KEY).first(), it.settings.plates(WeightUnit.Lb).first(), it.settings.bars(WeightUnit.Lb).first())
 }
 
 /** Puts the sample data and three settings in the app. */
@@ -230,6 +230,11 @@ class RestoreTest {
     @Test
     fun aFileWithoutAColumnTheAppReadsIsRefused() = runTest {
         refusesUnreadable(fileOf { it.execute(null, "ALTER TABLE session DROP COLUMN rpe", 0) })
+    }
+
+    @Test
+    fun aFileWhoseTemplatesCannotBeReadIsRefused() = runTest {
+        refusesUnreadable(fileOf { it.execute(null, "DROP TABLE template_set", 0) })
     }
 
     @Test

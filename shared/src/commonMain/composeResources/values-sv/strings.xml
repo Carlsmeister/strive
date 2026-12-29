@@ -364,7 +364,7 @@
     <string name="alternative_first">Byt: alternativet, %1$s, föreslås först.</string>
     <string name="sticky_hint">Visas varje gång du gör den</string>
     <string name="archive">Arkivera</string>
-    <string name="archive_line">Arkivera döljer %1$s i biblioteket och behåller historiken. Bara en övning som inte finns i något pass kan tas bort.</string>
+    <string name="archive_line">Arkivera döljer %1$s i biblioteket och behåller historiken. Bara en övning som inte finns i något pass eller någon mall kan tas bort.</string>
     <string name="delete_exercise">Ta bort övningen</string>
     <string name="delete_exercise_line">%1$s finns inte i något pass och kan tas bort.</string>
     <string name="delete_named">Ta bort %1$s?</string>
@@ -407,4 +407,31 @@
     <string name="swap_line">Bytalternativet först, sedan samma mönster. Seten finns kvar.</string>
     <string name="swap_line_pattern">Samma mönster. Seten finns kvar.</string>
     <string name="swap_none">Inga alternativ att visa. Ändra %1$s i biblioteket: sätt I mina program till Byt och välj ett alternativ.</string>
+    <!-- Plan and its templates (#44) -->
+    <string name="templates">Mallar</string>
+    <string name="no_templates">Inga mallar än</string>
+    <string name="no_templates_line">En mall är övningarna du tränar. Avsluta ett pass och spara det som mall.</string>
+    <string name="start_empty">Starta tomt pass</string>
+    <plurals name="exercise_count"><item quantity="one">%1$d övning</item><item quantity="other">%1$d övningar</item></plurals>
+    <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d set</item></plurals>
+    <string name="about_minutes">ungefär %1$d min</string>
+    <string name="last_done">Senast %1$s</string>
+    <string name="never_done">Aldrig gjord</string>
+    <string name="template_saved">Sparat som mall</string>
+    <string name="exercise_library">Övningsbibliotek</string>
+    <string name="import_strong">Importera från Strong</string>
+    <string name="import_later">Kommer med importen</string>
+    <string name="start_template">Starta pass</string>
+    <string name="tile_minutes">Minuter</string>
+    <string name="about_named">Om %1$s</string>
+    <plurals name="target_warmups"><item quantity="one">%1$d uppvärmning</item><item quantity="other">%1$d uppvärmningar</item></plurals>
+    <plurals name="target_failure"><item quantity="one">set %1$s %2$s</item><item quantity="other">set %1$s %2$s</item></plurals>
+    <string name="target_to_failure">till failure</string>
+    <plurals name="target_drops"><item quantity="one">sedan ett %2$s</item><item quantity="other">sedan %1$d %2$s</item></plurals>
+    <plurals name="target_drop"><item quantity="one">dropset</item><item quantity="other">dropset</item></plurals>
+    <string name="target_rest">vila\u00A0%1$s</string>
+    <string name="save_as_template">Spara som mall</string>
+    <string name="save_as_template_body">Den hamnar i Plan, under Mallar.</string>
+    <string name="copy_of">%1$s (kopia)</string>
+    <string name="rir_goal">mål %1$s</string>
 </resources>

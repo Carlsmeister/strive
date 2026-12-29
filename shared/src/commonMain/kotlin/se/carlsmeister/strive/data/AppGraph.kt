@@ -36,13 +36,15 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     private val sqlExercises = SqlExercises(database, io)
     internal val exercises: Exercises = sqlExercises
     internal val sessions: Sessions = SqlSessions(database, io)
+    internal val templates: Templates = SqlTemplates(database, io)
 
     /** Timers and the last export's write, which outlive the screen, on Default so they run in real time under UI tests too (P5). */
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * How long a workout toast shows; board shots raise it so a toast never ends (P5). A Removed toast under a screen reader holds until acted
-     * on, or until the activity is recreated (a rotation, a language change), when [prepare] writes the removal.
+     * How long a toast of [toasts] shows; board shots raise it so a toast never ends (P5). A template's note shows twice as long. A Removed
+     * toast under a screen reader holds until acted on, or until the activity is recreated (a rotation, a language change), when [prepare]
+     * writes the removal.
      */
     internal var toastHoldMillis = 4_000L
     internal val toasts = WorkoutToasts(scope, sessions::removeExercise) { holdFor(it, toastHoldMillis, screenReaderRunning()) }

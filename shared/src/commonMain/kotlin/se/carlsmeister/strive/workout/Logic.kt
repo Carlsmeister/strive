@@ -73,6 +73,13 @@ internal fun summary(w: Workout, now: Long, unit: WeightUnit = WeightUnit.Kg): S
     )
 }
 
+/** A mean RIR to one decimal, halves up. */
+internal fun rirText(mean: Double, swedish: Boolean) = kilos((mean * 10).roundToLong() / 10.0, swedish)
+
+/** "1.8–2.3", or one number when both ends read the same. */
+internal fun rirText(goal: ClosedRange<Double>, swedish: Boolean) =
+    listOf(goal.start, goal.endInclusive).map { rirText(it, swedish) }.distinct().joinToString("–")
+
 /**
  * An exercise's best logged set, warm-ups left out; null when there is none. The heaviest, then the most reps; the longest time; for
  * distance the farthest, then the fastest.
@@ -135,8 +142,7 @@ internal fun numberAsWorking(sets: List<WorkoutSet>, index: Int) = 1 + sets.take
  */
 internal fun previousOf(sets: List<WorkoutSet>, index: Int, last: List<WorkoutSet>?): WorkoutSet? {
     val kind = sets[index].kind
-    fun same(other: SetKind) = if (kind.numbered) other.numbered else other == kind
-    return last?.filter { same(it.kind) }?.getOrNull(sets.take(index).count { same(it.kind) })
+    return last?.filter { kind.countsWith(it.kind) }?.getOrNull(sets.take(index).count { kind.countsWith(it.kind) })
 }
 
 /** The focus card's meta row (#42 P6). */
@@ -193,12 +199,18 @@ internal fun minimises(dragged: Float, height: Float, velocity: Float, flick: Fl
 /** The workout without the session exercises [ids], hidden until the remove toast ends (#42 P4). */
 internal fun Workout.without(ids: Set<Long>): Workout = if (ids.isEmpty()) this else copy(exercises = exercises.filterNot { it.id in ids })
 
-/** The exercises in blocks, in order: a superset's exercises together (#17 choice 6), every other exercise alone. */
-internal fun blocks(exercises: List<SessionExercise>): List<List<SessionExercise>> {
-    val out = mutableListOf<MutableList<SessionExercise>>()
-    for (e in exercises) if (e.superset != null && out.lastOrNull()?.last()?.superset == e.superset) out.last() += e else out += mutableListOf(e)
+/** [items] in order, neighbours with the same [group] together, every other item alone. */
+internal fun <T> groups(items: List<T>, group: (T) -> Long?): List<List<T>> {
+    val out = mutableListOf<MutableList<T>>()
+    for (item in items) {
+        val last = out.lastOrNull()
+        if (last != null && group(item) != null && group(last.last()) == group(item)) last.add(item) else out.add(mutableListOf(item))
+    }
     return out
 }
+
+/** The exercises in blocks, in order: a superset's exercises together (#17 choice 6), every other exercise alone. */
+internal fun blocks(exercises: List<SessionExercise>): List<List<SessionExercise>> = groups(exercises) { it.superset }
 
 /** The exercise ids, in order, once block [index] of [rows] moves [by] places, so a superset moves as one (WO-11); stops at the ends. */
 internal fun moved(rows: List<List<SessionExercise>>, index: Int, by: Int): List<Long> {

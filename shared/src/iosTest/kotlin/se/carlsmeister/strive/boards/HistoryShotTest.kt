@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
@@ -43,6 +44,7 @@ import kotlin.test.Test
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /** The summary's, session detail's, edit's and History's boards (#59), shot from Carl's sample data into [BOARD_SHOTS]. */
 @OptIn(ExperimentalTestApi::class)
@@ -60,19 +62,7 @@ class HistoryShotTest {
 
     /** An empty workout of Bench Press BB alone, 17:02 to 17:38 and without RIR, just finished in the app. */
     @Test
-    fun wo21PlainInDarkAndDarkHc() = emptyWorkoutBoard("WO-21-plain", "Off-script.", at = 24 * 60 + 13) { graph ->
-        graph.sessions.add(today(graph).id, listOf(exerciseId(graph, "Bench Press BB")), lastTime = true)
-        // Last time's reps, 10, 8, 8 and 7, are the board's; its weights are not.
-        today(graph).exercises.single().sets.forEach {
-            graph.sessions.saveSet(it.copy(weight = if (it.kind == SetKind.Warmup) 40.0 else 80.0, rir = null, done = true))
-        }
-        waitUntil("every set logged", 10_000) { onAllNodes(hasText("3 of 3 sets", substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        wallClock = object : Clock {
-            override fun now() = SampleData.now + 11.minutes + 47.seconds
-        }
-        tapFinish()
-        untilEntered()
-    }
+    fun wo21PlainInDarkAndDarkHc() = emptyWorkoutBoard("WO-21-plain", "Off-script.", at = 24 * 60 + 13) { graph -> finishBenchAlone(graph) }
 
     /** Last Monday's Push A from History. */
     @Test
@@ -103,12 +93,7 @@ class HistoryShotTest {
     fun wo25DeleteInDarkAndDarkHc() = boardShots("WO-25-delete", DarkModes, waitFor = "Delete this workout?",
         arrange = {
             openEdit(it)
-            val list = onNode(hasScrollToIndexAction())
-            list.performScrollToKey("end")
-            waitForIdle()
-            tap(Res.string.delete_workout)
-            list.performScrollToIndex(0)
-            waitForIdle()
+            tapAtTheEditsEnd(Res.string.delete_workout)
         },
     ) { ShellBoard() }
 
@@ -142,10 +127,7 @@ class HistoryShotTest {
     ) { ShellBoard() }
 }
 
-/**
- * Today's Push A, finished, on the summary alone, as a workout from a template ends: the app has none until #44, so [SummaryScreen] is
- * given what `App` cannot yet. Then [arrange].
- */
+/** Today's Push A, finished, on the summary alone, then [arrange]. */
 @OptIn(ExperimentalTestApi::class)
 private fun summaryBoard(id: String, waitFor: String, arrange: suspend ComposeUiTest.() -> Unit = {}) {
     var finished by mutableStateOf<Long?>(null)
@@ -157,8 +139,31 @@ private fun summaryBoard(id: String, waitFor: String, arrange: suspend ComposeUi
         arrange()
     }) {
         finished?.let {
-            Box(Modifier.padding(top = 54.dp)) { SummaryScreen(it, PaddingValues(), after = true, parent = null, onClose = {}, fromTemplate = true) }
+            Box(Modifier.padding(top = 54.dp)) {
+                SummaryScreen(it, PaddingValues(), after = true, parent = null, saves = rememberCoroutineScope(), onClose = {})
+            }
         }
+    }
+}
+
+/** Logs Bench Press BB alone in the empty workout on screen, a warm-up and three sets without RIR, and finishes it at 17:38. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.finishBenchAlone(graph: AppGraph) {
+    graph.sessions.add(today(graph).id, listOf(exerciseId(graph, "Bench Press BB")), lastTime = true)
+    // Last time's reps, 10, 8, 8 and 7, are the board's; its weights are not.
+    today(graph).exercises.single().sets.forEach {
+        graph.sessions.saveSet(it.copy(weight = if (it.kind == SetKind.Warmup) 40.0 else 80.0, rir = null, done = true))
+    }
+    waitUntil("every set logged", 10_000) { onAllNodes(hasText("3 of 3 sets", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    pinClock(SampleData.now + 11.minutes + 47.seconds)
+    tapFinish()
+    untilEntered()
+}
+
+/** Stops [wallClock] at [at]; [boardShots] sets it going again. */
+internal fun pinClock(at: Instant) {
+    wallClock = object : Clock {
+        override fun now() = at
     }
 }
 
@@ -170,12 +175,18 @@ private fun ComposeUiTest.untilEntered() {
     waitForIdle()
 }
 
-/** You's History, from Home, with today's workout discarded: the boards have none open, so no bar over the tab bar. */
+/** Discards today's workout and waits for its bar over the tab bar to go. */
 @OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.toHistory(graph: AppGraph) {
+internal suspend fun ComposeUiTest.discardToday(graph: AppGraph) {
     graph.sessions.discard(today(graph).id)
     val bar = clickLabel(getString(Res.string.back_to_workout))
     waitUntil("the workout's bar to go", 10_000) { onAllNodes(bar).fetchSemanticsNodes().isEmpty() }
+}
+
+/** You's History, from Home, with today's workout discarded: the boards have none open. */
+@OptIn(ExperimentalTestApi::class)
+private suspend fun ComposeUiTest.toHistory(graph: AppGraph) {
+    discardToday(graph)
     tap(Res.string.tab_you)
     tap(Res.string.all_activities)
 }
@@ -200,15 +211,26 @@ private suspend fun ComposeUiTest.openMonday(graph: AppGraph) {
 
 /** [openMonday], then Edit, until the edit's rows are there. */
 @OptIn(ExperimentalTestApi::class)
-private suspend fun ComposeUiTest.openEdit(graph: AppGraph) {
+internal suspend fun ComposeUiTest.openEdit(graph: AppGraph) {
     openMonday(graph)
     tap(Res.string.edit)
     waitUntil("the edit's rows", 10_000) { onAllNodes(hasText("Add set (2:00)")).fetchSemanticsNodes().isNotEmpty() }
     waitForIdle()
 }
 
+/** Taps [button] at the end of the edit's list, and puts the list back at its top, as the boards have it. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.tapAtTheEditsEnd(button: StringResource) {
+    val list = onNode(hasScrollToIndexAction())
+    list.performScrollToKey("end")
+    waitForIdle()
+    tap(button)
+    list.performScrollToIndex(0)
+    waitForIdle()
+}
+
 /** Last Monday's Push A, the newest one. */
-private suspend fun monday(graph: AppGraph) = graph.sessions.history().first().first { it.name == "Push A" }.id
+internal suspend fun monday(graph: AppGraph) = graph.sessions.history().first().first { it.name == "Push A" }.id
 
 /** Taps the one [button] on screen, once it is there. */
 @OptIn(ExperimentalTestApi::class)

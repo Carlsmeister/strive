@@ -187,6 +187,15 @@ class OwnExercisesTest {
     }
 
     @Test
+    fun anExerciseInATemplateCannotBeDeleted() = runTest {
+        val id = made(press)
+        SqlTemplates(database).create("Push A", "", listOf(PlannedExercise(id, listOf(PlannedSet(reps = 6..8)))))
+        assertEquals(Usage(true, 0, 0), exercises.usage(id).first())
+        assertFalse(exercises.delete(id))
+        assertEquals("Floor Press", read(id).name)
+    }
+
+    @Test
     fun aNewerSeedLeavesOwnAndRenamedExercisesAlone() = runTest {
         seed(1, "1. Old.", "Bench Press BB", "Squat BB")
         val bench = named("Bench Press BB")

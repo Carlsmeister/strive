@@ -37,9 +37,9 @@ class ShellShotTest {
     @Test
     fun wo17KilledInDarkAndDarkHc() = boardShots("WO-17-killed", DarkModes, waitFor = "Tap to continue") { ShellBoard() }
 
-    /** Opened once and minimised, on Plan. The Plan week behind is a later issue's (R3). */
+    /** Opened once and minimised, on Plan, which waits for its reads. The Plan week behind is a later issue's (R3). */
     @Test
-    fun wo17PlanInDarkAndDarkHc() = boardShots("WO-17-plan", DarkModes, waitFor = "1/14", arrange = { backOnTheTabs(); tapTab(Res.string.tab_plan) }) { ShellBoard() }
+    fun wo17PlanInDarkAndDarkHc() = boardShots("WO-17-plan", DarkModes, waitFor = "Exercise library", arrange = { backOnTheTabs(); tapTab(Res.string.tab_plan) }) { ShellBoard() }
 
     /** A two-minute rest 17 s in: the ring 103/120 full and 1:43. The Home behind is #71's (R3). */
     @Test

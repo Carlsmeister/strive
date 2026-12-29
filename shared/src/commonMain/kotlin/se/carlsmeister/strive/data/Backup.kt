@@ -141,6 +141,7 @@ class AppHost internal constructor(private val files: DatabaseFiles, private val
                     graph.exercises.library().first()
                     graph.sessions.open().first()
                     graph.sessions.history().first()
+                    graph.templates.all().first()
                     driver.first("SELECT COUNT(name) FROM deleted_seed") { getLong(0) }
                 } finally {
                     graph.close()

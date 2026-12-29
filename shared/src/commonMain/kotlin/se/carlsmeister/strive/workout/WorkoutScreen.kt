@@ -204,10 +204,12 @@ import strive.shared.generated.resources.superset_create
 import strive.shared.generated.resources.superset_leave
 import strive.shared.generated.resources.superset_moves
 import strive.shared.generated.resources.superset_moves_as_one
+import strive.shared.generated.resources.superset_rest
 import strive.shared.generated.resources.skipped_note
 import strive.shared.generated.resources.skip_named
 import strive.shared.generated.resources.include_named
 import strive.shared.generated.resources.swap
+import strive.shared.generated.resources.template_saved
 import strive.shared.generated.resources.time_sets
 import strive.shared.generated.resources.log_and_save
 import strive.shared.generated.resources.save_without
@@ -446,7 +448,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Uni
                         if (superset) {
                             item(key = "g${b.first().id}") {
                                 val roundRest = rows.firstOrNull()?.last()?.let { (e, i) -> restOf(e.sets[i], defaultRest) } ?: defaultRest
-                                SupersetLabel(roundRest, Modifier.animateItem(placementSpec = place).padding(top = StriveTheme.spacing.s16 + StriveTheme.spacing.s8).edge())
+                                SupersetLabel(stringResource(Res.string.superset_rest, clock(roundRest.toLong())),
+                                    Modifier.animateItem(placementSpec = place).padding(top = StriveTheme.spacing.s16 + StriveTheme.spacing.s8).edge())
                             }
                         }
                         members.forEachIndexed { n, e ->
@@ -455,7 +458,8 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Uni
                                 // headers stack under its label: the first 6 below it, the others at once (WO-02-s4).
                                 val top = if (!superset) StriveTheme.spacing.s16 * 2 else if (n == 0) 6.dp else 0.dp
                                 ExerciseHeader(w, e, defaultRest, defaultUnit, tags[e.id], onFold = { folds[b.first().id] = true }, onSwap = { onSwap(e) },
-                                    onOrder = { ordering = true }, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = place).edge(superset).padding(top = top))
+                                    onOrder = { ordering = true }, Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = place).edge(superset).padding(top = top),
+                                    plan = e.cue.ifEmpty { null })
                             }
                         }
                         // One row of column labels over a superset whose exercises record the same values, in the same unit.
@@ -663,9 +667,9 @@ internal fun BoxScope.DockOverlay(open: Pair<SessionExercise, Int>?, onClose: ()
 }
 
 /**
- * The workout's one toast (P4): Restored under the bar (WO-02-s16), Removed with its Undo, Swapped and SwapRefused (#92) [bottom] above
- * the screen's foot: 40 (WO-02-removed, WO-02-swap), clear of the rest card, or in an edit clear of the tab bar. Its hold runs on the
- * graph, so this only draws it.
+ * The one toast (P4) of a workout, an edit or Plan: Restored (WO-02-s16) and a template's note (WO-02-s1) under the bar, Removed with its
+ * Undo, Swapped, SwapRefused (#92) and TemplateSaved (PL-01-saved) [bottom] above the screen's foot: 40 (WO-02-removed, WO-02-swap), clear
+ * of the rest card, or in an edit and on Plan clear of the tab bar. Its hold runs on the graph, so this only draws it.
  */
 @Composable
 internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -> Unit) {
@@ -677,7 +681,8 @@ internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () 
     Overlay(
         toast != null,
         // Under the 52 pt bar, as the board's 106 is past its 54 pt status bar.
-        if (t is WorkoutToast.Restored) Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        if (t is WorkoutToast.Restored || t is WorkoutToast.TemplateNote) Modifier.align(Alignment.TopCenter)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
             .padding(start = StriveTheme.spacing.s16, top = 52.dp, end = StriveTheme.spacing.s16).fillMaxWidth()
         else Modifier.align(Alignment.BottomCenter).padding(bottom = bottom),
         fadeIn(Motion.fade()), fadeOut(Motion.fade()),
@@ -689,6 +694,8 @@ internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () 
                 action = stringResource(Res.string.undo), onAction = onUndo)
             is WorkoutToast.Swapped -> Toast(stringResource(Res.string.swapped_for, t.name), icon = StriveIcons.Swap)
             WorkoutToast.SwapRefused -> Toast(stringResource(Res.string.swap_refused), icon = StriveIcons.Swap)
+            is WorkoutToast.TemplateNote -> Toast(t.text, Modifier.fillMaxWidth(), StriveIcons.Note, iconSize = 18.dp, lines = 4)
+            WorkoutToast.TemplateSaved -> Toast(stringResource(Res.string.template_saved), icon = StriveIcons.Check)
         }
     }
 }
@@ -760,8 +767,8 @@ private fun TitleBar(w: Workout, nowMs: Long, showTitle: Boolean, glassed: Boole
 /**
  * The exercise's name, which folds it (Carl, point 3), with its ⋯ (choice 4's M2 with two tiles) and a chevron; under them the notes in
  * grey, pin, Plan and Previous (last time's note, #42 P2), and today's note once one is opened (choice 6). [plan] is the template's
- * cue, which nothing writes until #44 (P3). A past workout has no [onFold]: its header does not fold, and has the day's note alone, as a
- * line until Note in the menu opens it (WO-25-edit).
+ * cue (P3). A past workout has no [onFold] and no [plan]: its header does not fold, and has the day's note alone, as a line until Note in
+ * the menu opens it (WO-25-edit).
  */
 @Composable
 internal fun ExerciseHeader(
