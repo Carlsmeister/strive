@@ -27,13 +27,13 @@ internal data class TemplateDraft(val name: String = "", val note: String = "", 
     val blocks: List<List<DraftExercise>> get() = groups(exercises) { it.exercise.plan.superset }
 }
 
-internal fun Template.draft(): TemplateDraft =TemplateDraft(name, note, exercises.mapIndexed { i, e -> DraftExercise(i + 1L, e) })
+internal fun Template.draft(): TemplateDraft = TemplateDraft(name, note, exercises.mapIndexed { i, e -> DraftExercise(i + 1L, e) })
 
-/** Whether saving this would write something else than saving [other]. */
+/** Whether the two differ in more than spaces around the name and note and the numbers of the supersets. */
 internal fun TemplateDraft.differsFrom(other: TemplateDraft): Boolean =
     name.trim() != other.name.trim() || note.trim() != other.note.trim() || renumbered(plans) != renumbered(other.plans)
 
-/** The supersets numbered in the order they appear: [join] gives a pair parted and joined again a new number. */
+/** The supersets numbered in the order they appear: [join] can give a pair parted and joined again a new number. */
 private fun renumbered(plans: List<PlannedExercise>): List<PlannedExercise> {
     val order = plans.mapNotNull { it.superset }.distinct()
     return plans.map { plan -> plan.copy(superset = plan.superset?.let { order.indexOf(it).toLong() }) }
@@ -73,7 +73,9 @@ internal fun TemplateDraft.move(block: Int, to: Int): TemplateDraft {
     return copy(exercises = out.flatten())
 }
 
-internal fun TemplateDraft.join(key: Long, partner: Long): TemplateDraft = placed(join(slots, key, partner))
+/** [partner] joins [key]'s superset, which takes the progression of [key]: the screen has one switch for all of it. */
+internal fun TemplateDraft.join(key: Long, partner: Long): TemplateDraft =
+    placed(join(slots, key, partner)).progress(key, exercises.first { it.key == key }.exercise.plan.progression)
 
 internal fun TemplateDraft.leave(key: Long): TemplateDraft = placed(leave(slots, key))
 

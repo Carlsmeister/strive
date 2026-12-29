@@ -65,6 +65,7 @@ class TemplateDraftTest {
         assertFalse(d.differsFrom(d))
         assertFalse(d.change(1) { it.copy(weighing = true) }.differsFrom(d))
         assertFalse(d.copy(name = "Push A ").differsFrom(d))
+        assertFalse(d.copy(note = " Heavy ").differsFrom(d.copy(note = "Heavy")))
         assertTrue(d.copy(name = "Push B").differsFrom(d))
         assertTrue(d.copy(note = "Heavy").differsFrom(d))
         assertTrue(d.change(1) { e -> e.planned { it.copy(cue = "Slow") } }.differsFrom(d))
@@ -138,6 +139,14 @@ class TemplateDraftTest {
         val off = draft(null, 1, 1).progress(3, on = false)
         assertEquals(listOf(true, false, false), off.plans.map { it.progression })
         assertEquals(listOf(true, true, true), off.progress(2, on = true).plans.map { it.progression })
+    }
+
+    @Test
+    fun aJoinedSupersetTakesOneProgression() {
+        val d = draft(null, null, null).progress(1, on = false)
+        assertEquals(listOf(false, false, true), d.join(1, 2).plans.map { it.progression })
+        assertEquals(listOf(2L to true, 1L to true, 3L to true), d.join(2, 1).exercises.map { it.key to it.exercise.plan.progression })
+        assertEquals(listOf(true, true, true), draft(1, 1, null).progress(3, on = false).join(1, 3).plans.map { it.progression })
     }
 
     @Test
