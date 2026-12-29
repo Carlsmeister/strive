@@ -10,14 +10,14 @@ checked. What a shot cannot show, such as motion and a longer note, is read from
 not listed.
 
 **Remaining differences per board,** the same in dark-HC and dark. A board counts the lines below that name it, those of its whole kind
-("all") included where it draws the element. "Not a difference", motion, and lines whose board is "None" are not counted. 36 in all.
+("all") included where it draws the element. "Not a difference", motion, and lines whose board is "None" are not counted. 40 in all.
 
 | Boards | Remaining differences |
 |---|---|
-| PL-01 | saved 8 · notmpl 5 |
+| PL-01 | saved 10 · notmpl 5 |
 | PL-04 | pusha 5 · pulla 3 · never 6 |
 | WO-02 | s1 1 · benA 2 · pulla 2 |
-| WO-21, WO-23 | 21-empty 0 · 23-summary 2 · 23-edit 2 |
+| WO-21, WO-23 | 21-empty 0 · 23-summary 3 · 23-edit 3 |
 
 Beside them, the goal under Avg RIR is one line each on WO-21-records and WO-24, and Save as template one on WO-21-plain, all three #59's
 boards.
@@ -39,13 +39,14 @@ the rows below the focus card.
 | PL-01-notmpl | The first-use card's line | "Finish a workout and save it as one." The board says "Make one, or start empty and save it when you finish." | The line says what works without the editor | #61 |
 | PL-01-notmpl | The first-use card's glyph and padding | A glyph of 44 pt and padding of 32 and 16. The board has 32, and 24 and 20 | The shared `EmptyState` (`ui/Cards.kt`), which follows the CSS's `.empty` | #44, by design |
 | PL-01, all | Exercise library's second line | "558 exercises". The boards say 553 | The library has 558 | Not a difference |
-| None (below both boards' window) | The hairline over Import from Strong | At full strength. By the CSS it fades with its row | `ListBlock` (`ui/Lists.kt`) draws it outside the row that is dimmed | Carl to settle |
+| PL-01-saved | The hairline over Import from Strong | At full strength. On the board it is fainter, as it fades with its row. It is below PL-01-notmpl's window | `ListBlock` (`ui/Lists.kt`) draws it outside the row that is dimmed | Carl to settle |
 | PL-01-saved, PL-04, all | ⋯ | Missing on the cards, by the Templates heading and in the preview's bar | Its menus are part 2's (PL-03, PL-07) | #44, part 2 |
 | PL-01-saved | The page's place | At its top, under the large title. The board is scrolled, with the title in a glass bar and the day card's end under it | Without the week and the day card the page is shorter than the screen, so it does not scroll | #47 |
 | PL-01-saved | The space under the Templates heading | 16 pt. The board has 8 | The page has one gap between all its parts | #44, by design |
 | PL-01-saved | The first line of a card | 28 pt tall. The board's is 32, as its ⋯ pill | The card has no pill yet | #44, part 2 |
 | PL-01-saved | Workout 9 Nov's muscles | "Chest". The board says "Chest · triceps" for a bench press alone | A card names each exercise's primary muscle, which is what the other cards on the board show | #44, by design |
 | PL-01-saved | The toast's place | 8 pt over the tab bar, 91 from the screen's foot. The board has 108 | It goes by the height of what stands under it, so it also clears an open workout's bar | #44, by design |
+| PL-01-saved | The toast's foot and the tab bar's top edge | The bar's shadow greys the toast's lowest 8 pt, from (255, 255, 255) to (241, 241, 241) in dark-HC and from (242, 242, 247) to (232, 232, 236) in dark. The toast shines through the bar's glass, by up to 5 levels in dark-HC and 26 in dark. On the board neither touches the other | The toast stands 8 pt over the bar (`plan/PlanScreen.kt`), inside its shadow and its blur | Carl to settle |
 | None (read from the code) | The scrolled bar on Plan, on a smaller screen or at larger text, and on the preview | A tint that does not blur, under a status bar in the plain background. PL-01-saved draws thick glass on both | `NavBar` (`ui/Bars.kt`) is a tint over its own row, as deviations-59's scrolled bar is | Carl to settle |
 | PL-04, all | Edit | Missing | The template editor is not built | #61 |
 | PL-04, all | How the preview opens | It rises from the bottom, and sinks on X. `inventory.md` and `motion.json` have the card zoom open and shrink back | It moves as the open workout and the picker do (`rise`, `App.kt`) | Carl to settle |
@@ -60,6 +61,7 @@ the rows below the focus card.
 | WO-21-records, WO-24 | The goal under Avg RIR | "goal 1.8–2.3". The boards say "goal 2–3" | The mean of the goals of the sets with a logged RIR, 1.75 to 2.25 in the sample, as the number above it is the mean of what was logged. 2–3 is Bench Press BB's alone; the other four exercises aim lower, and against 2–3 WO-24's 1.8 would read as too hard though it is on target | #44, by design |
 | WO-21-plain | Save as template | At the foot of the summary. The board has none | WO-21-empty draws the same workout with it | #44, by design |
 | WO-23, all | The name | Not selected, with the caret at its end and a clear glyph that empties it. An emptied name saves the suggestion. The boards draw the name selected and no glyph | The shared `TextPrompt` (`ui/Dialogs.kt`), as Rename's | Carl to settle |
+| WO-23, all | The field's caret | 22 pt tall against 20 (412.0–434.0 against 413.3–433.3), and 1.3 pt further left | The shared `InputField` (`ui/Controls.kt`), as deviations-58's and -60's caret: Compose draws the cursor as tall as the line | #42 |
 | WO-23-summary | The headline behind the prompt | "Off-script.", with the day and then the times. The board says "Monday 9 November", with the times and "Week 46" | WO-21-empty, the same screen before the tap, draws it as the app does | #44, by design |
 | WO-23-edit | Save | Stays in the edit, with the toast "Saved as template". The board goes to Plan | The edit can hold unsaved changes | #44, by design |
 | WO-23's motion | The new card on Plan | The row stands at its start, where the new card is. `motion.json` has the row scroll to the card, whose border pulses once in teal over 600 ms | Not built | Carl to settle |
