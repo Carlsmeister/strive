@@ -36,13 +36,14 @@ with sorting and last performance (#60, part 2), and were shot and compared with
 2026-12-28. They ran on the same iPhone that day, and are not checked on Android. An exercise's About is built to its
 boards (#60, part 3), with a drawn figure of the worked muscles until illustrations exist (#40). It was shot and
 compared with them in the simulator on 2026-12-28. Not yet run on a phone.
-Templates are built in part (#44, part 1, ADR 0016): save a workout as one from its summary or its edit, see them on
+Templates are built but for their editor (#44, ADR 0016): save a workout as one from its summary or its edit, see them on
 Plan, and start a workout from one. The workout shows its cue and the summary its RIR goal; the goal for reps is stored
-and not shown yet (#45). An exercise that a template has can no longer be deleted. Compared with 11 of their boards in
-the simulator on 2026-12-29. Not yet run on a phone, and not checked on Android.
+and not shown yet (#45). An exercise that a template has can no longer be deleted. This part 1 was compared with 11 of
+its boards in the simulator on 2026-12-29. Part 2 is built too: duplicate, share, archive, restore and delete a template,
+start one from Start, and update it after a workout that differs from it. Part 2 has not yet run in the simulator. Neither
+part has run on a phone or been checked on Android.
 Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
-(#97, part 2), duplicating, sharing, archiving and deleting a template, templates under Start and the alert that
-updates one after a workout (#44, part 2), the template editor (#61), hints, records, programmes, runs, and the
+(#97, part 2), the template editor (#61), hints, records, programmes, runs, and the
 export of runs, CSV and GPX (#70, part 2). Home and You remain placeholders. Plan has its templates and leads to
 the library, without the week and the programme (#47). You leads to History, export, backup, restore and its undo.
 Run still opens a placeholder.

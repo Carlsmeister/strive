@@ -9,7 +9,7 @@
 A template is a workout to start again and again: its exercises in order, with a cue, and target sets
 with ranges of reps and RIR. A workout started from one shows the cue while it is done and the RIR goal
 in its summary afterwards. The rep goal is stored and not shown yet (#45). The template will change: #61
-edits it, and part 2 of #44 can delete it. The workout must read the same after that, since a summary
+edits it, and its ⋯ can delete it. The workout must read the same after that, since a summary
 says how it went against the goal that held that day.
 
 The log is on a phone and has no other copy than its backups, so the migration may lose nothing.
@@ -58,8 +58,11 @@ templates.
   `SqlTemplates.start`, `copySession` and `again`; on `session_exercise`, by `SqlTemplates.start`,
   `copyExercise` and `again`; on `workout_set`, by `insertPlannedSet`, `copySets`, `copyTargets` and
   `insertSet`.
+- **Update writes the template's exercises and sets anew, under the same template id.** The workouts done
+  from it keep their link. The id of an exercise or a set in a template does not last past an update.
+- **What a workout changed is found at Finish and never stored.** It is held while the summary shows, so an
+  app killed there never asks.
 - **Not built:** the editor (#61), and the step in weight from one time to the next (#45), which
-  `template_exercise.progression` is for. Part 2 of #44: archiving, which `template.archived` is for,
-  deleting, and carrying a workout's changes back to its template.
+  `template_exercise.progression` is for.
 - **Revisit when** a template's own history should be shown, which this does not keep. Taking the copies
   out again costs a migration.
