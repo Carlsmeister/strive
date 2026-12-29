@@ -4,6 +4,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -29,6 +30,7 @@ import strive.shared.generated.resources.back
 import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.bubble_from_template
 import strive.shared.generated.resources.cancel
+import strive.shared.generated.resources.close_start
 import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_named
 import strive.shared.generated.resources.duplicate
@@ -187,6 +189,23 @@ class TemplateActionFlowTest {
         block(graph)
     }
 
+    /** The template Bench day, of one set. */
+    private suspend fun AppGraph.benchDay() =
+        templates.create("Bench day", "", listOf(PlannedExercise(named(Bench).single().id, listOf(PlannedSet()))))
+
+    /** Taps [bubble], then [spot] six times while the bubbles and the grid swap places, which takes 350 ms. */
+    private fun ComposeUiTest.tapThenKeepTapping(bubble: SemanticsNodeInteraction, spot: Offset) {
+        mainClock.autoAdvance = false
+        bubble.performClick()
+        // The click itself takes a frame of the test's clock, 16 ms more: 288 ms in all.
+        repeat(6) {
+            mainClock.advanceTimeBy(32)
+            onAllNodes(isRoot())[0].performTouchInput { click(spot) }
+        }
+        mainClock.autoAdvance = true
+        waitForIdle()
+    }
+
     @Test
     fun aTemplateStartsFromStart() = fromStart { graph ->
         tapIcon(Res.string.bubble_from_template)
@@ -219,17 +238,22 @@ class TemplateActionFlowTest {
     fun moreTapsOnFromTemplateStartNoTemplate() = fromStart { graph ->
         val from = onNode(hasContentDescription(getString(Res.string.bubble_from_template)))
         val spot = from.fetchSemanticsNode().boundsInRoot.run { Offset(center.x, top + height / 4) }
-        mainClock.autoAdvance = false
-        from.performClick()
-        // Whole frames, and 288 ms of the grid's 350.
-        repeat(6) {
-            mainClock.advanceTimeBy(48)
-            onAllNodes(isRoot())[0].performTouchInput { click(spot) }
-        }
-        mainClock.autoAdvance = true
-        waitForIdle()
+        tapThenKeepTapping(from, spot)
         assertEquals(true, shows(hasContentDescription("Push B, last done Sat 7 Nov")))
         assertEquals(null, graph.sessions.open().first())
+    }
+
+    /** With one template, Empty comes to lie where the grid's Back was, and until then the scrim is there. */
+    @Test
+    fun moreTapsOnBackLeaveStartOnItsBubbles() = flow { graph ->
+        graph.benchDay()
+        tapIcon(Res.string.tab_start)
+        tapIcon(Res.string.bubble_from_template)
+        val back = onNode(hasContentDescription(getString(Res.string.back)))
+        tapThenKeepTapping(back, back.fetchSemanticsNode().boundsInRoot.center)
+        assertEquals(null, graph.sessions.open().first())
+        assertEquals(true, shows(hasContentDescription(getString(Res.string.close_start))))
+        assertEquals(true, shows(hasContentDescription(getString(Res.string.bubble_empty_desc))))
     }
 
     /** By the grid's own Back and by the system's, which then closes Start. */
@@ -237,7 +261,7 @@ class TemplateActionFlowTest {
     fun backLeavesTheGridForTheBubbles() {
         val back = DirectNavigationEventInput()
         flow(back = back) { graph ->
-            graph.templates.create("Bench day", "", listOf(PlannedExercise(graph.named(Bench).single().id, listOf(PlannedSet()))))
+            graph.benchDay()
             val template = hasContentDescription("Bench day", substring = true)
             val run = hasContentDescription(getString(Res.string.start_run))
             suspend fun openGrid() {

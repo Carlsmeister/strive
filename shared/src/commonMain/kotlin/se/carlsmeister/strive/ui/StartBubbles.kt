@@ -23,9 +23,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -158,7 +161,7 @@ private val LabelOverhang = 3.dp
  * [StartBubbles]' is, and the content offscreen, which the edges need.
  */
 @Composable
-private fun BubbleGrid(items: List<BubbleItem>, alpha: () -> Float, modifier: Modifier) {
+private fun BubbleGrid(items: List<BubbleItem>, open: Boolean, alpha: () -> Float, modifier: Modifier) {
     val scroll = rememberScrollState()
     Box(modifier.heightIn(max = 404.dp)) {
         BubblePanel(Modifier.matchParentSize().graphicsLayer { this.alpha = alpha(); compositingStrategy = CompositingStrategy.ModulateAlpha })
@@ -175,7 +178,12 @@ private fun BubbleGrid(items: List<BubbleItem>, alpha: () -> Float, modifier: Mo
                         Brush.verticalGradient(listOf(Color.Black, Color.Transparent), foot - 40.dp.toPx(), foot), blendMode = BlendMode.DstIn,
                     )
                 }
-                .verticalScroll(scroll).padding(top = 20.dp),
+                // Closing, held where it was scrolled to, so that the screen behind takes taps again: a disabled scroll still takes them.
+                .then(
+                    if (open) Modifier.verticalScroll(scroll)
+                    else Modifier.clipToBounds().offset { IntOffset(0, -scroll.value) }.wrapContentHeight(Alignment.Top, unbounded = true),
+                )
+                .padding(top = 20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp - LabelOverhang),
         ) {
             items.chunked(3).forEach { row ->
@@ -235,7 +243,8 @@ internal fun StartBubbles(
     // One act per opening, and per swap: a tap during the close, even a second tap in the same frame as the first, does nothing.
     val acted = remember(open, picked) { mutableStateOf(!open) }
     fun act(action: () -> Unit) {
-        if (acted.value) return
+        // Nothing acts while the bubbles and the grid swap: a second tap on From template or Back would act on what comes in under it.
+        if (acted.value || swap.value != (if (picked) 1f else 0f)) return
         acted.value = true
         action()
     }
@@ -249,10 +258,10 @@ internal fun StartBubbles(
         // `.scrim.clear`: a tap anywhere off the panel closes Start; gone as Start closes, so the screen behind takes taps again.
         if (open) Box(Modifier.fillMaxSize().clickable(null, null, onClickLabel = closeLabel) { act(onDismiss) })
         if (picked || swapping) BubbleGrid(
-            // Only once it has settled: a second tap on From template would start the template that grows in under it.
-            templates.map { BubbleItem(it.icon, it.label, it.sub, it.filled, it.description) { if (picked && swapped) act(it.onClick) } },
+            templates.map { BubbleItem(it.icon, it.label, it.sub, it.filled, it.description) { act(it.onClick) } },
+            open,
             alpha = { panel.value.coerceIn(0f, 1f) * swap.value },
-            // Over the bubbles as it grows and under them as it leaves, so that what comes in takes the taps.
+            // What comes in lies on top: over the bubbles as it grows, under them as it leaves.
             Modifier.align(Alignment.BottomCenter).zIndex(if (picked) 1f else 0f)
                 .padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = startAbove + GridOverStart)
                 .graphicsLayer { growFromStart() }
@@ -279,7 +288,7 @@ internal fun StartBubbles(
                 shown.forEachIndexed { i, item ->
                     Bubble(
                         BubbleItem(item.icon, item.label, item.sub, item.filled, item.description) {
-                            if (!picked) act { from = centres[i]; item.onClick() }
+                            act { from = centres[i]; item.onClick() }
                         },
                         Modifier.graphicsLayer {
                             val p = bubbles[i].value
