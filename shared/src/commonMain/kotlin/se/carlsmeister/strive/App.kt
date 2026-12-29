@@ -72,6 +72,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -391,11 +392,9 @@ private fun TabsScreen(
     val tabState = rememberSaveableStateHolder()
     val haze = rememberHazeState()
     val density = LocalDensity.current
-    val gap = barBottom(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+    val gap by rememberUpdatedState(barBottom(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
     var stackHeight by remember { mutableStateOf(0.dp) }
     var tabBarHeight by remember { mutableStateOf(0.dp) }
-    // Screens run on under the floating bottom stack; each pads its own content clear of it.
-    val padding = PaddingValues(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(), bottom = stackHeight + gap)
     // The shell's one clock, ticking only while a workout is open; a second one kept UI tests from going idle.
     val now = if (open != null) rememberNow() else 0L
     val rest by LocalAppGraph.current.resting.running.collectAsState()
@@ -414,6 +413,9 @@ private fun TabsScreen(
                     onBack = { stack.pop() },
                     entryProvider = { screen ->
                         NavEntry(screen, metadata = if (screen is EditSession) crossFade() else emptyMap()) { Page {
+                            // Screens run on under the floating bottom stack; each pads its own content clear of it. Read here and not outside: an
+                            // entry keeps the values it captured first, and the stack is measured after that (#44's toast lay behind the tab bar).
+                            val padding = PaddingValues(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(), bottom = stackHeight + gap)
                             when (screen) {
                                 Stub(Tab.Food, 1) -> FoodScreen(padding)
                                 // The library is pushed once, however fast the taps come.

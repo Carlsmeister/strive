@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToKey
@@ -273,6 +274,7 @@ class TemplateFlowTest {
     /** From the library, so that Plan's root is not where Plan already was; Save is tapped twice, and saves once. */
     @Test
     fun anEmptyWorkoutIsSavedFromItsSummary() = on9November { graph ->
+        graph.toastHoldMillis = Long.MAX_VALUE // so a slow machine cannot miss the toast
         openLibrary()
         startWorkout()
         graph.sessions.add(graph.sessions.open().first()!!.id, listOf(graph.named(Bench).single().id))
@@ -285,8 +287,12 @@ class TemplateFlowTest {
         onNode(button(getString(Res.string.save))).performTouchInput { click(); click() }
         see(hasText(getString(Res.string.template_saved)))
         see(hasText("Workout 9 Nov") and hasText("1 exercise · 1 set") and hasClickAction())
-        assertEquals(true, shows(hasText(getString(Res.string.tab_plan)) and isSelected()))
+        val planTab = hasText(getString(Res.string.tab_plan)) and isSelected()
+        assertEquals(true, shows(planTab))
         waitFor { !shows(headline) }
+        // The tab bar is measured anew as the summary leaves; the toast stands over it, not behind its glass.
+        val toast = getString(Res.string.template_saved)
+        waitFor { onNodeWithText(toast).fetchSemanticsNode().boundsInRoot.bottom <= onNode(planTab).fetchSemanticsNode().boundsInRoot.top }
         // Long enough for a second save to have been written.
         val saved = TimeSource.Monotonic.markNow()
         waitFor { saved.elapsedNow() > 200.milliseconds }
