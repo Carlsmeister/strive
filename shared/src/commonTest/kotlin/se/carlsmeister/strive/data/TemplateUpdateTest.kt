@@ -71,12 +71,26 @@ class TemplateUpdateTest {
         return templateUpdate(read(template), before, opened(id), defaultRest = 120)
     }
 
-    /** The changes of a workout from a new base template, and the template's exercises after the update. */
-    private suspend fun updated(act: suspend (Workout) -> Unit): Pair<List<TemplateChange>, List<PlannedExercise>> {
-        val template = base()
-        val update = changed(template, act = act)!!
+    /** The changes of a workout from [template], a new base template when null, and the template's exercises after the update. */
+    private suspend fun updated(template: Long? = null, act: suspend (Workout) -> Unit): Pair<List<TemplateChange>, List<PlannedExercise>> {
+        val id = template ?: base()
+        val update = changed(id, act = act)!!
         templates.update(update)
-        return update.changes to plans(template)
+        return update.changes to plans(id)
+    }
+
+    private val shortWarmup = warmup.copy(rest = 60)
+
+    /** A template whose warm-up rests shorter than its three working sets. */
+    private suspend fun shortWarmupTemplate() =
+        templates.create("Push D", "", listOf(PlannedExercise(bench, listOf(shortWarmup, working, working, working))))
+
+    /** Adds a set to the bench and makes it a warm-up, which moves it before the first set not logged. */
+    private suspend fun addWarmup(w: Workout): WorkoutSet {
+        sessions.addSet(w.of(bench).id)
+        val added = opened(w.id).of(bench).sets.last()
+        sessions.setKind(added.id, SetKind.Warmup)
+        return added
     }
 
     @Test
@@ -167,6 +181,47 @@ class TemplateUpdateTest {
         assertEquals(listOf(warmup, working, working, working.copy(kind = SetKind.Drop)), drops.first().sets)
 
         assertNull(changed(base()) { sessions.setKind(it.of(bench).sets.last().id, SetKind.Failure) })
+    }
+
+    @Test
+    fun anAddedSetNeverLoggedIsLeftOutThoughAnotherWasRetyped() = runTest {
+        val (changes, after) = updated(shortWarmupTemplate()) { w ->
+            val sets = w.of(bench).sets
+            log(sets[0])
+            sessions.setKind(sets[1].id, SetKind.Warmup)
+            sets.drop(1).forEach { log(it) }
+            sessions.addSet(w.of(bench).id)
+        }
+        assertEquals(listOf<TemplateChange>(Kinds(BENCH)), changes)
+        assertEquals(listOf(shortWarmup, warmup, working, working), after.single().sets)
+    }
+
+    @Test
+    fun anAddedWarmUpNeverLoggedIsNoChange() = runTest {
+        assertNull(changed(shortWarmupTemplate()) { w ->
+            addWarmup(w)
+            w.of(bench).sets.drop(1).forEach { log(it) }
+        })
+    }
+
+    @Test
+    fun aWorkingSetMadeAWarmUpLeavesTheOldWarmUpsRest() = runTest {
+        val (changes, after) = updated(shortWarmupTemplate()) { w ->
+            sessions.setKind(w.of(bench).sets[1].id, SetKind.Warmup)
+            w.of(bench).sets.forEach { log(it) }
+        }
+        assertEquals(listOf<TemplateChange>(Kinds(BENCH)), changes)
+        assertEquals(listOf(warmup, shortWarmup, working, working), after.single().sets)
+    }
+
+    @Test
+    fun anAddedWarmUpThatWasLoggedIsListedThoughTheOldOneWasNot() = runTest {
+        val (changes, after) = updated(shortWarmupTemplate()) { w ->
+            log(addWarmup(w))
+            w.of(bench).sets.drop(1).forEach { log(it) }
+        }
+        assertEquals(listOf<TemplateChange>(Sets(BENCH, 4, 5)), changes)
+        assertEquals(listOf(warmup, shortWarmup, working, working, working), after.single().sets)
     }
 
     @Test

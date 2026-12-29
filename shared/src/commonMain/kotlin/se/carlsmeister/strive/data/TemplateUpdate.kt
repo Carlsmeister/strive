@@ -26,7 +26,8 @@ internal data class TemplateUpdate(val templateId: Long, val name: String, val c
 /**
  * What the workout changed in [template]: [before] is the workout as it stood when Finish was tapped, [finished] what it left. Null when
  * nothing counts as a change. Weights, reps, RIR, failure marks, skipped exercises, sets not reached and additions never logged do not count.
- * An exercise that stays keeps the template's own targets, cue and progression. A null rest reads as [defaultRest].
+ * An exercise that stays keeps the template's cue and progression, and each set it opened with its own target, unless its kind changed. A null
+ * rest reads as [defaultRest].
  */
 internal fun templateUpdate(template: Template, before: Workout, finished: Workout, defaultRest: Int): TemplateUpdate? {
     // Finish deletes what was never logged, so only the workout before it tells a set not reached from one taken away.
@@ -73,31 +74,27 @@ internal fun templateUpdate(template: Template, before: Workout, finished: Worko
 }
 
 /**
- * The sets that count, each with its target: the next one in its series in [plan], null for an extra set. In a series with fewer sets than
- * planned, a target whose goals a set does not have is passed over for one that has them, so a deleted set takes its own target with it. Of
- * more sets than planned, the last extra ones never [logged] are left out.
+ * The sets that count, in the workout's order, each with its target in [plan], null for a set added or made another kind. An added set never
+ * [logged] is left out. The sets the workout opened with have the targets in order; when some are deleted, a target is passed over for one with
+ * the set's own kind and goals, so a deleted set takes its target with it.
  */
 private fun aimed(sets: List<WorkoutSet>, plan: List<PlannedSet>, logged: Set<Long>): List<Pair<WorkoutSet, PlannedSet?>> {
-    val targets = sets.groupBy { it.kind.series }.flatMap { (kind, own) ->
-        val planned = plan.filter { it.kind.series == kind }
-        var next = 0
-        own.mapIndexed { i, s ->
-            // Ends where every set after this one still has a target, so with no set missing it holds no other than next.
-            val open = next..planned.size - own.size + i
-            val at = open.firstOrNull { planned[it].reps == s.repGoal && planned[it].rir == s.rirGoal } ?: next
-            next = at + 1
-            s.id to planned.getOrNull(at)
-        }
+    // A new set's id is the highest yet and a change of kind or place keeps it, so the lowest ids are the sets the workout opened with.
+    // shortcut: a set deleted and another added reads as none deleted, until a set stores which target it came from.
+    val opened = sets.sortedBy { it.id }.take(plan.size)
+    var next = 0
+    val targets = opened.mapIndexed { i, s ->
+        // Ends where every set after this one still has a target, so with no set missing it holds no other than next.
+        val open = next..plan.size - opened.size + i
+        val at = open.firstOrNull { plan[it].kind.countsWith(s.kind) && plan[it].reps == s.repGoal && plan[it].rir == s.rirGoal } ?: next
+        next = at + 1
+        s.id to plan[at].takeIf { it.kind.countsWith(s.kind) }
     }.toMap()
-    val all = sets.map { it to targets[it.id] }
-    val unreached = all.filter { (s, target) -> target == null && s.id !in logged }
-    return all - unreached.takeLast((sets.size - plan.size).coerceAtLeast(0)).toSet()
+    return sets.filter { it.id in targets || it.id in logged }.map { it to targets[it.id] }
 }
 
-/** One kind for all that [SetKind.countsWith] each other. */
-private val SetKind.series get() = if (numbered) SetKind.Normal else this
-
-private fun series(kinds: List<SetKind>) = kinds.groupingBy { it.series }.eachCount()
+/** How many sets each series has; a failure set is a working set. */
+private fun series(kinds: List<SetKind>) = kinds.groupingBy { if (it.numbered) SetKind.Normal else it }.eachCount()
 
 /** Who is in a superset with whom, whatever the supersets' numbers. */
 private fun partners(slots: List<Slot>) = groups(slots) { it.group }.map { group -> group.map { it.id }.toSet() }.toSet()
