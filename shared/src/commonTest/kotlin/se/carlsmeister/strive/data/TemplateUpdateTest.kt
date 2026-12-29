@@ -170,6 +170,21 @@ class TemplateUpdateTest {
     }
 
     @Test
+    fun aDeletedSetTakesItsOwnTargetWithIt() = runTest {
+        val top = PlannedSet(reps = 4..6, rir = 1..2, rest = 180)
+        val planned = listOf(warmup, top, working, working)
+        for ((deleted, left) in listOf(1 to listOf(warmup, working, working), 3 to listOf(warmup, top, working))) {
+            val template = templates.create("Push C", "", listOf(PlannedExercise(bench, planned)))
+            val update = changed(template) { w ->
+                w.of(bench).sets.forEachIndexed { i, set -> if (i == deleted) sessions.deleteSet(set.id) else log(set) }
+            }!!
+            assertEquals(listOf<TemplateChange>(Sets(BENCH, 4, 3)), update.changes, "deleted: $deleted")
+            templates.update(update)
+            assertEquals(left, plans(template).single().sets, "deleted: $deleted")
+        }
+    }
+
+    @Test
     fun anotherOrderAndAnotherSupersetAreListed() = runTest {
         val (moved, order) = updated { w -> sessions.reorder(listOf(dips, bench, incline, lateral).map { w.of(it).id }) }
         assertEquals(listOf<TemplateChange>(Order), moved)

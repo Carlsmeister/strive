@@ -73,19 +73,31 @@ internal fun templateUpdate(template: Template, before: Workout, finished: Worko
 }
 
 /**
- * The sets that count, each with its target: the one in [plan] with the same number in its series, null for an extra set. Of more sets than
- * planned, the last extra ones never [logged] are left out.
+ * The sets that count, each with its target: the next one in its series in [plan], null for an extra set. In a series with fewer sets than
+ * planned, a target whose goals a set does not have is passed over for one that has them, so a deleted set takes its own target with it. Of
+ * more sets than planned, the last extra ones never [logged] are left out.
  */
 private fun aimed(sets: List<WorkoutSet>, plan: List<PlannedSet>, logged: Set<Long>): List<Pair<WorkoutSet, PlannedSet?>> {
-    val all = sets.mapIndexed { i, s ->
-        s to plan.filter { it.kind.countsWith(s.kind) }.getOrNull(sets.take(i).count { it.kind.countsWith(s.kind) })
-    }
+    val targets = sets.groupBy { it.kind.series }.flatMap { (kind, own) ->
+        val planned = plan.filter { it.kind.series == kind }
+        var next = 0
+        own.mapIndexed { i, s ->
+            // Ends where every set after this one still has a target, so with no set missing it holds no other than next.
+            val open = next..planned.size - own.size + i
+            val at = open.firstOrNull { planned[it].reps == s.repGoal && planned[it].rir == s.rirGoal } ?: next
+            next = at + 1
+            s.id to planned.getOrNull(at)
+        }
+    }.toMap()
+    val all = sets.map { it to targets[it.id] }
     val unreached = all.filter { (s, target) -> target == null && s.id !in logged }
     return all - unreached.takeLast((sets.size - plan.size).coerceAtLeast(0)).toSet()
 }
 
-/** How many sets each series has; a failure set is a working set. */
-private fun series(kinds: List<SetKind>) = kinds.groupingBy { if (it.numbered) SetKind.Normal else it }.eachCount()
+/** One kind for all that [SetKind.countsWith] each other. */
+private val SetKind.series get() = if (numbered) SetKind.Normal else this
+
+private fun series(kinds: List<SetKind>) = kinds.groupingBy { it.series }.eachCount()
 
 /** Who is in a superset with whom, whatever the supersets' numbers. */
 private fun partners(slots: List<Slot>) = groups(slots) { it.group }.map { group -> group.map { it.id }.toSet() }.toSet()

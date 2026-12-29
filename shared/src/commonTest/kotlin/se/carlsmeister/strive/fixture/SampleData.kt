@@ -214,7 +214,6 @@ internal object SampleData {
         return id
     }
 
-    /** Links every workout without a template to the one with its name. */
     private suspend fun linkByName(graph: AppGraph) = graph.alone {
         it.execute(null, "UPDATE session SET template_id = (SELECT id FROM template WHERE name = session.name) WHERE template_id IS NULL", 0)
         it.notifyListeners("session") // a write past the queries tells no screen by itself
