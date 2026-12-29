@@ -174,6 +174,13 @@ class TemplatesTest {
     }
 
     @Test
+    fun aWarmUpAndADropSetOpenWithTheirOwnLastTimesRepsOutsideTheRange() {
+        val plan = listOf(PlannedSet(SetKind.Warmup, 10..10), PlannedSet(reps = 8..10), PlannedSet(SetKind.Drop, 12..15))
+        val last = arrayOf(WorkoutSet(1, 20.0, 6, kind = SetKind.Warmup), WorkoutSet(2, 50.0, 7), WorkoutSet(3, 30.0, 18, kind = SetKind.Drop))
+        assertEquals(listOf(20.0 to 6, 50.0 to 7, 30.0 to 18), opens(plan, *last))
+    }
+
+    @Test
     fun aPlannedWeightWinsOverLastTimes() {
         assertEquals(
             listOf(10.0 to 9),

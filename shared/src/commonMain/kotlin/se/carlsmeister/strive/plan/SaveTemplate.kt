@@ -31,7 +31,7 @@ internal fun SaveTemplatePrompt(w: Workout, onSave: (String) -> Unit, onDismiss:
     val templates = LocalAppGraph.current.templates
     // Null until read, and waited for: the field keeps the text it opens with.
     val read by remember { templates.all().map { all -> all.map { it.name }.toSet() } }.collectAsState(null)
-    // Left here and not among templateName's arguments: a return from there skips the end of the group Compose opens for its lambda, and crashes.
+    // Left here and not among templateName's arguments: a return from there, with a composable in its lambda, crashes Compose at run time.
     val taken = read ?: return
     val started = local(w.startedAt)
     val day = "${started.day} ${stringArrayResource(Res.array.months_short)[started.month.number - 1]}"

@@ -62,7 +62,8 @@ internal fun Workout.planned(): List<PlannedExercise> {
 
 /**
  * The sets a workout opens with for [plan] on an exercise of [type], given [last] time's; their ids are 0. The reps are last time's, even
- * outside the range; without a last time of its own a set takes those of the set before it, moved into its range, else the top of its range.
+ * outside the range; without a last time of its own a set takes those of the set before it that [countsWith] it, moved into its range, else
+ * the top of its range.
  */
 internal fun openingSets(plan: List<PlannedSet>, type: ExerciseType, last: List<WorkoutSet>?): List<WorkoutSet> {
     val kinds = plan.map { WorkoutSet(0, kind = it.kind) }
