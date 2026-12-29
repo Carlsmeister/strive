@@ -88,7 +88,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Source:** #17 Q46, choice 14c (N4), tokens `motion-stagger`, `state-veil-opacity`; sketch
   choice 14c; components catalogue "Start bubbles".
 - **Built:** partly: `ui/StartBubbles.kt` (StartBubbles) with Empty, From template and Run, or Continue, wired in `App.kt`. From
-  template (#44, part 2) shows only when there is a template to start, and has not yet run in the simulator or on a phone. Not built:
+  template (#44, part 2) shows only when there is a template to start; it was shot in the simulator on 2026-12-29 and has not yet run on a phone. Not built:
   today's bubble (#71) and Create template (#61).
 
 **SH-04 · Start › From template**
@@ -97,7 +97,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   done first, Back first; scrolls when there are many. A tap starts that template (WO-02 state 1).
 - **States:** 4 templates; many templates (scrolling); none (only Create template).
 - **Source:** #17 choice 14c; sketch choice 14c "Från mall".
-- **Built:** partly: `ui/StartBubbles.kt` (BubbleGrid), wired in `App.kt` (#44, part 2). Not yet run in the simulator or on a phone.
+- **Built:** partly: `ui/StartBubbles.kt` (BubbleGrid), wired in `App.kt` (#44, part 2). Shot in the simulator on 2026-12-29. Not yet run on a phone.
   Not built: the state without templates, which is Create template's (#61).
 
 **SH-05 · Food tab**
@@ -408,7 +408,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   time, editable start and end, the ISO week), `App.kt` (the push in). Its flow and shot tests ran in the simulator on
   2026-12-25. Not yet run on a phone. The goal under Avg RIR, "Nailed it." and Save as
   template are built since (#44, part 1), shot in the simulator on 2026-12-29, not yet run on a phone. Done → WO-22 is built too (#44, part 2),
-  not yet run in the simulator or on a phone. Not built: records (shows "–", #46), week · block from the programme (#47), the
+  shot in the simulator on 2026-12-29, not yet run on a phone. Not built: records (shows "–", #46), week · block from the programme (#47), the
   name in the headline (#63).
 
 **WO-22 · Update template alert**
@@ -419,7 +419,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** one change; several.
 - **Source:** #17 Q29, choice 7; #44.
 - **Built:** `plan/UpdateTemplate.kt` (UpdateTemplatePrompt), opened from `workout/SummaryScreen.kt`; `data/TemplateUpdate.kt` finds
-  the changes (#44, part 2). Not yet run in the simulator or on a phone.
+  the changes (#44, part 2). Shot in the simulator on 2026-12-29. Not yet run on a phone.
 
 **WO-23 · Save as template**
 - **Purpose:** turn an empty or past workout into a template.
@@ -497,8 +497,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Source:** #17 Q38–Q41, Q47, choices 8 (and correction), 13 (W2); #47; #14 (Plan becomes Coach
   later); sketch "First use on Plan"; catalogue: week card, template cards and today's card.
 - **Built:** partly: `plan/PlanScreen.kt` (the row of template cards, the first-use card, the library's row and the disabled
-  import), #44, part 1. Shot in the simulator on 2026-12-29. The cards' and the heading's ⋯ are built since (#44, part 2), not yet run
-  in the simulator. Nothing here has run on a phone. Not built: + and Create template (#61), the week card, the day card and the
+  import), #44, part 1. Shot in the simulator on 2026-12-29. The cards' and the heading's ⋯ are built since (#44, part 2), and
+  shot with it. No phone check is reported. Not built: + and Create template (#61), the week card, the day card and the
   programme (#47).
 
 **PL-02 · Plan menus**
@@ -509,8 +509,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** each menu open; Short week on (its row checked); Move to list; a moved session on its
   new day.
 - **Source:** #17 Q39, Q40, choice 13.
-- **Built:** only the Templates menu, Show archived with its number: `plan/PlanScreen.kt` (TemplatesOptions), #44, part 2. Not yet run
-  in the simulator or on a phone. Not built: Plan's own ⋯ and the day card's (#47).
+- **Built:** only the Templates menu, Show archived with its number: `plan/PlanScreen.kt` (TemplatesOptions), #44, part 2. Opened by
+  a flow test in the simulator, in no shot. Not yet run on a phone. Not built: Plan's own ⋯ and the day card's (#47).
 
 **PL-03 · Template card menu**
 - **Purpose:** act on a template without opening it.
@@ -518,8 +518,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   sheet), Archive, Delete in red (alert: "Delete Push A?").
 - **States:** menu open; delete alert; share sheet; archived (card leaves the row).
 - **Source:** #17 Q27, choice 8 (Dela and Arkivera added by Carl).
-- **Built:** partly: `plan/TemplateActions.kt` (TemplateOptions, DeleteTemplate), on the card and the preview (#44, part 2). Not yet run
-  in the simulator or on a phone. Not built: Edit (#61).
+- **Built:** partly: `plan/TemplateActions.kt` (TemplateOptions, DeleteTemplate), on the card and the preview (#44, part 2). Shot
+  in the simulator on 2026-12-29. Not yet run on a phone. Not built: Edit (#61).
 
 **PL-04 · Template preview**
 - **Purpose:** see a template in full and start it.
@@ -531,8 +531,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   from a card.
 - **Source:** #17 Q25, Q27, choice 8.
 - **Built:** partly: `plan/TemplateScreen.kt`, with its target lines from `plan/PlanLogic.kt` (#44, part 1). It rises where the
-  card should zoom open. Shot in the simulator on 2026-12-29. Its ⋯ is built since (#44, part 2), not yet run in the simulator.
-  Nothing here has run on a phone. Not built: Edit (#61).
+  card should zoom open. Shot in the simulator on 2026-12-29. Its ⋯ is built since (#44, part 2), and shot with it.
+  No phone check is reported. Not built: Edit (#61).
 
 **PL-05 · Template editor**
 - **Purpose:** build and change a template with the workout's own rows.
@@ -561,7 +561,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Shows / actions:** a list of archived templates with last done; a row's menu: Restore, Delete.
 - **States:** list; empty.
 - **Source:** #17 choice 8 ("Mallar's own ⋯ holds Visa arkiverade").
-- **Built:** `plan/ArchivedScreen.kt` (#44, part 2). Not yet run in the simulator or on a phone.
+- **Built:** `plan/ArchivedScreen.kt` (#44, part 2). Shot in the simulator on 2026-12-29. Not yet run on a phone.
 
 **PL-08 · Programme · Weeks**
 - **Purpose:** the block, week by week.

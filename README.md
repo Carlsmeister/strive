@@ -38,10 +38,10 @@ boards (#60, part 3), with a drawn figure of the worked muscles until illustrati
 compared with them in the simulator on 2026-12-28. Not yet run on a phone.
 Templates are built but for their editor (#44, ADR 0016): save a workout as one from its summary or its edit, see them on
 Plan, and start a workout from one. The workout shows its cue and the summary its RIR goal; the goal for reps is stored
-and not shown yet (#45). An exercise that a template has can no longer be deleted. This part 1 was compared with 11 of
-its boards in the simulator on 2026-12-29. Part 2 is built too: duplicate, share, archive, restore and delete a template,
-start one from Start, and update it after a workout that differs from it. Part 2 has not yet run in the simulator. Neither
-part has run on a phone or been checked on Android.
+and not shown yet (#45). An exercise that a template has can no longer be deleted. Duplicate, share, archive, restore and delete
+a template, start one from Start, and update it after a workout that differs from it. Its 21 boards were shot in the
+simulator and compared on 2026-12-29 (`docs/design/18-approved/deviations-44.md`). No phone check is reported yet, and
+nothing of it has been checked on Android.
 Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
 (#97, part 2), the template editor (#61), hints, records, programmes, runs, and the
 export of runs, CSV and GPX (#70, part 2). Home and You remain placeholders. Plan has its templates and leads to
