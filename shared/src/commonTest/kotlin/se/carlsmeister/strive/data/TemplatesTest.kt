@@ -7,6 +7,7 @@ import se.carlsmeister.strive.db.StriveDatabase
 import se.carlsmeister.strive.workout.changed
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
@@ -344,6 +345,36 @@ class TemplatesTest {
         // A template_exercise id can be given again, and the new exercise would take over a set left behind.
         for (left in listOf(
             "template_exercise WHERE template_id = $id", "template_set WHERE template_exercise_id NOT IN (SELECT id FROM template_exercise)",
-        )) assertEquals(0L, driver.executeQuery(null, "SELECT COUNT(*) FROM $left", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value, left)
+        )) assertEquals(0L, count(left), left)
+    }
+
+    private fun count(rows: String) = driver.executeQuery(null, "SELECT COUNT(*) FROM $rows", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value
+
+    @Test
+    fun aWriteThatFailsHalfwayLeavesEveryTemplateAndWorkout() = runTest {
+        val id = templates.create("Push A", "Long rests.", listOf(PlannedExercise(bench, List(2) { target }, "Slow down.")))
+        val other = read(benchTemplate())
+        val done = doneFrom(id, 1)
+        val open = opened(templates.start(id, 2)!!)
+        val update = TemplateUpdate(id, "Push A", emptyList(), listOf(PlannedExercise(row, List(3) { target }), PlannedExercise(bench, listOf(target))))
+        suspend fun stored() = listOf(templates.all().first(), opened(done.id), opened(open.id), count("template_exercise"), count("template_set"))
+        val before = stored()
+
+        val secondSet = "INSERT ON template_set WHEN NEW.position = 1"
+        val writes = listOf<Triple<String, String, suspend () -> Unit>>(
+            Triple("update", secondSet) { templates.update(update) },
+            Triple("duplicate", secondSet) { templates.duplicate(id, "Push A copy") },
+            Triple("delete", "DELETE ON template") { templates.delete(id) },
+        )
+        for ((name, event, write) in writes) {
+            driver.execute(null, "CREATE TRIGGER failing BEFORE $event BEGIN SELECT RAISE(ABORT, 'failing'); END", 0)
+            assertFails(name) { write() }
+            driver.execute(null, "DROP TRIGGER failing", 0)
+            assertEquals(before, stored(), name)
+        }
+
+        templates.update(update)
+        assertEquals(update.exercises, read(id).exercises.map { it.plan })
+        assertEquals(listOf(other, done, open), listOf(read(other.id), opened(done.id), opened(open.id)))
     }
 }
