@@ -1,7 +1,7 @@
 import kotlin.Boolean;
 
--- A workout to start again and again (ADR 0016). archived hides it from Plan and keeps it. AUTOINCREMENT, so that a deleted template's id
--- is never given to a new one: the workouts started from it still hold that id.
+-- A workout to start again and again (ADR 0016). archived hides it from Plan and Start and keeps it. AUTOINCREMENT, so that a deleted
+-- template's id is never given to a new one: the workouts started from it still hold that id.
 CREATE TABLE template (
     id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -65,3 +65,16 @@ INSERT INTO template_exercise(template_id, exercise_id, position, cue, superset,
 insertSet:
 INSERT INTO template_set(template_exercise_id, position, kind, reps_min, reps_max, rir_min, rir_max, weight, metres, seconds, rest_seconds)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+setArchived:
+UPDATE template SET archived = ? WHERE id = ?;
+
+-- Foreign keys are not enforced, so a delete runs these in order: sets, exercises, template.
+deleteSetsOf:
+DELETE FROM template_set WHERE template_exercise_id IN (SELECT id FROM template_exercise WHERE template_id = ?);
+
+deleteExercisesOf:
+DELETE FROM template_exercise WHERE template_id = ?;
+
+deleteTemplate:
+DELETE FROM template WHERE id = ?;

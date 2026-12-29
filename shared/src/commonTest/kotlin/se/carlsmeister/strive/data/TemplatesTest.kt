@@ -1,5 +1,6 @@
 package se.carlsmeister.strive.data
 
+import app.cash.sqldelight.db.QueryResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import se.carlsmeister.strive.db.StriveDatabase
@@ -60,12 +61,6 @@ class TemplatesTest {
         val id = templates.start(template, at)!!
         sessions.finish(id, Finish.LogAsTheyStand, at)
         return opened(id)
-    }
-
-    private fun deleteRowsOf(template: Long) {
-        driver.execute(null, "DELETE FROM template_set WHERE template_exercise_id IN (SELECT id FROM template_exercise WHERE template_id = $template)", 0)
-        driver.execute(null, "DELETE FROM template_exercise WHERE template_id = $template", 0)
-        driver.execute(null, "DELETE FROM template WHERE id = $template", 0)
     }
 
     /** What a workout from a template keeps of it. */
@@ -207,7 +202,7 @@ class TemplatesTest {
     fun aWorkoutKeepsItsTargetsWhenItsTemplateIsGone() = runTest {
         val template = benchTemplate()
         val id = templates.start(template, 1)!!
-        deleteRowsOf(template)
+        templates.delete(template)
         assertEquals(listOf(template, "Slow down.", listOf(6..8 to 2..3)), opened(id).kept())
         assertEquals("", read(templates.save(opened(id), "Push A")).note)
     }
@@ -301,9 +296,54 @@ class TemplatesTest {
     fun aDeletedTemplatesIdIsNotUsedAgain() = runTest {
         val old = benchTemplate()
         doneFrom(old, 1)
-        deleteRowsOf(old)
+        templates.delete(old)
         val new = benchTemplate()
         assertNotEquals(old, new)
         assertNull(read(new).lastDone)
+    }
+
+    @Test
+    fun anArchivedTemplateIsKeptAndComesBack() = runTest {
+        val id = benchTemplate()
+        benchTemplate()
+        val before = templates.all().first()
+        templates.setArchived(id, true)
+        assertEquals(before.map { if (it.id == id) it.copy(archived = true) else it }, templates.all().first())
+        templates.setArchived(id, false)
+        assertEquals(before, templates.all().first())
+    }
+
+    @Test
+    fun aDuplicateHasEverythingButTheName() = runTest {
+        val id = templates.create("Push A", "Long rests.", listOf(
+            PlannedExercise(bench, listOf(PlannedSet(SetKind.Warmup, 10..10), target), "Slow down.", progression = false),
+            PlannedExercise(incline, listOf(PlannedSet(reps = 8..12)), superset = 1),
+            PlannedExercise(row, listOf(PlannedSet(reps = 10..15)), superset = 1),
+        ))
+        doneFrom(id, 1)
+        templates.setArchived(id, true)
+        val original = read(id)
+        val copy = templates.duplicate(id, "Push A copy")!!
+        assertEquals(original.copy(id = copy, name = "Push A copy", archived = false, lastDone = null), read(copy))
+        assertEquals(original, read(id))
+        assertNull(templates.duplicate(id + 99, "x"))
+        assertEquals(listOf(copy, id), templates.all().first().map { it.id })
+    }
+
+    @Test
+    fun deletingATemplateLeavesItsWorkoutsAndTheOtherTemplates() = runTest {
+        val id = benchTemplate()
+        val other = read(benchTemplate())
+        val done = doneFrom(id, 1)
+        val open = opened(templates.start(id, 2)!!)
+        templates.delete(id)
+        assertNull(templates.byId(id).first())
+        assertEquals(listOf(other), templates.all().first())
+        assertEquals(listOf(done, open), listOf(opened(done.id), opened(open.id)))
+        assertEquals(listOf<Long?>(id, id), listOf(done.templateId, open.templateId))
+        // A template_exercise id can be given again, and the new exercise would take over a set left behind.
+        for (left in listOf(
+            "template_exercise WHERE template_id = $id", "template_set WHERE template_exercise_id NOT IN (SELECT id FROM template_exercise)",
+        )) assertEquals(0L, driver.executeQuery(null, "SELECT COUNT(*) FROM $left", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value, left)
     }
 }

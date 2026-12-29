@@ -43,6 +43,15 @@ internal interface Templates {
 
     /** An open workout from the template, its sets as [openingSets] has them. Null, with nothing started, while a workout is open or once the template is gone. */
     suspend fun start(id: Long, now: Long): Long?
+
+    /** A new template called [name] with the note and exercises of this one, not archived even if this one is. Null once the template is gone. */
+    suspend fun duplicate(id: Long, name: String): Long?
+
+    /** Hides the template from Plan and Start, or brings it back. */
+    suspend fun setArchived(id: Long, archived: Boolean)
+
+    /** Deletes the template for good. The workouts started from it keep their link to it and their own copies of its goals (ADR 0016). */
+    suspend fun delete(id: Long)
 }
 
 /** What a template keeps of the workout: every exercise not skipped that has a set. The time over a distance is a result, not a target. */
@@ -104,7 +113,11 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
 
     private fun insert(name: String, note: String, exercises: List<PlannedExercise>): Long {
         queries.insertTemplate(name, note)
-        val template = lastId()
+        return lastId().also { fill(it, exercises) }
+    }
+
+    /** Writes [exercises] and their sets into [template], which has none. */
+    private fun fill(template: Long, exercises: List<PlannedExercise>) {
         exercises.forEachIndexed { i, e ->
             queries.insertExercise(template, e.exerciseId, i.toLong(), e.cue, e.superset, e.progression)
             val added = lastId()
@@ -115,7 +128,26 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
                 )
             }
         }
-        return template
+    }
+
+    private fun clear(template: Long) {
+        queries.deleteSetsOf(template)
+        queries.deleteExercisesOf(template)
+    }
+
+    override suspend fun duplicate(id: Long, name: String) = withContext(io) {
+        database.transactionWithResult { stored(id)?.let { t -> insert(name, t.note, t.exercises.map { it.plan }) } }
+    }
+
+    override suspend fun setArchived(id: Long, archived: Boolean) = withContext(io) {
+        database.transaction { queries.setArchived(archived, id) }
+    }
+
+    override suspend fun delete(id: Long) = withContext(io) {
+        database.transaction {
+            clear(id)
+            queries.deleteTemplate(id)
+        }
     }
 
     override suspend fun start(id: Long, now: Long) = withContext(io) {
