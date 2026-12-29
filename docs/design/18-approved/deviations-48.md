@@ -7,8 +7,8 @@ beside them. dark-HC is compared first, then dark. The pull request quotes this 
 **Remaining differences per board**, after Task 7 compared the seven boards of the issue (WO-02-s2, WO-03-strip, WO-03-end,
 WO-04-new, WO-04-heavy, WO-05-plates, WO-13-warmup) and the two that draw its plates elsewhere (WO-13-moved, WO-01-picked),
 dark-HC then dark. A board counts lines, not elements: one for each line below that names it. Lines owned "Not a difference" and
-lines whose board is "None" are not counted. A difference under 1 pt is not listed, except a stroke weight. One line shows in dark alone, the glass's teal
-glow; every other line holds in both modes. Positions are in pt on the 390 × 844 board, read off the renders and shots side by
+lines whose board is "None" are not counted. A difference under 1 pt is not listed, except a stroke weight. Two lines show in dark alone, the glass's teal
+glow and what shows through WO-05-plates' dock; every other line holds in both modes. Positions are in pt on the 390 × 844 board, read off the renders and shots side by
 side, so within about 1 pt. 40 in all at #48. #81 closed the text widths, marked "Closed by #81" and no longer counted, which leaves nothing
 of that line on the two WO-03 boards, so 38 remained. The shots of the suite run at 523bee3, with #81 in, were then compared with their
 boards on all 67 WO boards in both modes, these nine included. The widths #81 closed hold but for one, the 123 key's on WO-05-plates, which
@@ -52,7 +52,7 @@ sleeve's plates, sizes and colours (the last keyed plate `primary` on WO-05-plat
 | WO-04-heavy | The header's count | "3 of 17 sets" where the board reads "1 of 14 sets" | The board keeps WO-02-s2's header; Deadlift BB adds three sets, two logged | #48 |
 | WO-04-heavy | The focus card's meta row | "last set" where the board reads "rest 3:00 after", and its dock reads Rest 2:00 | The board contradicts itself, and set 3 of 3 is Deadlift BB's last set, which reads "last set" (#42, polish-diff's WO-03). The shot keeps the default rest, 2:00, as the dock draws it | #48 |
 | WO-04-heavy | The focus card's Log button | "Log set 3" where the board reads "Log set 2" | The board keeps WO-02-s2's label on Deadlift BB's set 3 | #48 |
-| WO-13-warmup | The set type menu's place and width | 264 pt wide at x 8–272, where the board draws it 250 wide at 16–266. Both open up over the focus card, at 366–592 and 400–586: the caption (the next line) makes it taller, and it ends 6 pt lower | As deviations-42's WO-13-menu: the shared `GlassMenu` has one width and place | #86 |
+| WO-13-warmup | The set type menu's place and width | 264 pt wide at x 8–272, where the board draws it 250 wide at 16–266. Both open up over the focus card, at 366–592 and 400–586: the caption (its own line, below) makes it taller, and it ends 6 pt lower | As deviations-42's WO-13-menu: the shared `GlassMenu` has one width, and opens over its button when the room below runs out | #86 |
 | WO-13-warmup | Rows below the focus card, up and down | 0.7 pt lower at the first rows, 1.0 at set 2 and 1.3 at its plates line, in both modes | As deviations-42's line of that name | #42 |
 | WO-13-warmup | The menu's caption | "The set stays where it is." heads the menu; the board draws none | **Contradiction between boards, for Carl:** the fixture's warm-up is logged (40 × 10 ✓), and WO-13-logged draws the caption for a logged set, as the inventory's WO-13 and design-1 describe it; WO-13-warmup leaves it off. The app follows WO-13-logged | Carl to settle |
 | WO-13-moved | The next warm-up's badge | Filled amber, where the board fills it teal | As deviations-42's WO-13-moved: WO-01-picked fills it amber | Carl to settle |
