@@ -29,7 +29,7 @@ internal val Aim.limits: IntRange?
         else -> null
     }
 
-private fun IntRange.text() = if (first == last) "$first" else "$first–$last"
+internal fun IntRange.text() = if (first == last) "$first" else "$first–$last"
 
 /** The range a field reads, its ends in either order; one number, also with a – after it, is both ends. */
 private val Field.range: IntRange?
@@ -74,13 +74,16 @@ internal fun Aim.key(f: Field, k: Char, separator: Char): Field = when (this) {
     Aim.Rest -> restKey(f, k)
 }
 
-/** A key on a range field. A refused one leaves the field as it was, fresh too, so it never clears what a filled field shows. */
+/**
+ * A key on a range field. – widens the one number a field shows, a fresh one too, where a digit starts over. A refused key leaves the field
+ * as it was, fresh too, so it never clears what a filled field shows.
+ */
 private fun Aim.rangeKey(f: Field, k: Char): Field {
     val base = if (f.fresh) "" else f.text
     val end = base.substringAfter('–')
     val next = when (k) {
         '⌫' -> base.dropLast(1)
-        '–' -> if (base.isEmpty() || '–' in base) null else "$base–"
+        '–' -> if (f.text.isEmpty() || '–' in f.text) null else "${f.text}–"
         else -> (if (end == "0") "$k" else "$end$k").takeIf { it.toIntOrNull() in limits!! }?.let { base.dropLast(end.length) + it }
     }
     return if (next == null) f else Field(next, fresh = false)

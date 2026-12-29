@@ -47,7 +47,38 @@ class AimsTest {
     fun aRefusedKeyLeavesAFilledFieldAlone() {
         val filled = Field("8–10", fresh = true)
         assertEquals(listOf(filled, filled), listOf(Aim.Reps.key(filled, '0', '.'), Aim.Reps.key(filled, '–', '.')))
+    }
+
+    @Test
+    fun aDigitReplacesALoneZero() =
         assertEquals(listOf("5", "0–3"), listOf(typed(Aim.Rir, "05").text, typed(Aim.Rir, "0–03").text))
+
+    @Test
+    fun theRangeKeyWidensASingleTarget() {
+        fun onEight(keys: String) = keys.fold(Field("8", fresh = true)) { f, k -> Aim.Reps.key(f, k, '.') }.text
+        assertEquals(listOf("8–10", "1"), listOf(onEight("–10"), onEight("1")))
+        assertEquals(Field(""), Aim.Reps.key(Field(""), '–', '.'))
+    }
+
+    @Test
+    fun eachTypesAimsHaveTheirOwnStepsAndSeparators() {
+        val strength = listOf(ExerciseType.WeightReps, ExerciseType.BodyweightReps, ExerciseType.Reps)
+        assertEquals(strength.map { listOf(Aim.Reps, Aim.Rir) } + listOf(listOf(Aim.Seconds)), (strength + ExerciseType.Time).map(::aims))
+        val opened = mapOf(Aim.Metres to "100", Aim.Seconds to "1:30", Aim.Rest to "2:00", Aim.Weight to "80")
+        assertEquals(
+            mapOf(Aim.Metres to ("50" to "150"), Aim.Seconds to ("1:25" to "1:35"), Aim.Rest to ("1:45" to "2:15"), Aim.Weight to ("77,5" to "82,5")),
+            opened.mapValues { (aim, text) -> aim.step(Field(text), -1, ',').text to aim.step(Field(text), 1, ',').text },
+        )
+        assertEquals(
+            mapOf(Aim.Reps to '–', Aim.Rir to '–', Aim.Metres to ',', Aim.Seconds to null, Aim.Rest to null, Aim.Weight to ','),
+            Aim.entries.associateWith { it.separator(',') },
+        )
+    }
+
+    @Test
+    fun aRestNotSetOpensOnTheDefault() {
+        fun rest(set: PlannedSet) = set.field(Aim.Rest, defaultRest = 120, swedish = false).text
+        assertEquals(listOf("2:00", "1:30", "0:00"), listOf(rest(PlannedSet()), rest(PlannedSet(rest = 90)), rest(PlannedSet(rest = 0))))
     }
 
     @Test

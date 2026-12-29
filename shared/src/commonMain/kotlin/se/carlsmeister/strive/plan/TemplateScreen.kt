@@ -260,7 +260,6 @@ internal fun targets(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boolea
     val swedish = Locale.current.language == "sv"
     val line = targetLine(e.plan.sets)
     fun range(from: String, to: String) = if (from == to) from else "$from–$to"
-    fun range(r: IntRange) = range("${r.first}", "${r.last}")
     fun range(r: ClosedRange<Double>) = range(kilos(r.start, swedish), kilos(r.endInclusive, swedish))
 
     val weight = line.weight?.takeIf { e.type.weighs }
@@ -269,9 +268,9 @@ internal fun targets(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boolea
     val aim = when (e.type) {
         ExerciseType.Time -> time
         ExerciseType.Distance -> line.metres?.let { "${range(it)} m" } ?: time
-        else -> line.reps?.let { range(it) }
+        else -> line.reps?.text()
     }
-    val rir = line.rir?.takeIf { e.type.countsReps }?.let { " @ ${range(it)}" }.orEmpty()
+    val rir = line.rir?.takeIf { e.type.countsReps }?.let { " @ ${it.text()}" }.orEmpty()
     val working = if (line.sets == 0) null else (if (aim == null) pluralStringResource(Res.plurals.set_count, line.sets, line.sets) else "${line.sets} × $aim") + rir
     val warmups = if (line.warmups == 0) null else pluralStringResource(Res.plurals.target_warmups, line.warmups, line.warmups)
     val toFailure = stringResource(Res.string.target_to_failure)
