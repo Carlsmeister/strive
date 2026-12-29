@@ -372,22 +372,30 @@ class TemplateActionFlowTest {
         assertEquals(before.exercises, graph.pushA().exercises)
     }
 
-    /** Done is tapped again while the summary is on its way out. */
+    /** The system's back comes while the summary is on its way out. Taps do not reach a screen that leaves; back does. */
     @Test
-    fun anAnsweredQuestionIsNotAskedAgain() = sample { graph, _ ->
-        finishChangedPushA(graph)
-        val question = hasText("Update the template Push A?")
-        val done = onNode(button(getString(Res.string.done)))
-        mainClock.autoAdvance = false
-        onNode(button(getString(Res.string.keep_as_is))).performClick()
-        mainClock.advanceTimeBy(32)
-        assertEquals(false, shows(question))
-        done.performClick()
-        mainClock.advanceTimeBy(32)
-        done.assertExists() // still leaving, so the tap came in time
-        assertEquals(false, shows(question))
-        mainClock.autoAdvance = true
-        seeTheTabs()
+    fun anAnsweredQuestionIsNotAskedAgain() {
+        val back = DirectNavigationEventInput()
+        inEnglish {
+            flow(back = back) { graph ->
+                openBenchDay(graph)
+                graph.sessions.setRestAll(graph.sessions.open().first()!!.exercises.single().id, 45)
+                logAndFinish(graph)
+                tap(Res.string.done)
+                val question = hasText("Update the template Bench day?")
+                see(question)
+                mainClock.autoAdvance = false
+                onNode(button(getString(Res.string.keep_as_is))).performClick()
+                mainClock.advanceTimeBy(32)
+                assertEquals(false, shows(question))
+                runOnIdle { back.backCompleted() }
+                mainClock.advanceTimeBy(32)
+                onNode(button(getString(Res.string.done))).assertExists() // still leaving, so back came in time
+                assertEquals(false, shows(question))
+                mainClock.autoAdvance = true
+                seeTheTabs()
+            }
+        }
     }
 
     @Test
