@@ -75,6 +75,13 @@ class PlanLogicTest {
     }
 
     @Test
+    fun startOffersTemplatesLastDoneFirstAndNoArchivedOne() {
+        fun template(id: Long, lastDone: Long?, archived: Boolean = false) = Template(id, "", "", archived, emptyList(), lastDone)
+        val all = listOf(template(1, 3), template(2, null), template(3, 7), template(4, 5, archived = true), template(5, null))
+        assertEquals(listOf<Long>(3, 1, 2, 5), all.forStart().map { it.id })
+    }
+
+    @Test
     fun aSharedTemplateReadsAsText() {
         val sample = SampleData.templates.first()
         val pushA = Template(

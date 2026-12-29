@@ -4,22 +4,31 @@ import androidx.compose.animation.core.Ease
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,8 +36,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -46,6 +59,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlin.math.roundToInt
 import se.carlsmeister.strive.theme.FixedTextSize
 import se.carlsmeister.strive.theme.LocalGlassSource
@@ -55,11 +69,11 @@ import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.glass
 import se.carlsmeister.strive.theme.sized
 
-internal enum class StartChoice { Continue, Empty, Run }
+internal enum class StartChoice { Continue, Empty, Template, Run }
 
-/** With a workout open, Start only continues it (SH-03-inprog), so nothing starts a second one. */
-internal fun startChoices(workoutOpen: Boolean) =
-    if (workoutOpen) listOf(StartChoice.Continue) else listOf(StartChoice.Empty, StartChoice.Run)
+/** With a workout open, Start only continues it (SH-03-inprog), so nothing starts a second one. [templates]: there is one to start from. */
+internal fun startChoices(workoutOpen: Boolean, templates: Boolean) =
+    if (workoutOpen) listOf(StartChoice.Continue) else listOfNotNull(StartChoice.Empty, StartChoice.Template.takeIf { templates }, StartChoice.Run)
 
 /** The bubbles' centres from Start's centre, raised by [lift] (P2: SH-03-today, SH-03-run, SH-03-inprog; two take the inner pair). */
 internal fun bubbleCentres(count: Int, lift: Dp = 0.dp): List<DpOffset> {
@@ -132,11 +146,55 @@ internal fun BubblePanel(modifier: Modifier = Modifier) {
     Box(modifier.glass(LocalGlassSource.current, StriveTheme.glass, thick = true, shape = shape).padding(StriveTheme.borders.hairline).background(veil, shape))
 }
 
+/** From the grid's panel's foot to Start's centre (SH-04-four: 746 and 792). */
+private val GridOverStart = 46.dp
+
+/** How far a bubble's two label lines reach past `.bgrid`'s foot: 6 + 16 + 13 dp under the circle, in 32 dp of padding. */
+private val LabelOverhang = 3.dp
+
+/**
+ * `.bgrid` (SH-04) on its panel, 12 dp larger all round: [items] three in a row, the circles 52 dp apart. At most 404 dp tall, it scrolls,
+ * and fades at an edge only while there is more past it. [alpha] is on the parts and not on [modifier]: the panel is faded as
+ * [StartBubbles]' is, and the content offscreen, which the edges need.
+ */
+@Composable
+private fun BubbleGrid(items: List<BubbleItem>, alpha: () -> Float, modifier: Modifier) {
+    val scroll = rememberScrollState()
+    Box(modifier.heightIn(max = 404.dp)) {
+        BubblePanel(Modifier.matchParentSize().graphicsLayer { this.alpha = alpha(); compositingStrategy = CompositingStrategy.ModulateAlpha })
+        Column(
+            Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp - LabelOverhang)
+                .graphicsLayer { this.alpha = alpha(); compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    if (scroll.canScrollBackward) drawRect(
+                        Brush.verticalGradient(listOf(Color.Transparent, Color.Black), endY = 28.dp.toPx()), blendMode = BlendMode.DstIn,
+                    )
+                    val foot = size.height - LabelOverhang.toPx()
+                    if (scroll.canScrollForward) drawRect(
+                        Brush.verticalGradient(listOf(Color.Black, Color.Transparent), foot - 40.dp.toPx(), foot), blendMode = BlendMode.DstIn,
+                    )
+                }
+                .verticalScroll(scroll).padding(top = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp - LabelOverhang),
+        ) {
+            items.chunked(3).forEach { row ->
+                Row {
+                    row.forEach { Box(Modifier.weight(1f).padding(horizontal = 4.dp), Alignment.TopCenter) { Bubble(it) } }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
 /**
  * Start open (SH-03, MO-start): [items] as bubbles in the arc over Start on a panel sized to them, over a clear scrim that closes
  * Start with [closeLabel]. Fills its parent; Start's centre is [startAbove] over its bottom edge, centred, and the arc is raised by
  * [lift]. Opening, the panel grows from .6 and each bubble springs from Start's centre 40 ms after the one before; closing, all
  * return together; under Reduce Motion they only fade.
+ *
+ * [picking] shows [grid] in their place (SH-04): the bubbles shrink into the one that was tapped and the grid grows out of it, and back.
  */
 @Composable
 internal fun StartBubbles(
@@ -146,14 +204,17 @@ internal fun StartBubbles(
     lift: Dp,
     closeLabel: String,
     onDismiss: () -> Unit,
+    grid: List<BubbleItem>,
+    picking: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val state = remember { MutableTransitionState(false) }
     state.targetState = open
     if (!state.showsOrMoves) return
-    // Closing keeps the bubbles that were open, so the workout a bubble starts does not swap them while they fly back.
-    val frozen = remember(open) { items }
-    val shown = if (open) items else frozen
+    // Closing keeps what was open, so the workout a bubble starts does not swap the bubbles while they fly back.
+    val current = Triple(items, grid, picking)
+    val frozen = remember(open) { current }
+    val (shown, templates, picked) = if (open) current else frozen
     val transition = rememberTransition(state, "start")
     val still = StriveTheme.reduceMotion
     val release = Motion.release<Float>()
@@ -165,45 +226,71 @@ internal fun StartBubbles(
         ) { if (it) 1f else 0f }
     }
     val centres = bubbleCentres(shown.size, lift)
-    // One act per opening: a tap during the close, even a second tap in the same frame as the first, does nothing.
-    val acted = remember(open) { mutableStateOf(!open) }
+    // 0 with the bubbles, 1 with the grid.
+    val swap = animateFloatAsState(if (picked) 1f else 0f, if (still) Motion.fade() else startOpening(), label = "grid")
+    val swapping by remember { derivedStateOf { swap.value > 0f } }
+    val swapped by remember { derivedStateOf { swap.value == 1f } }
+    // The centre of the bubble last tapped, From template's while the grid shows.
+    var from by remember { mutableStateOf(DpOffset.Zero) }
+    // One act per opening, and per swap: a tap during the close, even a second tap in the same frame as the first, does nothing.
+    val acted = remember(open, picked) { mutableStateOf(!open) }
     fun act(action: () -> Unit) {
         if (acted.value) return
         acted.value = true
         action()
     }
+    fun GraphicsLayerScope.growFromStart() {
+        if (still) return
+        scaleX = .6f + .4f * panel.value
+        scaleY = scaleX
+        transformOrigin = TransformOrigin(.5f, 1f)
+    }
     Box(modifier.fillMaxSize().testTag("start-bubbles")) {
         // `.scrim.clear`: a tap anywhere off the panel closes Start; gone as Start closes, so the screen behind takes taps again.
         if (open) Box(Modifier.fillMaxSize().clickable(null, null, onClickLabel = closeLabel) { act(onDismiss) })
-        Layout(
+        if (picked || swapping) BubbleGrid(
+            // Only once it has settled: a second tap on From template would start the template that grows in under it.
+            templates.map { BubbleItem(it.icon, it.label, it.sub, it.filled, it.description) { if (picked && swapped) act(it.onClick) } },
+            alpha = { panel.value.coerceIn(0f, 1f) * swap.value },
+            // Over the bubbles as it grows and under them as it leaves, so that what comes in takes the taps.
+            Modifier.align(Alignment.BottomCenter).zIndex(if (picked) 1f else 0f)
+                .padding(start = 4.dp, top = 4.dp, end = 4.dp, bottom = startAbove + GridOverStart)
+                .graphicsLayer { growFromStart() }
+                .graphicsLayer {
+                    if (still) return@graphicsLayer
+                    scaleX = .2f + .8f * swap.value
+                    scaleY = scaleX
+                    transformOrigin = TransformOrigin(.5f + from.x.toPx() / size.width, 1f + (GridOverStart + from.y).toPx() / size.height)
+                }
+                .then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier),
+        )
+        if (!(picked && swapped)) Layout(
             content = {
                 BubblePanel(
                     // The panel lies over the scrim, as on the board: a tap on it, between the bubbles, does nothing.
                     // Only while open: closing, the panel shrinks inside its unscaled bounds, and the screen behind takes taps again.
                     (if (open) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier).graphicsLayer {
-                        val p = panel.value
-                        alpha = p.coerceIn(0f, 1f)
+                        alpha = panel.value.coerceIn(0f, 1f) * (1 - swap.value)
                         // Faded per drawing, not offscreen: an offscreen layer cuts the shadow off at the layer's edge.
                         compositingStrategy = CompositingStrategy.ModulateAlpha
-                        if (!still) {
-                            scaleX = .6f + .4f * p
-                            scaleY = scaleX
-                            transformOrigin = TransformOrigin(.5f, 1f)
-                        }
+                        growFromStart()
                     },
                 )
                 shown.forEachIndexed { i, item ->
                     Bubble(
-                        BubbleItem(item.icon, item.label, item.sub, item.filled, item.description) { act(item.onClick) },
+                        BubbleItem(item.icon, item.label, item.sub, item.filled, item.description) {
+                            if (!picked) act { from = centres[i]; item.onClick() }
+                        },
                         Modifier.graphicsLayer {
                             val p = bubbles[i].value
-                            alpha = p.coerceIn(0f, 1f)
+                            val s = swap.value
+                            alpha = p.coerceIn(0f, 1f) * (1 - s)
                             compositingStrategy = CompositingStrategy.ModulateAlpha
                             if (!still) {
-                                // From Start's centre, growing about the circle's centre.
-                                translationX = -centres[i].x.toPx() * (1 - p)
-                                translationY = -centres[i].y.toPx() * (1 - p)
-                                scaleX = .2f + .8f * p
+                                // From Start's centre, and into the tapped bubble's as the grid comes, growing about the circle's centre.
+                                translationX = (from.x - centres[i].x).toPx() * s - centres[i].x.toPx() * (1 - p)
+                                translationY = (from.y - centres[i].y).toPx() * s - centres[i].y.toPx() * (1 - p)
+                                scaleX = (.2f + .8f * p) * (1 - .8f * s)
                                 scaleY = scaleX
                                 transformOrigin = TransformOrigin(.5f, BubbleSize.toPx() / 2 / size.height)
                             }

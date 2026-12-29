@@ -17,6 +17,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.unit.IntOffset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -29,7 +30,10 @@ import se.carlsmeister.strive.ui.startChoices
 import strive.shared.generated.resources.bubble_continue
 import strive.shared.generated.resources.bubble_empty
 import strive.shared.generated.resources.bubble_empty_desc
+import strive.shared.generated.resources.bubble_from_template
+import strive.shared.generated.resources.last_done_desc
 import strive.shared.generated.resources.name_time
+import strive.shared.generated.resources.never_done
 import se.carlsmeister.strive.data.SessionExercise
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.theme.Motion
@@ -45,10 +49,13 @@ import se.carlsmeister.strive.workout.WorkoutScreen
 import se.carlsmeister.strive.workout.WorkoutToast
 import se.carlsmeister.strive.workout.without
 import se.carlsmeister.strive.workout.clock
+import se.carlsmeister.strive.workout.local
 import se.carlsmeister.strive.workout.now
 import se.carlsmeister.strive.workout.rememberNow
 import se.carlsmeister.strive.workout.restLook
+import se.carlsmeister.strive.workout.shortDay
 import strive.shared.generated.resources.all_activities
+import strive.shared.generated.resources.back
 import strive.shared.generated.resources.continue_workout
 import strive.shared.generated.resources.workout
 import androidx.compose.foundation.background
@@ -96,6 +103,7 @@ import se.carlsmeister.strive.library.LibraryScreen
 import se.carlsmeister.strive.plan.ArchivedScreen
 import se.carlsmeister.strive.plan.PlanScreen
 import se.carlsmeister.strive.plan.TemplateScreen
+import se.carlsmeister.strive.plan.forStart
 import se.carlsmeister.strive.theme.StriveTheme
 import org.jetbrains.compose.resources.stringResource
 import strive.shared.generated.resources.Res
@@ -262,16 +270,16 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
             if (sessions.again(id, now()) != null) showWorkout()
             null
         }
-        // The same for a template, from its [preview]. Without a workout open, start gives null only for a template that is gone: then the
-        // preview closes, and nothing opens.
-        suspend fun startTemplate(preview: TemplatePreview): Workout? = starting.withLock {
-            if (root.last() != preview) return@withLock null
+        // The same for the template [id], [from] its preview or, under Start, the tabs. Without a workout open, start gives null only for a
+        // template that is gone: then a preview closes, and nothing opens.
+        suspend fun startTemplate(id: Long, from: Route): Workout? = starting.withLock {
+            if (root.last() != from) return@withLock null
             sessions.open().first()?.let { return@withLock it }
             graph.toasts.settle()
-            val note = graph.templates.byId(preview.id).first()?.note.orEmpty()
-            val workout = graph.templates.start(preview.id, now())
-            // Not when X closed it meanwhile.
-            if (root.last() == preview) root.pop()
+            val note = graph.templates.byId(id).first()?.note.orEmpty()
+            val workout = graph.templates.start(id, now())
+            // Not when X closed the preview meanwhile. The tabs, the last route, stay.
+            if (root.last() == from) root.pop()
             if (workout != null) {
                 showWorkout()
                 if (note.isNotBlank()) graph.toasts.show(WorkoutToast.TemplateNote(note))
@@ -287,7 +295,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                 when (route) {
                     Tabs -> NavEntry(route) {
                         TabsScreen(scope, stacks, selected, open, leftOpen = leftOpen != null && leftOpen == open?.id, onSelect = { selected = it },
-                            onStartWorkout = ::startWorkout, onStartRun = { root += Session(Res.string.start_run) }, onRestore = ::showWorkout,
+                            onStartWorkout = ::startWorkout, onStartRun = { root += Session(Res.string.start_run) },
+                            onStartTemplate = { id -> scope.launch { if (startTemplate(id, Tabs) != null) showWorkout() } }, onRestore = ::showWorkout,
                             // From an edit, pushed once as from the open workout below.
                             onAddExercises = { id -> if (root.last() == Tabs) root += PickExercises(id) },
                             onSwap = { e -> if (root.last() == Tabs) root += SwapExercise(e.id, e.exerciseId) }, onAgain = ::startAgain,
@@ -339,7 +348,7 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                     is TemplatePreview -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
                             fun close() { if (root.last() == route) root.pop() }
-                            TemplateScreen(route.id, safe, saves = scope, onClose = ::close, onStart = { startTemplate(route) },
+                            TemplateScreen(route.id, safe, saves = scope, onClose = ::close, onStart = { startTemplate(route.id, route) },
                                 onOpenWorkout = { close(); showWorkout() })
                         }
                     }
@@ -380,15 +389,19 @@ private fun TabsScreen(
     onSelect: (Tab) -> Unit,
     onStartWorkout: () -> Unit,
     onStartRun: () -> Unit,
+    onStartTemplate: (Long) -> Unit,
     onRestore: () -> Unit,
     onAddExercises: (Long) -> Unit,
     onSwap: (SessionExercise) -> Unit,
     onAgain: suspend (Long) -> Workout?,
     onTemplate: (Long) -> Unit,
 ) {
-    val sessions = LocalAppGraph.current.sessions
-    // Open, Start shows its bubbles over the screen.
+    val graph = LocalAppGraph.current
+    val sessions = graph.sessions
+    // Open, Start shows its bubbles over the screen, or the templates while picking one.
     var startOpen by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    val templates by remember { graph.templates.all().map { it.forStart() } }.collectAsState(emptyList())
     // An edit's dock covers the screen's foot, where the bottom stack would lie over it.
     var dockOpen by remember { mutableStateOf(false) }
     val tabState = rememberSaveableStateHolder()
@@ -470,10 +483,11 @@ private fun TabsScreen(
                 )
             }
         }
-        // Back closes Start before it reaches the tab's stack or an edit's own back; added as Start opens, so it is asked first. A
-        // chosen tab closes Start, or the edit on that tab would add its back after this one.
-        if (startOpen) NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true, onBackCompleted = { startOpen = false })
-        val items = startChoices(open != null).map { choice ->
+        // Back goes from the templates to the bubbles, and then closes Start, before it reaches the tab's stack or an edit's own back;
+        // added as Start opens, so it is asked first. A chosen tab closes Start, or the edit on that tab would add its back after this one.
+        if (startOpen) NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true,
+            onBackCompleted = { if (picking) picking = false else startOpen = false })
+        val items = startChoices(open != null, templates.isNotEmpty()).map { choice ->
             when (choice) {
                 StartChoice.Continue -> {
                     val w = open!!
@@ -485,12 +499,19 @@ private fun TabsScreen(
                     startOpen = false
                     onStartWorkout()
                 }
+                StartChoice.Template -> BubbleItem(StriveIcons.Copy, stringResource(Res.string.bubble_from_template)) { picking = true }
                 StartChoice.Run -> BubbleItem(StriveIcons.Run, stringResource(Res.string.start_run)) { startOpen = false; onStartRun() }
             }
         }
+        val never = stringResource(Res.string.never_done)
+        val grid = listOf(BubbleItem(StriveIcons.ChevL, stringResource(Res.string.back)) { picking = false }) + templates.map { t ->
+            val done = t.lastDone?.let { shortDay(local(it)) }
+            val description = if (done != null) stringResource(Res.string.last_done_desc, t.name, done) else stringResource(Res.string.name_time, t.name, never)
+            BubbleItem(StriveIcons.Lift, t.name, done ?: never, description = description) { startOpen = false; onStartTemplate(t.id) }
+        }
         // Under the bottom stack, as the board's panel (z 4) is under the tab bar (z 5); the arc rises over the workout bar.
         StartBubbles(startOpen, items, startAbove = gap + tabBarHeight / 2, lift = if (open != null) stackHeight - tabBarHeight else 0.dp,
-            closeLabel = stringResource(Res.string.close_start), onDismiss = { startOpen = false })
+            closeLabel = stringResource(Res.string.close_start), onDismiss = { startOpen = false }, grid = grid, picking = picking)
         // Gone, not only unseen, under a dock, or it would take the dock's taps. The height it had keeps the screens' padding still.
         if (!dockOpen) Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = gap)
@@ -515,7 +536,11 @@ private fun TabsScreen(
                 after = listOf(item(Tab.Plan, StriveIcons.Plan), item(Tab.You, StriveIcons.You)),
                 startLabel = stringResource(if (startOpen) Res.string.close_start else Res.string.tab_start),
                 startOpen = startOpen,
-                onStart = { startOpen = !startOpen },
+                onStart = {
+                    // As Start opens, not as it closes, or the grid would turn back into bubbles on its way out.
+                    if (!startOpen) picking = false
+                    startOpen = !startOpen
+                },
                 modifier = Modifier.onSizeChanged { tabBarHeight = with(density) { it.height.toDp() } },
             )
         }

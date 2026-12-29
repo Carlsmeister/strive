@@ -28,6 +28,7 @@
     <string name="name_time">%1$s · %2$s</string>
     <string name="bubble_empty">Tomt</string>
     <string name="bubble_empty_desc">Tomt pass</string>
+    <string name="bubble_from_template">Från mall</string>
     <string name="start_run">Löprunda</string>
     <string name="next_screen">Nästa skärm</string>
     <string name="back">Tillbaka</string>
@@ -416,6 +417,7 @@
     <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d set</item></plurals>
     <string name="about_minutes">ungefär %1$d min</string>
     <string name="last_done">Senast %1$s</string>
+    <string name="last_done_desc">%1$s, senast gjord %2$s</string>
     <string name="never_done">Aldrig gjord</string>
     <string name="template_saved">Sparat som mall</string>
     <string name="exercise_library">Övningsbibliotek</string>

@@ -1,33 +1,48 @@
 package se.carlsmeister.strive.flows
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.DirectNavigationEventInput
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.FileExchange
 import se.carlsmeister.strive.data.AppGraph
+import se.carlsmeister.strive.data.PlannedExercise
+import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.fixture.SampleData
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.all_archived
 import strive.shared.generated.resources.archive
+import strive.shared.generated.resources.back
+import strive.shared.generated.resources.bubble_empty_desc
+import strive.shared.generated.resources.bubble_from_template
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_named
 import strive.shared.generated.resources.duplicate
+import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.no_archived
 import strive.shared.generated.resources.no_templates
 import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.restore
 import strive.shared.generated.resources.share
 import strive.shared.generated.resources.show_archived
+import strive.shared.generated.resources.start_run
 import strive.shared.generated.resources.start_template
 import strive.shared.generated.resources.tab_plan
+import strive.shared.generated.resources.tab_start
 import strive.shared.generated.resources.tab_you
 import strive.shared.generated.resources.template_archived
 import strive.shared.generated.resources.templates_options
@@ -35,7 +50,7 @@ import strive.shared.generated.resources.undo
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** What a template's ⋯ does (#44, PL-03), and the archived list (PL-07), through the real screens. */
+/** What a template's ⋯ does (#44, PL-03), the archived list (PL-07) and From template under Start (SH-04), through the real screens. */
 @OptIn(ExperimentalTestApi::class)
 class TemplateActionFlowTest {
     private suspend fun ComposeUiTest.openOptions(template: String) = tap(hasContentDescription(getString(Res.string.options_for, template)))
@@ -161,5 +176,102 @@ class TemplateActionFlowTest {
             Kontrollerad nedfirning, två sekunder.
         """.trimIndent().replace('_', '\u00A0')
         assertEquals(listOf(text), texts)
+    }
+
+    /** Start on the sample's templates, with every workout but today's behind them. */
+    private fun fromStart(block: suspend ComposeUiTest.(AppGraph) -> Unit) = sample { graph, today ->
+        SampleData.history(graph)
+        graph.sessions.discard(today)
+        tapIcon(Res.string.tab_start)
+        see(hasContentDescription(getString(Res.string.bubble_from_template)))
+        block(graph)
+    }
+
+    @Test
+    fun aTemplateStartsFromStart() = fromStart { graph ->
+        tapIcon(Res.string.bubble_from_template)
+        val done = hasContentDescription(", last done ", substring = true)
+        fun offered() = onAllNodes(done).fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+        waitFor { offered().size == 5 }
+        assertEquals(
+            listOf(
+                "Push B, last done Sat 7 Nov", "Pull A, last done Thu 5 Nov", "Ben A, last done Tue 3 Nov", "Push A, last done Mon 2 Nov",
+                "Armar, last done Wed 28 Oct",
+            ),
+            offered(),
+        )
+        tap(hasContentDescription("Pull A, last done Thu 5 Nov"))
+        see(hasText(getString(Res.string.finish)))
+        waitFor { !shows(done) }
+        assertEquals(graph.templates.all().first().single { it.name == "Pull A" }.id, graph.sessions.open().first()!!.templateId)
+    }
+
+    @Test
+    fun aDoubleTapInTheGridStartsOneWorkout() = fromStart { graph ->
+        tapIcon(Res.string.bubble_from_template)
+        onNode(hasContentDescription("Pull A, last done Thu 5 Nov")).performTouchInput { click(); click() }
+        see(hasText(getString(Res.string.finish)))
+        onlyOpen(graph, graph.sessions.open().first()!!.id)
+    }
+
+    /** Push B's label comes to lie where From template was: taps there while the grid grows do nothing. */
+    @Test
+    fun moreTapsOnFromTemplateStartNoTemplate() = fromStart { graph ->
+        val from = onNode(hasContentDescription(getString(Res.string.bubble_from_template)))
+        val spot = from.fetchSemanticsNode().boundsInRoot.run { Offset(center.x, top + height / 4) }
+        mainClock.autoAdvance = false
+        from.performClick()
+        // Whole frames, and 288 ms of the grid's 350.
+        repeat(6) {
+            mainClock.advanceTimeBy(48)
+            onAllNodes(isRoot())[0].performTouchInput { click(spot) }
+        }
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertEquals(true, shows(hasContentDescription("Push B, last done Sat 7 Nov")))
+        assertEquals(null, graph.sessions.open().first())
+    }
+
+    /** By the grid's own Back and by the system's, which then closes Start. */
+    @Test
+    fun backLeavesTheGridForTheBubbles() {
+        val back = DirectNavigationEventInput()
+        flow(back = back) { graph ->
+            graph.templates.create("Bench day", "", listOf(PlannedExercise(graph.named(Bench).single().id, listOf(PlannedSet()))))
+            val template = hasContentDescription("Bench day", substring = true)
+            val run = hasContentDescription(getString(Res.string.start_run))
+            suspend fun openGrid() {
+                tapIcon(Res.string.bubble_from_template)
+                see(template)
+                waitFor { !shows(run) }
+            }
+            tapIcon(Res.string.tab_start)
+            openGrid()
+            tapIcon(Res.string.back)
+            see(run)
+            waitFor { !shows(template) }
+            openGrid()
+            runOnIdle { back.backCompleted() }
+            see(run)
+            waitFor { !shows(template) }
+            runOnIdle { back.backCompleted() }
+            waitFor { !shows(run) }
+            see(hasContentDescription(getString(Res.string.tab_start)))
+        }
+    }
+
+    @Test
+    fun withoutATemplateStartOffersNoTemplates() {
+        flow {
+            tapIcon(Res.string.tab_start)
+            see(hasContentDescription(getString(Res.string.bubble_empty_desc)))
+            assertEquals(false, shows(hasContentDescription(getString(Res.string.bubble_from_template))))
+        }
+        fromStart { graph ->
+            for (t in graph.templates.all().first()) graph.templates.setArchived(t.id, true)
+            val from = hasContentDescription(getString(Res.string.bubble_from_template))
+            waitFor { !shows(from) }
+            assertEquals(true, shows(hasContentDescription(getString(Res.string.bubble_empty_desc))))
+        }
     }
 }

@@ -21,7 +21,6 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.boards.inEnglish
 import se.carlsmeister.strive.data.AppGraph
@@ -95,14 +94,6 @@ class TemplateFlowTest {
 
     /** The prompt's field while it holds [name]. */
     private fun naming(name: String) = hasSetTextAction() and hasText(name)
-
-    /** Waits until [id] is the open workout, and proves that it is the only one: without it none is. */
-    private fun ComposeUiTest.onlyOpen(graph: AppGraph, id: Long) {
-        fun open() = runBlocking { graph.sessions.open().first()?.id }
-        waitFor { open() == id }
-        runBlocking { graph.sessions.discard(id) }
-        waitFor { open() == null }
-    }
 
     @Test
     fun planOffersAnEmptyWorkoutUntilThereIsATemplate() = flow { graph ->

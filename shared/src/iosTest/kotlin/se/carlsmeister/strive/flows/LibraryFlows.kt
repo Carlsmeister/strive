@@ -1,6 +1,7 @@
 package se.carlsmeister.strive.flows
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.PlatformInsets
@@ -21,6 +22,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runInternalSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.navigationevent.DirectNavigationEventInput
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
@@ -55,11 +58,11 @@ internal const val Bench = "Bench Press BB"
 
 /**
  * The app with an empty log, once the library is seeded, on a screen of [size] whose lowest [keyboard] px the keyboard covers, with the
- * phone's text size at [fontScale]. What it shares goes to [files]; without them it has no Export and no Share.
+ * phone's text size at [fontScale]. What it shares goes to [files]; without them it has no Export and no Share. [back] sends the system's back.
  */
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class, InternalComposeUiApi::class)
 internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboard: Int = 0, files: FileExchange? = null,
-                  block: suspend ComposeUiTest.(AppGraph) -> Unit) {
+                  back: DirectNavigationEventInput? = null, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
     check(wallClock === Clock.System) { "a test left the clock pinned" }
     clearLeftOverLanguage()
     val graph = AppGraph(memoryDriver())
@@ -69,7 +72,16 @@ internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboa
             override val ime = PlatformInsets(bottom = keyboard)
         }
         runInternalSkikoComposeUiTest(size.width.toInt(), size.height.toInt(), Density(3f), windowInsets = insets) {
-            setContent { CompositionLocalProvider(LocalTextScale provides fontScale, LocalFiles provides files) { App(graph) } }
+            setContent {
+                if (back != null) {
+                    val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
+                    DisposableEffect(dispatcher) {
+                        dispatcher.addInput(back)
+                        onDispose { dispatcher.removeInput(back) }
+                    }
+                }
+                CompositionLocalProvider(LocalTextScale provides fontScale, LocalFiles provides files) { App(graph) }
+            }
             waitFor { graph.library().isNotEmpty() }
             block(graph)
         }
@@ -107,6 +119,15 @@ internal suspend fun ComposeUiTest.openPreview() {
     tap(Res.string.tab_plan)
     tap(PushACard)
     see(button(getString(Res.string.start_template)))
+}
+
+/** Waits until [id] is the open workout, and proves that it is the only one: without it none is. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.onlyOpen(graph: AppGraph, id: Long) {
+    fun open() = runBlocking { graph.sessions.open().first()?.id }
+    waitFor { open() == id }
+    runBlocking { graph.sessions.discard(id) }
+    waitFor { open() == null }
 }
 
 internal fun AppGraph.library(): List<Exercise> = runBlocking { exercises.library().first() }

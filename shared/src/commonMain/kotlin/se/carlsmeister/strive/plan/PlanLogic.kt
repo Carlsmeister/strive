@@ -49,6 +49,9 @@ private fun spread(values: List<Double>): ClosedRange<Double>? = if (values.isEm
 /** The muscles a template trains: each exercise's primary one, once, in order. */
 internal val Template.muscles: List<Muscle> get() = exercises.map { it.muscle }.distinct()
 
+/** The templates Start offers: none archived, the last done first and those never done last, in the order they came. */
+internal fun List<Template>.forStart(): List<Template> = filterNot { it.archived }.sortedByDescending { it.lastDone }
+
 /**
  * The name Save as template suggests: [untitled]'s workouts take the [day], a name some template has becomes [copy]'s, others stay. Inline,
  * so that [copy] can read a string resource.

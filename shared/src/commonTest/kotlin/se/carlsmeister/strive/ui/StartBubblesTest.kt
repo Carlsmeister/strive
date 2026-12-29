@@ -8,10 +8,16 @@ import kotlin.test.assertFailsWith
 
 class StartBubblesTest {
     @Test
-    fun aWorkoutOpenOffersOnlyToContinueIt() = assertEquals(listOf(StartChoice.Continue), startChoices(workoutOpen = true))
+    fun aWorkoutOpenOffersOnlyToContinueIt() =
+        assertEquals(listOf(StartChoice.Continue), startChoices(workoutOpen = true, templates = true))
 
     @Test
-    fun noWorkoutOpenOffersAnEmptyWorkoutAndARun() = assertEquals(listOf(StartChoice.Empty, StartChoice.Run), startChoices(workoutOpen = false))
+    fun noWorkoutOpenOffersAnEmptyWorkoutAndARun() =
+        assertEquals(listOf(StartChoice.Empty, StartChoice.Run), startChoices(workoutOpen = false, templates = false))
+
+    @Test
+    fun aTemplateIsOfferedBetweenAnEmptyWorkoutAndARun() =
+        assertEquals(listOf(StartChoice.Empty, StartChoice.Template, StartChoice.Run), startChoices(workoutOpen = false, templates = true))
 
     @Test
     fun oneBubbleSitsOverStartLiftedByTheBarAboveIt() {
