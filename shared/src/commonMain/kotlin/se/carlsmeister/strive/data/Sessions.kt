@@ -289,10 +289,17 @@ internal interface Sessions {
 
     /**
      * An open workout like [id], which may be an edit's copy: its name, template, exercises with their cues, supersets and sets with their
-     * goals, unlogged, without RIR or notes, a skipped exercise as a normal one. Null, with nothing started, while one is open.
+     * goals, unlogged, without RIR or notes, a skipped exercise as a normal one. It is marked as [repeated]. Null, with nothing started, while
+     * one is open.
      */
     suspend fun again(id: Long, now: Long): Long?
+
+    /** Whether [again] started [workout], the open one; the mark goes when the next workout starts. */
+    suspend fun repeated(workout: Workout): Boolean
 }
+
+/** The Settings key for the id of the workout [Sessions.again] started last; empty once another way started one, as SQLite can give an id again. */
+internal const val REPEATED_KEY = "workout_repeated"
 
 internal class SqlSessions(
     private val database: StriveDatabase,
@@ -326,6 +333,7 @@ internal class SqlSessions(
 
     override suspend fun start(name: String, now: Long) = withContext(io) {
         queries.transactionWithResult {
+            database.settingQueries.put(REPEATED_KEY, "")
             queries.insertSession(name, now, null)
             queries.lastId().executeAsOne()
         }
@@ -542,6 +550,7 @@ internal class SqlSessions(
             if (from == null || queries.openRows().executeAsList().isNotEmpty()) return@transactionWithResult null
             queries.insertSession(from.name, now, from.templateId)
             val again = queries.lastId().executeAsOne()
+            database.settingQueries.put(REPEATED_KEY, "$again")
             place(from.exercises.map { e ->
                 queries.insertExercise(again, e.exerciseId)
                 val added = queries.lastId().executeAsOne()
@@ -553,6 +562,8 @@ internal class SqlSessions(
             again
         }
     }
+
+    override suspend fun repeated(workout: Workout) = settings.get(REPEATED_KEY).first() == "${workout.id}"
 }
 
 /** One flat row of the workout queries: a set with its exercise and workout, or a workout or exercise without one. */

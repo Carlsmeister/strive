@@ -47,6 +47,9 @@ internal interface Templates {
     /** A new template called [name] with the note and exercises of this one, not archived even if this one is. Null once the template is gone. */
     suspend fun duplicate(id: Long, name: String): Long?
 
+    /** Gives the template the exercises of [update]; its name, note and archiving stay. Nothing once the template is gone. */
+    suspend fun update(update: TemplateUpdate)
+
     /** Hides the template from Plan and Start, or brings it back. */
     suspend fun setArchived(id: Long, archived: Boolean)
 
@@ -57,17 +60,16 @@ internal interface Templates {
 /** What a template keeps of the workout: every exercise not skipped that has a set. The time over a distance is a result, not a target. */
 internal fun Workout.planned(): List<PlannedExercise> {
     val kept = exercises.filter { !it.skipped && it.sets.isNotEmpty() }
-    return kept.zip(tidy(kept.map { Slot(it.id, it.superset) })) { e, slot ->
-        val countsReps = e.type.countsReps
-        val sets = e.sets.map { s ->
-            PlannedSet(
-                s.kind, (s.repGoal ?: s.reps?.let { it..it }).takeIf { countsReps }, s.rirGoal, s.weight.takeIf { !countsReps },
-                s.metres.takeIf { e.type == ExerciseType.Distance }, s.seconds.takeIf { e.type == ExerciseType.Time }, s.rest,
-            )
-        }
-        PlannedExercise(e.exerciseId, sets, e.cue, slot.group)
-    }
+    return kept.zip(tidy(kept.map { Slot(it.id, it.superset) })) { e, slot -> e.planned(slot.group) }
 }
+
+/** What a template keeps of the exercise, in [superset] there. */
+internal fun SessionExercise.planned(superset: Long?) = PlannedExercise(exerciseId, sets.map { it.planned(type) }, cue, superset)
+
+internal fun WorkoutSet.planned(type: ExerciseType) = PlannedSet(
+    kind, (repGoal ?: reps?.let { it..it }).takeIf { type.countsReps }, rirGoal, weight.takeIf { !type.countsReps },
+    metres.takeIf { type == ExerciseType.Distance }, seconds.takeIf { type == ExerciseType.Time }, rest,
+)
 
 /**
  * The sets a workout opens with for [plan] on an exercise of [type], given [last] time's; their ids are 0. The reps are last time's, even
@@ -139,6 +141,14 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
         database.transactionWithResult { stored(id)?.let { t -> insert(name, t.note, t.exercises.map { it.plan }) } }
     }
 
+    override suspend fun update(update: TemplateUpdate) = withContext(io) {
+        database.transaction {
+            if (stored(update.templateId) == null) return@transaction
+            clear(update.templateId)
+            fill(update.templateId, update.exercises)
+        }
+    }
+
     override suspend fun setArchived(id: Long, archived: Boolean) = withContext(io) {
         database.transaction { queries.setArchived(archived, id) }
     }
@@ -154,6 +164,7 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
         database.transactionWithResult {
             val template = stored(id)
             if (template == null || sessions.openRows().executeAsList().isNotEmpty()) return@transactionWithResult null
+            database.settingQueries.put(REPEATED_KEY, "")
             sessions.insertSession(template.name, now, id)
             val workout = lastId()
             val added = template.exercises.mapIndexed { i, e ->
