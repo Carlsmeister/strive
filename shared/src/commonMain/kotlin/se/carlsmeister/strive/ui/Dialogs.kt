@@ -199,12 +199,14 @@ internal fun AlertText(text: String, style: TextStyle) = Text(text, Modifier.fil
  * `.alert .acts`, 8 dp further down: Cancel and [confirm] side by side, equal and 8 dp apart. When either label would not fit its
  * half on one line, measured, it is `.acts.stack`: both full width, 8 dp apart, [confirm] first and Cancel under it (no board draws
  * the stacked order). [ghost] is `.btn.ghost`: no fill, and never stacked; a label too long for its half wraps in it, both buttons
- * as tall as the taller, as WO-16 draws "Discard workout". [filled] fills [confirm] alone, as WO-07-custom draws Start.
+ * as tall as the taller, as WO-16 draws "Discard workout". [filled] fills [confirm] alone, as WO-07-custom draws Start. [cancel] is
+ * another label in Cancel's place (WO-22).
  */
 @Composable
-private fun AlertActions(confirm: String, color: Color, onConfirm: () -> Unit, onCancel: () -> Unit, ghost: Boolean = false, filled: Boolean = false) = Layout(
+internal fun AlertActions(confirm: String, color: Color, onConfirm: () -> Unit, onCancel: () -> Unit, ghost: Boolean = false, filled: Boolean = false,
+                          cancel: String? = null) = Layout(
     {
-        AlertButton(stringResource(Res.string.cancel), MaterialTheme.colorScheme.primary, onCancel, ghost = ghost)
+        AlertButton(cancel ?: stringResource(Res.string.cancel), MaterialTheme.colorScheme.primary, onCancel, ghost = ghost)
         AlertButton(confirm, color, onConfirm, ghost = ghost, filled = filled)
     },
     Modifier.fillMaxWidth().padding(top = StriveTheme.spacing.s8),

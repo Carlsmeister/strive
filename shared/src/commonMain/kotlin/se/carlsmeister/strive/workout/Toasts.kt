@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the toast on the open workout, on a past one's edit and on Plan says; Plan shows only [TemplateSaved]. */
+/** What the toast on the open workout, on a past one's edit and on Plan says; Plan shows only [TemplateSaved] and [Archived]. */
 internal sealed interface WorkoutToast {
     data object Restored : WorkoutToast
     data class Removed(val name: String, val sessionExerciseId: Long) : WorkoutToast
@@ -22,12 +22,14 @@ internal sealed interface WorkoutToast {
     /** The template's note, as its workout opens (WO-02-s1). */
     data class TemplateNote(val text: String) : WorkoutToast
     data object TemplateSaved : WorkoutToast
+    data class Archived(val name: String, val templateId: Long) : WorkoutToast
 }
 
 /**
  * How long [toast] holds: [millis], with two exceptions. A Removed toast while a screen reader runs holds until Undo, another toast or
- * `settle`: VoiceOver cannot reach Undo within a few seconds, and the removal deletes logged sets for good. A template's note holds twice
- * as long, since it is read, not glanced at.
+ * `settle`: VoiceOver cannot reach Undo within a few seconds, and the removal deletes logged sets for good. An Archived toast is no
+ * exception, though it has Undo too: its write is already made, and the archived list restores the template. A template's note holds twice as
+ * long, since it is read, not glanced at.
  */
 internal fun holdFor(toast: WorkoutToast, millis: Long, screenReader: Boolean) = when {
     screenReader && toast is WorkoutToast.Removed -> Long.MAX_VALUE
@@ -42,11 +44,12 @@ internal expect fun screenReaderRunning(): Boolean
 /**
  * The one toast of the open workout, a past one's edit and Plan, and its hold (P4, P5). A removed exercise is only hidden while its
  * toast shows; its rows are deleted when the toast ends, is replaced, or is settled, so Undo and a
- * killed app both bring it back.
+ * killed app both bring it back. An archived template is archived before its toast shows, and Undo writes it back through [restore].
  */
 internal class WorkoutToasts(
     private val scope: CoroutineScope,
     private val remove: suspend (Long) -> Unit,
+    private val restore: suspend (Long) -> Unit = {},
     private val hold: (WorkoutToast) -> Long,
 ) {
     private val toast = MutableStateFlow<WorkoutToast?>(null)
@@ -85,11 +88,12 @@ internal class WorkoutToasts(
         }
     }
 
-    /** Clears the toast and shows the exercise again, without removing anything. */
+    /** Clears the toast and shows the exercise again, without removing anything, or restores the archived template. */
     fun undo() {
         job?.cancel()
-        toast.value = null
+        val undone = toast.getAndUpdate { null }
         pending.getAndUpdate { null }?.let { p -> hiddenIds.update { it - p.id } }
+        if (undone is WorkoutToast.Archived) scope.launch { restore(undone.templateId) }
     }
 
     /** Clears a toast that has no pending removal; one that has waits for its hold, Undo or [settle]. */

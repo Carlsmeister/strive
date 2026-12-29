@@ -84,6 +84,7 @@ class ExportFlowTest {
                     shares += name to bytes
                     onShare(onShared)
                 }
+                override fun shareText(text: String) = error("no text is shared here")
                 override fun pick() = error("nothing is picked here")
             }
             runSkikoComposeUiTest(Size(1284f, 2778f), Density(3f)) {

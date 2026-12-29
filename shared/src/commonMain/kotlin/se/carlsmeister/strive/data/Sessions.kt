@@ -289,7 +289,8 @@ internal interface Sessions {
 
     /**
      * An open workout like [id], which may be an edit's copy: its name, template, exercises with their cues, supersets and sets with their
-     * goals, unlogged, without RIR or notes, a skipped exercise as a normal one. Null, with nothing started, while one is open.
+     * goals, unlogged, without RIR or notes, a skipped exercise as a normal one. It has no [Templates.firstRows]. Null, with nothing started,
+     * while one is open.
      */
     suspend fun again(id: Long, now: Long): Long?
 }
@@ -542,6 +543,8 @@ internal class SqlSessions(
             if (from == null || queries.openRows().executeAsList().isNotEmpty()) return@transactionWithResult null
             queries.insertSession(from.name, now, from.templateId)
             val again = queries.lastId().executeAsOne()
+            // SQLite can give it the id of a workout that opened from the template and was discarded.
+            database.settingQueries.put(OPENED_KEY, "")
             place(from.exercises.map { e ->
                 queries.insertExercise(again, e.exerciseId)
                 val added = queries.lastId().executeAsOne()

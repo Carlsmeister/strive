@@ -44,10 +44,11 @@ import strive.shared.generated.resources.backup_undone
 /**
  * The system's share sheet and file picker. A picked file goes to `AppHost.pick`; a cancelled picker does nothing. [share]'s `onShared`
  * runs when the phone reports the file as handed over: on iOS once the chosen service is done with it, on Android once an app is chosen.
- * A dismissed sheet never runs it.
+ * A dismissed sheet never runs it. [shareText] opens the same sheet with plain text in place of a file.
  */
 internal interface FileExchange {
     fun share(name: String, bytes: ByteArray, onShared: (() -> Unit)? = null)
+    fun shareText(text: String)
     fun pick()
 }
 
@@ -60,7 +61,7 @@ internal class BackupActions(val backUp: () -> Unit, val restore: () -> Unit, va
 /** Null where the app runs without an [AppHost], and You then has no backup rows. */
 internal val LocalBackup = staticCompositionLocalOf<BackupActions?> { null }
 
-/** Null where the app runs without an [AppHost], and You then has no Export button. */
+/** Null where the app runs without an [AppHost], and You then has no Export button and a template's menu no Share. */
 internal val LocalFiles = staticCompositionLocalOf<FileExchange?> { null }
 
 // The exchange is remembered here, not on You, so an Android result still arrives after the activity is recreated.

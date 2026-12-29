@@ -62,10 +62,11 @@ class ExportShotTest {
 }
 
 /** [day] [month] 2026 at [hour]:00 in the sample's zone, in epoch milliseconds. */
-private fun at(month: Int, day: Int, hour: Int) = LocalDateTime(2026, month, day, hour, 0).toInstant(SampleData.zone).toEpochMilliseconds()
+internal fun at(month: Int, day: Int, hour: Int) = LocalDateTime(2026, month, day, hour, 0).toInstant(SampleData.zone).toEpochMilliseconds()
 
-private object NoFiles : FileExchange {
+internal object NoFiles : FileExchange {
     override fun share(name: String, bytes: ByteArray, onShared: (() -> Unit)?) = error("nothing is shared here")
+    override fun shareText(text: String) = error("no text is shared here")
     override fun pick() = error("nothing is picked here")
 }
 

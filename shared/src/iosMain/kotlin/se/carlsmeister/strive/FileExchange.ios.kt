@@ -52,6 +52,12 @@ private class IosFileExchange(private val host: AppHost, private val controller:
         if (onShared != null) {
             sheet.completionWithItemsHandler = { _, completed, _, error -> if (completed && error == null) onShared() }
         }
+        present(sheet)
+    }
+
+    override fun shareText(text: String) = present(UIActivityViewController(listOf(text), null))
+
+    private fun present(sheet: UIActivityViewController) {
         // On an iPad the sheet is a popover, which crashes without a place to point at.
         sheet.popoverPresentationController?.let { popover ->
             popover.sourceView = controller.view

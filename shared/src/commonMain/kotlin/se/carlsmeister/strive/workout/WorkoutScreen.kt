@@ -142,6 +142,7 @@ import strive.shared.generated.resources.swapped_for
 import strive.shared.generated.resources.undo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.StringResource
@@ -151,6 +152,7 @@ import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.data.Rest
 import se.carlsmeister.strive.data.SessionExercise
+import se.carlsmeister.strive.data.TemplateUpdate
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.WorkoutSet
@@ -162,6 +164,7 @@ import se.carlsmeister.strive.data.plates
 import se.carlsmeister.strive.data.defaultUnit
 import se.carlsmeister.strive.data.unitIn
 import se.carlsmeister.strive.data.loggable
+import se.carlsmeister.strive.data.templateUpdate
 import se.carlsmeister.strive.library.kilos
 import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.ShapeFull
@@ -209,6 +212,7 @@ import strive.shared.generated.resources.skipped_note
 import strive.shared.generated.resources.skip_named
 import strive.shared.generated.resources.include_named
 import strive.shared.generated.resources.swap
+import strive.shared.generated.resources.template_archived
 import strive.shared.generated.resources.template_saved
 import strive.shared.generated.resources.time_sets
 import strive.shared.generated.resources.log_and_save
@@ -240,10 +244,10 @@ internal fun progress(w: Workout, now: Long): String {
 /**
  * The active workout as design D draws it (decision 39, #17 choices 1–6, F1): one bar on top, the large title, the focus card, then
  * the exercise in focus with its sets and the rest between them, the others folded. Everything is written as it happens, so a killed
- * app comes back to this screen's state.
+ * app comes back to this screen's state. [onFinished] gets the workout's id and what it changed in its template, null for nothing to ask about.
  */
 @Composable
-internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit, onFinished: (Long) -> Unit) {
+internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Unit, onSwap: (SessionExercise) -> Unit, onFinished: (Long, TemplateUpdate?) -> Unit) {
     val graph = LocalAppGraph.current
     val sessions = graph.sessions
     val workout by remember { sessions.open() }.collectAsState(null)
@@ -316,8 +320,13 @@ internal fun WorkoutScreen(onMinimise: () -> Unit, onAddExercises: (Long) -> Uni
         toasts.settle()
         // The card's pick is only on screen until its set is logged, and the sheet can log it as it stands.
         if (how == Finish.LogAsTheyStand) focus?.let { (e, i) -> e.sets[i] }?.takeIf { it.rir != focusRir }?.let { sessions.saveSet(withPick(it, current, focusRir)) }
-        sessions.finish(w.id, how, now())
-        onFinished(w.id)
+        // Read before the finish, which drops the sets not logged. None is open when a second tap's finish comes after the first one's.
+        val before = sessions.open().first() ?: return@launch
+        val template = before.templateId?.let { graph.templates.byId(it).first() }
+        val opened = graph.templates.firstRows(before.id)
+        sessions.finish(before.id, how, now())
+        val finished = sessions.workout(before.id).first()!!
+        onFinished(before.id, if (template == null || opened == null) null else templateUpdate(template, opened, before, finished, defaultRest))
     }
     fun discard() = scope.launch { toasts.settle(); sessions.discard(w.id); onMinimise() }
 
@@ -668,8 +677,9 @@ internal fun BoxScope.DockOverlay(open: Pair<SessionExercise, Int>?, onClose: ()
 
 /**
  * The one toast (P4) of a workout, an edit or Plan: Restored (WO-02-s16) and a template's note (WO-02-s1) under the bar, Removed with its
- * Undo, Swapped, SwapRefused (#92) and TemplateSaved (PL-01-saved) [bottom] above the screen's foot: 40 (WO-02-removed, WO-02-swap), clear
- * of the rest card, or in an edit and on Plan clear of the tab bar. Its hold runs on the graph, so this only draws it.
+ * Undo, Swapped, SwapRefused (#92), TemplateSaved (PL-01-saved) and Archived with its Undo (PL-03-archived) [bottom] above the screen's
+ * foot: 40 (WO-02-removed, WO-02-swap), clear of the rest card, or in an edit and on Plan clear of the tab bar. Its hold runs on the graph,
+ * so this only draws it.
  */
 @Composable
 internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -> Unit) {
@@ -696,6 +706,8 @@ internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () 
             WorkoutToast.SwapRefused -> Toast(stringResource(Res.string.swap_refused), icon = StriveIcons.Swap)
             is WorkoutToast.TemplateNote -> Toast(t.text, Modifier.fillMaxWidth(), StriveIcons.Note, iconSize = 18.dp, lines = 4)
             WorkoutToast.TemplateSaved -> Toast(stringResource(Res.string.template_saved), icon = StriveIcons.Check)
+            is WorkoutToast.Archived -> Toast(stringResource(Res.string.template_archived, t.name), icon = StriveIcons.Archive,
+                action = stringResource(Res.string.undo), onAction = onUndo)
         }
     }
 }

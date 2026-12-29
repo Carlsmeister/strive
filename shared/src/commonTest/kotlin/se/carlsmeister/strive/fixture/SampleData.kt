@@ -24,8 +24,8 @@ internal expect suspend fun exerciseSeed(): String
 /**
  * Carl's sample data (`docs/design/18-approved/inventory.md` section 5), the state every board shot loads: Monday 9 November 2026 at
  * 17:26:13, 24:13 into today's Push A, with last Monday's Push A finished behind it, both started from the first of the five [templates].
- * [history] and [finishToday] add to it for the boards that need more. Written through the app's own calls, but for one write: [history]
- * links its workouts to their templates itself, since the app starts none from a template while today's is open.
+ * [history], [helkropp] and [finishToday] add to it for the boards that need more. Written through the app's own calls, but for one write:
+ * [history] and [helkropp] link their workouts to their templates themselves, since the app starts none from a template while today's is open.
  */
 internal object SampleData {
     val zone = TimeZone.of("Europe/Stockholm")
@@ -196,10 +196,27 @@ internal object SampleData {
         val (_, incline, lateral) = graph.sessions.workout(pushA).first()!!.exercises
         graph.sessions.superset(incline.id, lateral.id)
         graph.sessions.finish(pushA, Finish.WithoutThem, at(26, 18, 2, month = 10))
-        graph.alone {
-            it.execute(null, "UPDATE session SET template_id = (SELECT id FROM template WHERE name = session.name) WHERE template_id IS NULL", 0)
-            it.notifyListeners("session") // a write past the queries tells no screen by itself
-        }
+        linkByName(graph)
+    }
+
+    /**
+     * Adds the archived template Helkropp, last done 14 September, and returns its id. Apart from [load] and [history], since only the boards
+     * of archived templates show it, and its workout would add a week to every other board's History. The inventory gives it a name and a
+     * date alone: the exercises, sets and weights are the fixture's own.
+     */
+    suspend fun helkropp(graph: AppGraph): Long {
+        val weights = listOf("Squat BB" to 80.0, "Bench Press BB" to 60.0, "Seated Row Cable" to 50.0)
+        val id = graph.templates.create("Helkropp", "", weights.map { (name, _) -> plan(aims(3, 8..10)).copy(exerciseId = graph.id(name)) })
+        val done = workout(graph, "Helkropp", at(14, 17, 30, month = 9), weights.map { (name, kg) -> name to sets(kg, 10, 9, 8) }, done = true)
+        graph.sessions.finish(done, Finish.WithoutThem, at(14, 18, 20, month = 9))
+        linkByName(graph)
+        graph.templates.setArchived(id, true)
+        return id
+    }
+
+    private suspend fun linkByName(graph: AppGraph) = graph.alone {
+        it.execute(null, "UPDATE session SET template_id = (SELECT id FROM template WHERE name = session.name) WHERE template_id IS NULL", 0)
+        it.notifyListeners("session") // a write past the queries tells no screen by itself
     }
 
     /** Logs the rest of today's Push A, the workout [load] returned as [id], and finishes it at 18:06 as the app does. */

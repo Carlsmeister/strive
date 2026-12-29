@@ -40,6 +40,7 @@ class ShareExportTest {
 
     private fun files(onShare: (String, ByteArray, (() -> Unit)?) -> Unit) = object : FileExchange {
         override fun share(name: String, bytes: ByteArray, onShared: (() -> Unit)?) = onShare(name, bytes, onShared)
+        override fun shareText(text: String) = error("no text is shared here")
         override fun pick() = error("nothing is picked here")
     }
 

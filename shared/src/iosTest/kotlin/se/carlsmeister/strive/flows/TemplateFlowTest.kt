@@ -17,11 +17,9 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.boards.inEnglish
 import se.carlsmeister.strive.data.AppGraph
@@ -29,11 +27,8 @@ import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.Template
-import se.carlsmeister.strive.fixture.SampleData
-import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.about_named
-import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.already_open_body
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.clear_text
@@ -56,13 +51,11 @@ import strive.shared.generated.resources.save_as_template_body
 import strive.shared.generated.resources.start_empty
 import strive.shared.generated.resources.start_template
 import strive.shared.generated.resources.tab_plan
-import strive.shared.generated.resources.tab_you
 import strive.shared.generated.resources.template_saved
 import strive.shared.generated.resources.tile_rir
 import strive.shared.generated.resources.unsaved_question
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -73,65 +66,8 @@ class TemplateFlowTest {
     private suspend fun AppGraph.template(name: String) =
         templates.create(name, "", listOf(PlannedExercise(named(Bench).single().id, List(4) { PlannedSet() })))
 
-    /** Push A's card, and not the bar of the workout of the same name. */
-    private val PushA = hasText("Push A") and hasText("Chest · shoulders · triceps") and hasClickAction()
-
-    /** The app in English on 9 November, the sample data's day, with an empty log. */
-    private fun on9November(block: suspend ComposeUiTest.(AppGraph) -> Unit) = inEnglish {
-        flow { graph ->
-            try {
-                wallClock = object : Clock {
-                    override fun now() = SampleData.now
-                }
-                block(graph)
-            } finally {
-                wallClock = Clock.System
-            }
-        }
-    }
-
-    /** The app in English on Carl's sample data; [block] also gets the id of today's Push A, which is open. */
-    private fun sample(block: suspend ComposeUiTest.(AppGraph, Long) -> Unit) = on9November { graph -> block(graph, SampleData.load(graph)) }
-
-    /** Logs the one set of the open workout, which is on screen, and finishes it. */
-    private suspend fun ComposeUiTest.logAndFinish(graph: AppGraph) {
-        val set = graph.sessions.open().first()!!.exercises.single().sets.single()
-        graph.sessions.saveSet(set.copy(weight = 80.0, reps = 8, rir = 2, done = true))
-        see(hasText("1 of 1 sets", substring = true))
-        tap(Res.string.finish)
-    }
-
-    /** The edit of 2 November's Push A, scrolled to its end. */
-    private suspend fun ComposeUiTest.openPushAsEdit() {
-        tap(Res.string.tab_you)
-        tap(Res.string.all_activities)
-        tap(hasText("58 min", substring = true) and hasClickAction())
-        tap(Res.string.edit)
-        see(hasScrollToKeyAction())
-        toTheEditsEnd()
-    }
-
-    private fun ComposeUiTest.toTheEditsEnd() {
-        onNode(hasScrollToKeyAction()).performScrollToKey("end")
-        waitForIdle()
-    }
-
     /** The prompt's field while it holds [name]. */
     private fun naming(name: String) = hasSetTextAction() and hasText(name)
-
-    private suspend fun ComposeUiTest.openPreview() {
-        tap(Res.string.tab_plan)
-        tap(PushA)
-        see(button(getString(Res.string.start_template)))
-    }
-
-    /** Waits until [id] is the open workout, and proves that it is the only one: without it none is. */
-    private fun ComposeUiTest.onlyOpen(graph: AppGraph, id: Long) {
-        fun open() = runBlocking { graph.sessions.open().first()?.id }
-        waitFor { open() == id }
-        runBlocking { graph.sessions.discard(id) }
-        waitFor { open() == null }
-    }
 
     @Test
     fun planOffersAnEmptyWorkoutUntilThereIsATemplate() = flow { graph ->
@@ -147,11 +83,11 @@ class TemplateFlowTest {
         assertEquals(false, shows(empty))
     }
 
-    /** Each card is one node to a screen reader, so one matcher finds all its texts together. */
+    /** All of a card but its ⋯ is one node to a screen reader, so one matcher finds its texts together. */
     @Test
     fun aCardSaysWhatTheTemplateIs() = sample { graph, _ ->
         tap(Res.string.tab_plan)
-        see(PushA and hasText("5 exercises · about 30 min") and hasText("Last done Mon 2 Nov"))
+        see(PushACard and hasText("5 exercises · about 30 min") and hasText("Last done Mon 2 Nov"))
         graph.template("Bench day")
         see(hasText("Bench day") and hasText("Chest") and hasText("1 exercise · 4 sets") and hasText("Never done"))
     }
@@ -184,7 +120,7 @@ class TemplateFlowTest {
         assertEquals(graph.templates.all().first().first { it.name == "Push A" }.id, open.templateId)
         assertEquals(listOf("Bench Press BB", "Incline Press DB", "Lateral Raise DB", "Tricep Dips", "Tricep Pushdown"), open.exercises.map { it.name })
         tapIcon(Res.string.minimise)
-        see(PushA)
+        see(PushACard)
         waitFor { !shows(finish) }
         assertEquals(false, shows(start))
     }

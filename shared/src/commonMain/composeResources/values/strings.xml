@@ -28,6 +28,7 @@
     <string name="name_time">%1$s · %2$s</string>
     <string name="bubble_empty">Empty</string>
     <string name="bubble_empty_desc">Empty workout</string>
+    <string name="bubble_from_template">From template</string>
     <string name="start_run">Run</string>
     <string name="next_screen">Next screen</string>
     <string name="back">Back</string>
@@ -416,6 +417,7 @@
     <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d sets</item></plurals>
     <string name="about_minutes">about %1$d min</string>
     <string name="last_done">Last done %1$s</string>
+    <string name="last_done_desc">%1$s, last done %2$s</string>
     <string name="never_done">Never done</string>
     <string name="template_saved">Saved as template</string>
     <string name="exercise_library">Exercise library</string>
@@ -434,4 +436,32 @@
     <string name="save_as_template_body">It appears in Plan, under Templates.</string>
     <string name="copy_of">%1$s (copy)</string>
     <string name="rir_goal">goal %1$s</string>
+    <string name="options_for">Options for %1$s</string>
+    <string name="templates_options">Template options</string>
+    <string name="duplicate">Duplicate</string>
+    <string name="share">Share</string>
+    <string name="show_archived">Show archived</string>
+    <string name="template_archived">%1$s archived</string>
+    <string name="delete_template_body">Your history keeps every workout done from it.</string>
+    <string name="archived_templates">Archived templates</string>
+    <string name="archived_templates_note">Archived templates leave Plan and the Start sheet. Your history keeps their workouts.</string>
+    <string name="no_archived">No archived templates</string>
+    <string name="no_archived_line">Archive a template from its ⋯ to keep it out of Plan. Its workouts stay in your history.</string>
+    <string name="all_archived">All templates are archived</string>
+    <string name="all_archived_line">Open ⋯ and Show archived to restore one.</string>
+    <string name="share_superset">Superset, rest %1$s after the round:</string>
+    <string name="update_template_question">Update the template %1$s?</string>
+    <plurals name="workout_changed"><item quantity="one">This workout changed one thing.</item><item quantity="other">This workout changed %1$s things.</item></plurals>
+    <!-- 2 to 9; from ten the count is in digits. -->
+    <string-array name="number_words"><item>two</item><item>three</item><item>four</item><item>five</item><item>six</item><item>seven</item><item>eight</item><item>nine</item></string-array>
+    <string name="change_added">Added %1$s</string>
+    <string name="change_removed">Removed %1$s</string>
+    <string name="change_sets">Sets %1$d → %2$d on %3$s</string>
+    <string name="change_kinds">Set types on %1$s</string>
+    <string name="change_rest">Rest %1$s → %2$s on %3$s</string>
+    <string name="change_order">The order of the exercises</string>
+    <string name="change_supersets">The supersets</string>
+    <string name="weights_unchanged">Weights are not changed.</string>
+    <string name="keep_as_is">Keep as it is</string>
+    <string name="update">Update</string>
 </resources>

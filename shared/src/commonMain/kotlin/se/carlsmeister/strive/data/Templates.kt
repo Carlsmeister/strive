@@ -30,6 +30,15 @@ internal data class Template(
     val id: Long, val name: String, val note: String, val archived: Boolean, val exercises: List<TemplateExercise>, val lastDone: Long?,
 )
 
+/** The ids of the first exercise and the first set a workout opened with; the others follow in the template's order. */
+internal data class FirstRows(val exercise: Long, val set: Long)
+
+/**
+ * The Settings key for the id of the workout [Templates.start] started last and its [FirstRows]. Whoever lets a template be edited while its
+ * workout is open (#61) must handle it: the rows' places in the template no longer hold.
+ */
+internal const val OPENED_KEY = "workout_opened"
+
 internal interface Templates {
     /** Every template, archived ones too, newest first. */
     fun all(): Flow<List<Template>>
@@ -43,22 +52,36 @@ internal interface Templates {
 
     /** An open workout from the template, its sets as [openingSets] has them. Null, with nothing started, while a workout is open or once the template is gone. */
     suspend fun start(id: Long, now: Long): Long?
+
+    /** What [start] opened [workout] with. Null for one it did not start last, such as one from [Sessions.again]. */
+    suspend fun firstRows(workout: Long): FirstRows?
+
+    /** A new template called [name] with the note and exercises of this one, not archived even if this one is. Null once the template is gone. */
+    suspend fun duplicate(id: Long, name: String): Long?
+
+    /** Gives the template the exercises of [update]; its name, note and archiving stay. Nothing once the template is gone. */
+    suspend fun update(update: TemplateUpdate)
+
+    /** Hides the template from Plan and Start, or brings it back. */
+    suspend fun setArchived(id: Long, archived: Boolean)
+
+    /** Deletes the template for good. The workouts started from it keep their link to it and their own copies of its goals (ADR 0016). */
+    suspend fun delete(id: Long)
 }
 
 /** What a template keeps of the workout: every exercise not skipped that has a set. The time over a distance is a result, not a target. */
 internal fun Workout.planned(): List<PlannedExercise> {
     val kept = exercises.filter { !it.skipped && it.sets.isNotEmpty() }
-    return kept.zip(tidy(kept.map { Slot(it.id, it.superset) })) { e, slot ->
-        val countsReps = e.type.countsReps
-        val sets = e.sets.map { s ->
-            PlannedSet(
-                s.kind, (s.repGoal ?: s.reps?.let { it..it }).takeIf { countsReps }, s.rirGoal, s.weight.takeIf { !countsReps },
-                s.metres.takeIf { e.type == ExerciseType.Distance }, s.seconds.takeIf { e.type == ExerciseType.Time }, s.rest,
-            )
-        }
-        PlannedExercise(e.exerciseId, sets, e.cue, slot.group)
-    }
+    return kept.zip(tidy(kept.map { Slot(it.id, it.superset) })) { e, slot -> e.planned(slot.group) }
 }
+
+/** What a template keeps of the exercise, in [superset] there. */
+internal fun SessionExercise.planned(superset: Long?) = PlannedExercise(exerciseId, sets.map { it.planned(type) }, cue, superset)
+
+internal fun WorkoutSet.planned(type: ExerciseType) = PlannedSet(
+    kind, (repGoal ?: reps?.let { it..it }).takeIf { type.countsReps }, rirGoal, weight.takeIf { !type.countsReps },
+    metres.takeIf { type == ExerciseType.Distance }, seconds.takeIf { type == ExerciseType.Time }, rest,
+)
 
 /**
  * The sets a workout opens with for [plan] on an exercise of [type], given [last] time's; their ids are 0. The reps are last time's, even
@@ -104,7 +127,11 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
 
     private fun insert(name: String, note: String, exercises: List<PlannedExercise>): Long {
         queries.insertTemplate(name, note)
-        val template = lastId()
+        return lastId().also { fill(it, exercises) }
+    }
+
+    /** Writes [exercises] and their sets into [template], which has none. */
+    private fun fill(template: Long, exercises: List<PlannedExercise>) {
         exercises.forEachIndexed { i, e ->
             queries.insertExercise(template, e.exerciseId, i.toLong(), e.cue, e.superset, e.progression)
             val added = lastId()
@@ -115,7 +142,34 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
                 )
             }
         }
-        return template
+    }
+
+    private fun clear(template: Long) {
+        queries.deleteSetsOf(template)
+        queries.deleteExercisesOf(template)
+    }
+
+    override suspend fun duplicate(id: Long, name: String) = withContext(io) {
+        database.transactionWithResult { stored(id)?.let { t -> insert(name, t.note, t.exercises.map { it.plan }) } }
+    }
+
+    override suspend fun update(update: TemplateUpdate) = withContext(io) {
+        database.transaction {
+            if (stored(update.templateId) == null) return@transaction
+            clear(update.templateId)
+            fill(update.templateId, update.exercises)
+        }
+    }
+
+    override suspend fun setArchived(id: Long, archived: Boolean) = withContext(io) {
+        database.transaction { queries.setArchived(archived, id) }
+    }
+
+    override suspend fun delete(id: Long) = withContext(io) {
+        database.transaction {
+            clear(id)
+            queries.deleteTemplate(id)
+        }
     }
 
     override suspend fun start(id: Long, now: Long) = withContext(io) {
@@ -141,8 +195,15 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
                     )
                 }
             }
+            val firstSet = lastId() - template.exercises.sumOf { it.plan.sets.size } + 1
+            database.settingQueries.put(OPENED_KEY, "$workout ${added.firstOrNull() ?: 0} $firstSet")
             workout
         }
+    }
+
+    override suspend fun firstRows(workout: Long) = withContext(io) {
+        val ids = database.settingQueries.get(OPENED_KEY).executeAsOneOrNull().orEmpty().split(' ').mapNotNull { it.toLongOrNull() }
+        if (ids.firstOrNull() == workout) FirstRows(ids[1], ids[2]) else null
     }
 }
 

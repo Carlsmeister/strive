@@ -27,6 +27,7 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.SetKind
+import se.carlsmeister.strive.data.TemplateUpdate
 import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.flows.clickLabel
 import se.carlsmeister.strive.flows.weightLabel
@@ -127,9 +128,9 @@ class HistoryShotTest {
     ) { ShellBoard() }
 }
 
-/** Today's Push A, finished, on the summary alone, then [arrange]. */
+/** Today's Push A, finished, on the summary alone, then [arrange]. Done asks about [update], if there is one. */
 @OptIn(ExperimentalTestApi::class)
-private fun summaryBoard(id: String, waitFor: String, arrange: suspend ComposeUiTest.() -> Unit = {}) {
+internal fun summaryBoard(id: String, waitFor: String, update: TemplateUpdate? = null, arrange: suspend ComposeUiTest.() -> Unit = {}) {
     var finished by mutableStateOf<Long?>(null)
     boardShots(id, DarkModes, waitFor, arrange = { graph ->
         val today = today(graph).id
@@ -140,7 +141,7 @@ private fun summaryBoard(id: String, waitFor: String, arrange: suspend ComposeUi
     }) {
         finished?.let {
             Box(Modifier.padding(top = 54.dp)) {
-                SummaryScreen(it, PaddingValues(), after = true, parent = null, saves = rememberCoroutineScope(), onClose = {})
+                SummaryScreen(it, PaddingValues(), after = true, parent = null, saves = rememberCoroutineScope(), onClose = {}, update = update)
             }
         }
     }

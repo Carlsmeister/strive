@@ -133,6 +133,19 @@ class SampleDataTest {
         )
     }
 
+    @Test
+    fun helkroppIsArchivedAndLastDone14September() = runTest {
+        SampleData.load(graph)
+        SampleData.history(graph)
+        val others = graph.templates.all().first()
+        val id = SampleData.helkropp(graph)
+        val (helkropp, rest) = graph.templates.all().first().partition { it.id == id }
+        val t = helkropp.single()
+        assertEquals(listOf("Helkropp", true, LocalDate(2026, 9, 14)), listOf(t.name, t.archived, t.lastDone!!.at().date))
+        assertEquals(listOf("Squat BB", "Bench Press BB", "Seated Row Cable"), t.exercises.map { it.name })
+        assertEquals(others, rest)
+    }
+
     /** The board shots add the history to an app that is already on screen. */
     @Test
     fun templatesAlreadyShownGetTheirLastDoneFromTheHistory() = runTest {
