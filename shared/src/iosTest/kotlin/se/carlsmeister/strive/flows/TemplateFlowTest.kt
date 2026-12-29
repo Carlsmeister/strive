@@ -29,8 +29,6 @@ import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.Template
-import se.carlsmeister.strive.fixture.SampleData
-import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.about_named
 import strive.shared.generated.resources.all_activities
@@ -62,7 +60,6 @@ import strive.shared.generated.resources.tile_rir
 import strive.shared.generated.resources.unsaved_question
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -72,26 +69,6 @@ class TemplateFlowTest {
     /** A template of four sets of [Bench]. */
     private suspend fun AppGraph.template(name: String) =
         templates.create(name, "", listOf(PlannedExercise(named(Bench).single().id, List(4) { PlannedSet() })))
-
-    /** Push A's card, and not the bar of the workout of the same name. */
-    private val PushA = hasText("Push A") and hasText("Chest · shoulders · triceps") and hasClickAction()
-
-    /** The app in English on 9 November, the sample data's day, with an empty log. */
-    private fun on9November(block: suspend ComposeUiTest.(AppGraph) -> Unit) = inEnglish {
-        flow { graph ->
-            try {
-                wallClock = object : Clock {
-                    override fun now() = SampleData.now
-                }
-                block(graph)
-            } finally {
-                wallClock = Clock.System
-            }
-        }
-    }
-
-    /** The app in English on Carl's sample data; [block] also gets the id of today's Push A, which is open. */
-    private fun sample(block: suspend ComposeUiTest.(AppGraph, Long) -> Unit) = on9November { graph -> block(graph, SampleData.load(graph)) }
 
     /** Logs the one set of the open workout, which is on screen, and finishes it. */
     private suspend fun ComposeUiTest.logAndFinish(graph: AppGraph) {
@@ -119,12 +96,6 @@ class TemplateFlowTest {
     /** The prompt's field while it holds [name]. */
     private fun naming(name: String) = hasSetTextAction() and hasText(name)
 
-    private suspend fun ComposeUiTest.openPreview() {
-        tap(Res.string.tab_plan)
-        tap(PushA)
-        see(button(getString(Res.string.start_template)))
-    }
-
     /** Waits until [id] is the open workout, and proves that it is the only one: without it none is. */
     private fun ComposeUiTest.onlyOpen(graph: AppGraph, id: Long) {
         fun open() = runBlocking { graph.sessions.open().first()?.id }
@@ -147,11 +118,11 @@ class TemplateFlowTest {
         assertEquals(false, shows(empty))
     }
 
-    /** Each card is one node to a screen reader, so one matcher finds all its texts together. */
+    /** All of a card but its ⋯ is one node to a screen reader, so one matcher finds its texts together. */
     @Test
     fun aCardSaysWhatTheTemplateIs() = sample { graph, _ ->
         tap(Res.string.tab_plan)
-        see(PushA and hasText("5 exercises · about 30 min") and hasText("Last done Mon 2 Nov"))
+        see(PushACard and hasText("5 exercises · about 30 min") and hasText("Last done Mon 2 Nov"))
         graph.template("Bench day")
         see(hasText("Bench day") and hasText("Chest") and hasText("1 exercise · 4 sets") and hasText("Never done"))
     }
@@ -184,7 +155,7 @@ class TemplateFlowTest {
         assertEquals(graph.templates.all().first().first { it.name == "Push A" }.id, open.templateId)
         assertEquals(listOf("Bench Press BB", "Incline Press DB", "Lateral Raise DB", "Tricep Dips", "Tricep Pushdown"), open.exercises.map { it.name })
         tapIcon(Res.string.minimise)
-        see(PushA)
+        see(PushACard)
         waitFor { !shows(finish) }
         assertEquals(false, shows(start))
     }

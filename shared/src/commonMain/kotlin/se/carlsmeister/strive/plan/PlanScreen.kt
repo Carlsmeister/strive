@@ -1,5 +1,7 @@
 package se.carlsmeister.strive.plan
 
+import androidx.compose.animation.core.EaseOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -40,20 +44,28 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.map
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.data.Template
+import se.carlsmeister.strive.data.WeightUnit
+import se.carlsmeister.strive.data.defaultUnit
 import se.carlsmeister.strive.library.muscleNames
+import se.carlsmeister.strive.theme.Motion
 import se.carlsmeister.strive.theme.StriveIcons
 import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.ui.ActionButton
 import se.carlsmeister.strive.ui.EmptyState
+import se.carlsmeister.strive.ui.GlassMenu
 import se.carlsmeister.strive.ui.LargeTitle
 import se.carlsmeister.strive.ui.ListBlock
 import se.carlsmeister.strive.ui.ListRow
+import se.carlsmeister.strive.ui.MenuRow
 import se.carlsmeister.strive.ui.NavBar
+import se.carlsmeister.strive.ui.RoundButton
+import se.carlsmeister.strive.ui.RoundKind
 import se.carlsmeister.strive.ui.RowTone
 import se.carlsmeister.strive.ui.css
 import se.carlsmeister.strive.ui.panel
@@ -76,32 +88,44 @@ import strive.shared.generated.resources.never_done
 import strive.shared.generated.resources.no_templates
 import strive.shared.generated.resources.no_templates_line
 import strive.shared.generated.resources.set_count
+import strive.shared.generated.resources.show_archived
 import strive.shared.generated.resources.start_empty
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.templates
+import strive.shared.generated.resources.templates_options
 
-/** Plan's root (PL-01): the templates in a row you swipe, or the first-use card, then the library. The week and the programme come with #47. */
+/**
+ * Plan's root (PL-01): the templates in a row you swipe, or the first-use card, then the library. The week and the programme come with #47.
+ * What a template's ⋯ writes runs in [saves], which outlives the screen.
+ */
 @Composable
-internal fun PlanScreen(padding: PaddingValues, onTemplate: (Long) -> Unit, onStartWorkout: () -> Unit, onLibrary: () -> Unit) {
+internal fun PlanScreen(padding: PaddingValues, saves: CoroutineScope, onTemplate: (Long) -> Unit, onStartWorkout: () -> Unit, onLibrary: () -> Unit,
+                        onArchived: () -> Unit) {
     val graph = LocalAppGraph.current
     // Null until the first read, so nothing flashes and the saved scroll position is not spent on an empty page.
-    val templates by remember { graph.templates.all().map { all -> all.filterNot { it.archived } } }.collectAsState(null)
+    val templates by remember { graph.templates.all() }.collectAsState(null)
     val exercises by remember { graph.exercises.library().map { all -> all.count { !it.archived } } }.collectAsState(null)
     val rest by remember { graph.settings.get(REST_KEY).map(::defaultRest) }.collectAsState(null)
+    val unit by remember { graph.settings.defaultUnit() }.collectAsState(null)
     val toast by graph.toasts.shown.collectAsState()
     val space = StriveTheme.spacing
     Box(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-        val shown = templates
+        val all = templates
         val count = exercises
-        val default = rest
-        if (shown != null && count != null && default != null) Page(shown, count, default, padding, onTemplate, onStartWorkout, onLibrary)
-        ToastOverlay(toast.takeIf { it is WorkoutToast.TemplateSaved }, bottom = padding.calculateBottomPadding() + space.s8, onUndo = {})
+        val defaultRest = rest
+        val defaultUnit = unit
+        if (all != null && count != null && defaultRest != null && defaultUnit != null)
+            Page(all, count, defaultRest, defaultUnit, padding, saves, onTemplate, onStartWorkout, onLibrary, onArchived)
+        ToastOverlay(toast.takeIf { it is WorkoutToast.TemplateSaved || it is WorkoutToast.Archived },
+            bottom = padding.calculateBottomPadding() + space.s8, graph.toasts::undo)
     }
 }
 
+/** What scrolls; [all] holds the archived templates too. */
 @Composable
-private fun Page(templates: List<Template>, exercises: Int, rest: Int, padding: PaddingValues, onTemplate: (Long) -> Unit, onStartWorkout: () -> Unit,
-                 onLibrary: () -> Unit) {
+private fun Page(all: List<Template>, exercises: Int, rest: Int, unit: WeightUnit, padding: PaddingValues, saves: CoroutineScope,
+                 onTemplate: (Long) -> Unit, onStartWorkout: () -> Unit, onLibrary: () -> Unit, onArchived: () -> Unit) {
+    val templates = all.filterNot { it.archived }
     val space = StriveTheme.spacing
     val side = Modifier.padding(horizontal = space.s16)
     val scroll = rememberScrollState()
@@ -113,9 +137,12 @@ private fun Page(templates: List<Template>, exercises: Int, rest: Int, padding: 
         Arrangement.spacedBy(space.s16),
     ) {
         LargeTitle(stringResource(Res.string.tab_plan), side.onSizeChanged { titleHeight = it.height })
-        Text(stringResource(Res.string.templates), side.padding(horizontal = space.s4).semantics { heading() },
-            color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall.css())
-        if (templates.isEmpty()) NoTemplates(onStartWorkout, side) else TemplateRow(templates, rest, onTemplate)
+        Row(side.fillMaxWidth().padding(horizontal = space.s4), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(stringResource(Res.string.templates), Modifier.semantics { heading() },
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.titleSmall.css())
+            if (all.isNotEmpty()) TemplatesOptions(archived = all.size - templates.size, onArchived)
+        }
+        if (templates.isEmpty()) NoTemplates(onStartWorkout, side) else TemplateRow(templates, rest, unit, saves, onTemplate)
         ListBlock(
             listOf(
                 {
@@ -144,10 +171,28 @@ private fun NoTemplates(onStartWorkout: () -> Unit, modifier: Modifier) = EmptyS
     modifier.background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.large),
 ) { ActionButton(stringResource(Res.string.start_empty), onStartWorkout, Modifier.fillMaxWidth()) }
 
-/** `.tcar`: the cards, each as tall as the tallest; back at its start when the newest template is another than the last one seen. */
+/** The heading's ⋯ and its menu (PL-02-templates). Laid out as 24 dp: the board's margins of -10 px let the 44 dp target hang over. */
 @Composable
-private fun TemplateRow(templates: List<Template>, rest: Int, onTemplate: (Long) -> Unit) {
+private fun TemplatesOptions(archived: Int, onArchived: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(Modifier.size(24.dp).requiredSize(StriveTheme.sizes.touch)) {
+        RoundButton(StriveIcons.More, stringResource(Res.string.templates_options), { open = true }, kind = RoundKind.Plain, iconSize = 20.dp)
+        // The padding takes the panel back from the button's overhang to the page's margin, where the board has it.
+        GlassMenu(open, { open = false }, Modifier.padding(end = 6.dp).width(230.dp)) {
+            MenuRow(stringResource(Res.string.show_archived), { open = false; onArchived() }, tail = if (archived > 0) "$archived" else null,
+                lead = StriveIcons.Archive)
+        }
+    }
+}
+
+/**
+ * `.tcar`: the cards, each as tall as the tallest; back at its start when the newest template is another than the last one seen. A card that
+ * leaves fades and the others close the gap (`motion.json`, PL-03), at once under Reduce Motion.
+ */
+@Composable
+private fun TemplateRow(templates: List<Template>, rest: Int, unit: WeightUnit, saves: CoroutineScope, onTemplate: (Long) -> Unit) {
     val space = StriveTheme.spacing
+    val reduceMotion = StriveTheme.reduceMotion
     val density = LocalDensity.current
     val row = rememberLazyListState()
     val newest = templates.first().id
@@ -160,16 +205,18 @@ private fun TemplateRow(templates: List<Template>, rest: Int, onTemplate: (Long)
     // A lazy row cannot ask its cards for their height, so they are measured as they come; another text size or list starts over.
     var tallest by remember(templates, density) { mutableIntStateOf(0) }
     LazyRow(state = row, contentPadding = PaddingValues(horizontal = space.s16), horizontalArrangement = Arrangement.spacedBy(space.s12)) {
-        items(templates) { t ->
-            TemplateCard(t, rest, Modifier.fillParentMaxWidth(.72f).onSizeChanged { tallest = maxOf(tallest, it.height) }
+        items(templates, key = { it.id }) { t ->
+            val moves = if (reduceMotion) Modifier.animateItem(placementSpec = null, fadeOutSpec = null)
+                else Modifier.animateItem(placementSpec = tween(350, easing = EaseOut), fadeOutSpec = Motion.fade())
+            TemplateCard(t, rest, unit, saves, moves.fillParentMaxWidth(.72f).onSizeChanged { tallest = maxOf(tallest, it.height) }
                 .heightIn(min = with(density) { tallest.toDp() })) { onTemplate(t.id) }
         }
     }
 }
 
-/** `.tcard`, one button to a screen reader. */
+/** `.tcard`, two buttons to a screen reader: the card, read as one, and its ⋯. */
 @Composable
-private fun TemplateCard(t: Template, rest: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun TemplateCard(t: Template, rest: Int, unit: WeightUnit, saves: CoroutineScope, modifier: Modifier, onClick: () -> Unit) {
     val space = StriveTheme.spacing
     val type = MaterialTheme.typography
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
@@ -181,7 +228,10 @@ private fun TemplateCard(t: Template, rest: Int, modifier: Modifier, onClick: ()
             .padding(start = space.s16, top = space.s16, end = space.s8, bottom = space.s16),
         Arrangement.spacedBy(space.s4),
     ) {
-        Text(t.name, style = type.headlineSmall.css(), fontWeight = FontWeight(600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(t.name, Modifier.weight(1f), style = type.headlineSmall.css(), fontWeight = FontWeight(600), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            TemplateOptions(t, rest, unit, saves)
+        }
         Text(muscleNames(t.muscles, " · "), color = grey, style = type.bodyMedium.css(), maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             stringResource(

@@ -5,6 +5,7 @@ import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.Template
+import se.carlsmeister.strive.data.TemplateExercise
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.workout.groups
 
@@ -56,6 +57,36 @@ internal inline fun templateName(name: String, untitled: String, day: String, ta
     val own = if (name == untitled) "$name $day" else name
     return if (own in taken) copy(own) else own
 }
+
+/** The name a copy of [name] gets: [copy]'s, again and again until no template has it. */
+internal inline fun copyName(name: String, taken: Set<String>, copy: (String) -> String): String {
+    var own = copy(name)
+    while (own in taken) own = copy(own)
+    return own
+}
+
+/** The rest after a round of the superset [block]: its last exercise's first set's, as in the workout, else [default]. */
+internal fun roundRest(block: List<TemplateExercise>, default: Int): Int =
+    block.lastOrNull { it.plan.sets.isNotEmpty() }?.plan?.sets?.first()?.rest ?: default
+
+/**
+ * The template as the text Share hands over (PL-03-share): its name and [muscles], a line for each exercise with its [targets], which say its
+ * rest only outside a superset, and its note. [superset] heads a superset with its round's rest. Inline, as [templateName] is.
+ */
+internal inline fun Template.shareText(
+    muscles: String, superset: (Int) -> String, defaultRest: Int, targets: (TemplateExercise, rests: Boolean) -> String,
+): String = buildList {
+    add("$name — ${muscles.lowercase()}")
+    for (block in groups(exercises) { it.plan.superset }) {
+        val alone = block.size == 1
+        if (!alone) add(superset(roundRest(block, defaultRest)))
+        block.forEachIndexed { n, e ->
+            val aims = targets(e, alone)
+            add((if (alone) "" else "${'A' + n} ") + e.name + if (aims.isEmpty()) "" else ": $aims")
+        }
+    }
+    if (note.isNotBlank()) add(note)
+}.joinToString("\n")
 
 /** The mean of the RIR goals over the working sets that have both a goal and a logged RIR, low and high; null without any. */
 internal fun rirGoal(w: Workout): ClosedRange<Double>? {

@@ -47,7 +47,9 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
      * writes the removal.
      */
     internal var toastHoldMillis = 4_000L
-    internal val toasts = WorkoutToasts(scope, sessions::removeExercise) { holdFor(it, toastHoldMillis, screenReaderRunning()) }
+    internal val toasts = WorkoutToasts(scope, sessions::removeExercise, { templates.setArchived(it, false) }) {
+        holdFor(it, toastHoldMillis, screenReaderRunning())
+    }
 
     /** The running rest: it outlives the workout screen when the workout is minimised (Q19), and the app being killed. */
     internal val resting = Resting(scope, sessions, settings, toasts.hidden, alerts)

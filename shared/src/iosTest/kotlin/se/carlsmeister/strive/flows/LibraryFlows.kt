@@ -26,11 +26,15 @@ import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import se.carlsmeister.strive.App
+import se.carlsmeister.strive.FileExchange
+import se.carlsmeister.strive.LocalFiles
 import se.carlsmeister.strive.boards.clearLeftOverLanguage
+import se.carlsmeister.strive.boards.inEnglish
 import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.memoryDriver
 import se.carlsmeister.strive.data.stop
+import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.theme.LocalTextScale
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
@@ -40,20 +44,22 @@ import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.save
+import strive.shared.generated.resources.start_template
 import strive.shared.generated.resources.tab_plan
 import strive.shared.generated.resources.tab_start
 import kotlin.time.Clock
 
-// What the flows through the library, the picker and the exercise form share (#60).
+// What the flows through the library, the picker and the exercise form (#60) and through templates (#44) share.
 
 internal const val Bench = "Bench Press BB"
 
 /**
  * The app with an empty log, once the library is seeded, on a screen of [size] whose lowest [keyboard] px the keyboard covers, with the
- * phone's text size at [fontScale].
+ * phone's text size at [fontScale]. What it shares goes to [files]; without them it has no Export and no Share.
  */
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class, InternalComposeUiApi::class)
-internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboard: Int = 0, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
+internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboard: Int = 0, files: FileExchange? = null,
+                  block: suspend ComposeUiTest.(AppGraph) -> Unit) {
     check(wallClock === Clock.System) { "a test left the clock pinned" }
     clearLeftOverLanguage()
     val graph = AppGraph(memoryDriver())
@@ -63,13 +69,44 @@ internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboa
             override val ime = PlatformInsets(bottom = keyboard)
         }
         runInternalSkikoComposeUiTest(size.width.toInt(), size.height.toInt(), Density(3f), windowInsets = insets) {
-            setContent { CompositionLocalProvider(LocalTextScale provides fontScale) { App(graph) } }
+            setContent { CompositionLocalProvider(LocalTextScale provides fontScale, LocalFiles provides files) { App(graph) } }
             waitFor { graph.library().isNotEmpty() }
             block(graph)
         }
     } finally {
         runBlocking { graph.stop() }
     }
+}
+
+/** The app in English on 9 November, the sample data's day, with an empty log. */
+@OptIn(ExperimentalTestApi::class)
+internal fun on9November(files: FileExchange? = null, block: suspend ComposeUiTest.(AppGraph) -> Unit) = inEnglish {
+    flow(files = files) { graph ->
+        try {
+            wallClock = object : Clock {
+                override fun now() = SampleData.now
+            }
+            block(graph)
+        } finally {
+            wallClock = Clock.System
+        }
+    }
+}
+
+/** The app in English on Carl's sample data; [block] also gets the id of today's Push A, which is open. */
+@OptIn(ExperimentalTestApi::class)
+internal fun sample(files: FileExchange? = null, block: suspend ComposeUiTest.(AppGraph, Long) -> Unit) =
+    on9November(files) { graph -> block(graph, SampleData.load(graph)) }
+
+/** Push A's card on Plan, and not the bar of the workout of the same name. */
+internal val PushACard = hasText("Push A") and hasText("Chest · shoulders · triceps") and hasClickAction()
+
+/** Push A's preview, from its card. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.openPreview() {
+    tap(Res.string.tab_plan)
+    tap(PushACard)
+    see(button(getString(Res.string.start_template)))
 }
 
 internal fun AppGraph.library(): List<Exercise> = runBlocking { exercises.library().first() }

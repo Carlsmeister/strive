@@ -36,7 +36,7 @@ class WorkoutToastsTest {
         sessions.saveSet(bench.sets.single().copy(weight = 80.0, reps = 8, done = true))
         sessions.addSet(bench.id)
         sessions.saveSet(sessions.open().first()!!.exercises.first().sets[1].copy(done = true))
-        return Setup(sessions, WorkoutToasts(backgroundScope, sessions::removeExercise, hold), bench.id, pull.id)
+        return Setup(sessions, WorkoutToasts(backgroundScope, sessions::removeExercise, hold = hold), bench.id, pull.id)
     }
 
     private suspend fun TestScope.names(s: Setup): List<String> {
@@ -178,6 +178,30 @@ class WorkoutToastsTest {
         advanceTimeBy(4_001)
         assertNull(s.toasts.shown.value)
         assertEquals(4_000, holdFor(removed, 4_000, screenReader = false))
+    }
+
+    @Test
+    fun undoBringsAnArchivedTemplateBackOnce() = runTest {
+        val restored = mutableListOf<Long>()
+        val toasts = WorkoutToasts(backgroundScope, {}, { restored += it }) { 4_000 }
+        toasts.show(WorkoutToast.Archived("Push A", 7))
+        toasts.undo()
+        toasts.undo()
+        runCurrent()
+        assertEquals(listOf(7L), restored)
+        assertNull(toasts.shown.value)
+    }
+
+    @Test
+    fun anArchivedTemplateStaysArchivedWhenTheToastEnds() = runTest {
+        val restored = mutableListOf<Long>()
+        val toasts = WorkoutToasts(backgroundScope, {}, { restored += it }) { 4_000 }
+        toasts.show(WorkoutToast.Archived("Push A", 7))
+        advanceTimeBy(4_001)
+        assertNull(toasts.shown.value)
+        toasts.undo()
+        runCurrent()
+        assertEquals(emptyList(), restored)
     }
 
     @Test

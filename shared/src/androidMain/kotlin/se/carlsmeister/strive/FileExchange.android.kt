@@ -36,6 +36,10 @@ internal actual fun rememberFileExchange(host: AppHost): FileExchange {
         object : FileExchange {
             override fun share(name: String, bytes: ByteArray, onShared: (() -> Unit)?) = context.share(name, bytes, onShared)
 
+            override fun shareText(text: String) = context.startActivity(
+                Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null),
+            )
+
             // Every type: `.db` has no registered one.
             override fun pick() = picker.launch(arrayOf("*/*"))
         }

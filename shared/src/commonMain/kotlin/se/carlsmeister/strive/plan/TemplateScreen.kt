@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
@@ -111,14 +112,15 @@ import strive.shared.generated.resources.tile_sets
 
 /**
  * The template [id] before a workout from it (PL-04): what it trains, its note, and what each exercise aims at. [onStart] starts the workout
- * and leaves the preview, or gives the workout already open, which [onOpenWorkout] goes to. It runs in [starts], which outlives the screen:
- * cut off by X after its write, it would leave a workout open that never showed. Edit and ⋯ come with #61 and part 2.
+ * and leaves the preview, or gives the workout already open, which [onOpenWorkout] goes to. It runs in [saves], which outlives the screen:
+ * cut off by X after its write, it would leave a workout open that never showed. What ⋯ writes runs there too. Edit comes with #61.
  */
 @Composable
-internal fun TemplateScreen(id: Long, padding: PaddingValues, starts: CoroutineScope, onClose: () -> Unit, onStart: suspend () -> Workout?,
+internal fun TemplateScreen(id: Long, padding: PaddingValues, saves: CoroutineScope, onClose: () -> Unit, onStart: suspend () -> Workout?,
                             onOpenWorkout: () -> Unit) {
     val graph = LocalAppGraph.current
-    val template by remember(id) { graph.templates.byId(id) }.collectAsState(null)
+    // Deleted from ⋯, the template stays on screen as it was while the preview slides away.
+    val template by remember(id) { graph.templates.byId(id).filterNotNull() }.collectAsState(null)
     val rest by remember { graph.settings.get(REST_KEY).map(::defaultRest) }.collectAsState(null)
     val unit by remember { graph.settings.defaultUnit() }.collectAsState(null)
     val space = StriveTheme.spacing
@@ -136,11 +138,15 @@ internal fun TemplateScreen(id: Long, padding: PaddingValues, starts: CoroutineS
     Box(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalGlassSource provides haze) {
         // Its own background inside the source, as on the open workout, or the foot's glass would show the page sharp.
         Column(Modifier.fillMaxSize().hazeSource(haze).background(background).padding(top = padding.calculateTopPadding())) {
-            NavBar(if (titleGone) template?.name.orEmpty() else "", close = stringResource(Res.string.close), onBack = onClose, glassed = scroll.canScrollBackward)
             // The page waits for all it draws, so nothing flashes.
-            val t = template ?: return@Column
-            val defaultRest = rest ?: return@Column
-            val defaultUnit = unit ?: return@Column
+            val t = template
+            val defaultRest = rest
+            val defaultUnit = unit
+            val ready = t != null && defaultRest != null && defaultUnit != null
+            NavBar(if (titleGone) t?.name.orEmpty() else "", close = stringResource(Res.string.close), onBack = onClose, glassed = scroll.canScrollBackward) {
+                if (ready) TemplateOptions(t, defaultRest, defaultUnit, saves, onClose)
+            }
+            if (!ready) return@Column
             Column(
                 Modifier.fillMaxSize().verticalScroll(scroll).padding(start = space.s16, top = space.s8, end = space.s16, bottom = footHeight + space.s24),
                 Arrangement.spacedBy(space.s16),
@@ -152,7 +158,7 @@ internal fun TemplateScreen(id: Long, padding: PaddingValues, starts: CoroutineS
         ) {
             Box(Modifier.fillMaxWidth().height(StriveTheme.borders.hairline).background(StriveTheme.glass.edge))
             ActionButton(
-                stringResource(Res.string.start_template), { starts.launch { onStart()?.let { alreadyOpen = it.name } } },
+                stringResource(Res.string.start_template), { saves.launch { onStart()?.let { alreadyOpen = it.name } } },
                 Modifier.fillMaxWidth().padding(start = space.s16, top = space.s12, end = space.s16, bottom = maxOf(padding.calculateBottomPadding(), space.s12)),
                 ActionKind.Filled,
             )
@@ -209,8 +215,7 @@ private fun Page(t: Template, defaultRest: Int, defaultUnit: WeightUnit, title: 
             if (block.size == 1) ExerciseRow(block[0], defaultUnit, rests = true, onAbout) {
                 Text("${i + 1}", color = grey, style = type.titleMedium.css())
             } else {
-                // A round rests as its last exercise's set does, as in the workout.
-                val round = block.lastOrNull { it.plan.sets.isNotEmpty() }?.plan?.sets?.first()?.rest ?: defaultRest
+                val round = roundRest(block, defaultRest)
                 SupersetLabel(
                     stringResource(Res.string.name_time, stringResource(Res.string.superset_none), stringResource(Res.string.rest_after_round, clock(round.toLong()))),
                     Modifier.padding(start = space.s4, top = space.s4, end = space.s4),
@@ -248,9 +253,10 @@ private fun ExerciseRow(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boo
 /**
  * [targetLine] in words: "+10 kg · 2 × 8–12 @ 2 · set 2 to failure · rest 1:30". What the exercise's type does not record is left out, as it is
  * when the workout starts, since the type can change after the template was made. The rest only when it [rests] by itself, so not in a superset.
+ * [separator] stands between the parts.
  */
 @Composable
-private fun targets(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boolean): AnnotatedString {
+internal fun targets(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boolean, separator: String = " · "): AnnotatedString {
     val swedish = Locale.current.language == "sv"
     val line = targetLine(e.plan.sets)
     fun range(from: String, to: String) = if (from == to) from else "$from–$to"
@@ -278,7 +284,7 @@ private fun targets(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boolean
     return buildAnnotatedString {
         fun part(text: String?, word: String = "", color: Color = Color.Unspecified) {
             if (text.isNullOrEmpty()) return
-            if (length > 0) append(" · ")
+            if (length > 0) append(separator)
             val at = length + text.indexOf(word)
             append(text)
             if (word.isNotEmpty()) addStyle(SpanStyle(color = color), at, at + word.length)

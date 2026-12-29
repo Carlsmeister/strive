@@ -434,4 +434,16 @@
     <string name="save_as_template_body">Den hamnar i Plan, under Mallar.</string>
     <string name="copy_of">%1$s (kopia)</string>
     <string name="rir_goal">mål %1$s</string>
+    <string name="options_for">Alternativ för %1$s</string>
+    <string name="templates_options">Alternativ för mallar</string>
+    <string name="duplicate">Duplicera</string>
+    <string name="share">Dela</string>
+    <string name="show_archived">Visa arkiverade</string>
+    <string name="template_archived">%1$s arkiverad</string>
+    <string name="delete_template_body">Historiken behåller alla pass du har gjort från den.</string>
+    <string name="archived_templates">Arkiverade mallar</string>
+    <string name="archived_templates_note">Arkiverade mallar syns inte i Plan eller under Start. Historiken behåller deras pass.</string>
+    <string name="no_archived">Inga arkiverade mallar</string>
+    <string name="no_archived_line">Arkivera en mall från dess ⋯ så syns den inte i Plan. Dess pass finns kvar i historiken.</string>
+    <string name="share_superset">Superset, vila %1$s efter varvet:</string>
 </resources>

@@ -1,10 +1,13 @@
 package se.carlsmeister.strive.plan
 
 import se.carlsmeister.strive.data.ExerciseType
+import se.carlsmeister.strive.data.Muscle
 import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.data.SessionExercise
 import se.carlsmeister.strive.data.SetKind
+import se.carlsmeister.strive.data.Template
+import se.carlsmeister.strive.data.TemplateExercise
 import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.data.WorkoutSet
 import se.carlsmeister.strive.fixture.SampleData
@@ -61,6 +64,37 @@ class PlanLogicTest {
         assertEquals("Push A (copy)", suggested("Push A", "Push A"))
         assertEquals("Push A", suggested("Push A", "Pull A"))
         assertEquals("Workout 9 Nov (copy)", suggested("Workout", "Workout 9 Nov"))
+    }
+
+    @Test
+    fun aCopysNameIsNotTaken() {
+        fun copied(vararg taken: String) = copyName("Push A", taken.toSet()) { "$it (copy)" }
+        assertEquals("Push A (copy)", copied("Push A"))
+        assertEquals("Push A (copy) (copy)", copied("Push A", "Push A (copy)"))
+        assertEquals("Push A (copy) (copy) (copy)", copied("Push A", "Push A (copy)", "Push A (copy) (copy)"))
+    }
+
+    @Test
+    fun aSharedTemplateReadsAsText() {
+        val sample = SampleData.templates.first()
+        val pushA = Template(
+            1, sample.name, sample.note, archived = false,
+            sample.exercises.map { (name, plan) -> TemplateExercise(plan, name, ExerciseType.WeightReps, Muscle.Chest, null) }, lastDone = null,
+        )
+        fun shared(t: Template) = t.shareText("Chest, shoulders, triceps", { "Round $it:" }, defaultRest = 120) { e, rests ->
+            if (e.name == "Tricep Dips") "" else if (rests) "aims, rest" else "aims"
+        }.lines()
+        val lines = listOf(
+            "Push A — chest, shoulders, triceps",
+            "Bench Press BB: aims, rest",
+            "Round 90:",
+            "A Incline Press DB: aims",
+            "B Lateral Raise DB: aims",
+            "Tricep Dips",
+            "Tricep Pushdown: aims, rest",
+        )
+        assertEquals(lines + "Kontrollerad nedfirning, två sekunder.", shared(pushA))
+        assertEquals(lines, shared(pushA.copy(note = "")))
     }
 
     private fun exercise(vararg sets: WorkoutSet, skipped: Boolean = false) =

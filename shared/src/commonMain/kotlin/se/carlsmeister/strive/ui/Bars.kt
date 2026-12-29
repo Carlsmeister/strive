@@ -45,7 +45,7 @@ import strive.shared.generated.resources.workout_options
 
 /**
  * `.nav`, a pushed screen's bar: [back] (a teal chevron and the parent's name) on the left, the title centred on the bar, [actions]
- * ([NavText], a [BarButton] or plain [RoundButton]s) on the right, 4 dp apart. [glassed], once content runs under it: thick glass over
+ * ([NavText], a [BarButton], a [MorePill] or plain [RoundButton]s) on the right, 4 dp apart. [glassed], once content runs under it: thick glass over
  * a hairline. An edit has [cancel] in back's place (WO-25), a preview an X that reads [close] (PL-04).
  */
 @Composable

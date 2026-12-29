@@ -66,6 +66,7 @@ private fun at(month: Int, day: Int, hour: Int) = LocalDateTime(2026, month, day
 
 private object NoFiles : FileExchange {
     override fun share(name: String, bytes: ByteArray, onShared: (() -> Unit)?) = error("nothing is shared here")
+    override fun shareText(text: String) = error("no text is shared here")
     override fun pick() = error("nothing is picked here")
 }
 

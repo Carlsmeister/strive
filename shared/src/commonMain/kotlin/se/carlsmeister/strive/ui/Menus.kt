@@ -150,7 +150,8 @@ internal fun TextStyle.css() = copy(fontFeatureSettings = null)
 /**
  * `.mrow`: [text] left, a 20 dp [icon] or a [tail] right. [danger] is `.mrow.danger`, in error. A non-null [checked] adds `.lead`'s
  * 20 dp column holding an 18 dp `Check` (`ic-check s18`) at its start in primary when true; [back] is a submenu's back row
- * (`.mrow.lead.back`), in label-large and primary, as `.back` colours it, with an 18 dp `ChevL` in that column.
+ * (`.mrow.lead.back`), in label-large and primary, as `.back` colours it, with an 18 dp `ChevL` in that column. [lead] is a glyph of the
+ * row's own there, 18 dp in the row's ink (PL-03-menu).
  * [tailBadge] draws the tail as a set's badge, 32 by 24 in 600 13 (WO-13-menu). [line] is a grey `small` under the text (EX-05-mark).
  * It presses as a list row does: surface-container-highest, no scale.
  */
@@ -166,6 +167,7 @@ internal fun MenuRow(
     back: Boolean = false,
     tailBadge: Boolean = false,
     line: String? = null,
+    lead: ImageVector? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -173,7 +175,7 @@ internal fun MenuRow(
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val ink = if (danger) colors.error else if (back) colors.primary else colors.onSurface
-    val lead = checked != null || back
+    val leading = checked != null || back || lead != null
     // A border is whole device pixels, as Chrome draws the board's: 0.5 dp is 1 px at 3x, where a 0.5 dp layout rounds to 2.
     val hairline = with(LocalDensity.current) { StriveTheme.borders.hairline.toPx().toInt().coerceAtLeast(1).toDp() }
     Box(Modifier.layoutId(LINE).fillMaxWidth().height(hairline).background(colors.outlineVariant))
@@ -182,13 +184,14 @@ internal fun MenuRow(
             .clickable(source, indication = null, enabled = LocalMenuLive.current, role = Role.Button, onClick = onClick)
             .then(if (checked != null) Modifier.semantics { selected = checked } else Modifier)
             .background(if (pressed) colors.surfaceContainerHighest else Color.Transparent)
-            .heightIn(min = StriveTheme.sizes.touch).padding(start = if (lead) space.s12 else space.s16, end = space.s16, top = 11.dp, bottom = 11.dp),
+            .heightIn(min = StriveTheme.sizes.touch).padding(start = if (leading) space.s12 else space.s16, end = space.s16, top = 11.dp, bottom = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (lead) {
+        if (leading) {
             Box(Modifier.size(20.dp), contentAlignment = Alignment.CenterStart) {
                 when {
+                    lead != null -> Icon(lead, null, Modifier.size(18.dp), tint = ink)
                     back -> Icon(StriveIcons.ChevL, null, Modifier.size(18.dp), tint = ink)
                     checked == true -> Icon(StriveIcons.Check, null, Modifier.size(18.dp), tint = colors.primary)
                 }

@@ -93,6 +93,7 @@ import se.carlsmeister.strive.data.LocalAppGraph
 import se.carlsmeister.strive.export.ExportScreen
 import se.carlsmeister.strive.library.ExerciseScreen
 import se.carlsmeister.strive.library.LibraryScreen
+import se.carlsmeister.strive.plan.ArchivedScreen
 import se.carlsmeister.strive.plan.PlanScreen
 import se.carlsmeister.strive.plan.TemplateScreen
 import se.carlsmeister.strive.theme.StriveTheme
@@ -151,6 +152,7 @@ private data class TemplatePreview(val id: Long) : Route
 private sealed interface Screen
 private data class Stub(val tab: Tab, val depth: Int) : Screen
 private data object Library : Screen
+private data object ArchivedTemplates : Screen
 private data class ExerciseDetail(val id: Long) : Screen
 private data object History : Screen
 private data class SessionDetail(val id: Long) : Screen
@@ -337,7 +339,7 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                     is TemplatePreview -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
                             fun close() { if (root.last() == route) root.pop() }
-                            TemplateScreen(route.id, safe, starts = scope, onClose = ::close, onStart = { startTemplate(route) },
+                            TemplateScreen(route.id, safe, saves = scope, onClose = ::close, onStart = { startTemplate(route) },
                                 onOpenWorkout = { close(); showWorkout() })
                         }
                     }
@@ -418,9 +420,11 @@ private fun TabsScreen(
                             val padding = PaddingValues(top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding(), bottom = stackHeight + gap)
                             when (screen) {
                                 Stub(Tab.Food, 1) -> FoodScreen(padding)
-                                // The library is pushed once, however fast the taps come.
-                                Stub(Tab.Plan, 1) -> PlanScreen(padding, onTemplate, onStartWorkout = onStartWorkout,
-                                    onLibrary = { if (stack.last() == screen) stack += Library })
+                                // The library and the archived templates are pushed once, however fast the taps come.
+                                Stub(Tab.Plan, 1) -> PlanScreen(padding, saves = scope, onTemplate, onStartWorkout = onStartWorkout,
+                                    onLibrary = { if (stack.last() == screen) stack += Library },
+                                    onArchived = { if (stack.last() == screen) stack += ArchivedTemplates })
+                                ArchivedTemplates -> ArchivedScreen(padding, stringResource(Res.string.tab_plan), saves = scope, onBack = { stack.pop() })
                                 is Stub -> {
                                     val title = stringResource(screen.tab.title)
                                     fun named(depth: Int) = if (depth == 1) title else "$title $depth"
