@@ -66,6 +66,9 @@ insertSet:
 INSERT INTO template_set(template_exercise_id, position, kind, reps_min, reps_max, rir_min, rir_max, weight, metres, seconds, rest_seconds)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
+setText:
+UPDATE template SET name = ?, note = ? WHERE id = ?;
+
 setArchived:
 UPDATE template SET archived = ? WHERE id = ?;
 

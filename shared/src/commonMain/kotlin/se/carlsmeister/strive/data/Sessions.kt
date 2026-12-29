@@ -187,6 +187,9 @@ internal interface Sessions {
      */
     fun previous(sessionId: Long): Flow<Map<Long, List<WorkoutSet>>>
 
+    /** Last time's sets of [exerciseIds] as [previous] has them for an open workout, without one. */
+    fun lastSets(exerciseIds: List<Long>): Flow<Map<Long, List<WorkoutSet>>>
+
     /** Every exercise's [Performance] by its id; one without a logged working set in a finished workout is missing. An edit's copy does not count. */
     fun performances(): Flow<Map<Long, Performance>>
 
@@ -313,6 +316,9 @@ internal class SqlSessions(
 
     override fun previous(sessionId: Long) =
         queries.lastTime(sessionId).asFlow().mapToList(io).map { rows -> rows.groupBy({ it.first }, { it.second }) }
+
+    override fun lastSets(exerciseIds: List<Long>) =
+        queries.lastSetsOf(exerciseIds, ::lastTimeSet).asFlow().mapToList(io).map { rows -> rows.groupBy({ it.first }, { it.second }) }
 
     override fun performances() = queries.performances { exerciseId, workouts, endedAt, id, weight, reps, seconds, metres, rir, done, kind, rest ->
         val set = WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
@@ -570,9 +576,12 @@ private class Row(
 )
 
 /** Last time's sets, each with its exercise's id, as [Sessions.previous] has them. */
-internal fun SessionQueries.lastTime(sessionId: Long) = previousSets(sessionId) { exerciseId, id, weight, reps, seconds, metres, rir, done, kind, rest ->
-    exerciseId to WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
-}
+internal fun SessionQueries.lastTime(sessionId: Long) = previousSets(sessionId, ::lastTimeSet)
+
+@Suppress("LongParameterList")
+private fun lastTimeSet(
+    exerciseId: Long, id: Long, weight: Double?, reps: Long?, seconds: Long?, metres: Double?, rir: Long?, done: Boolean, kind: String, rest: Long?,
+) = exerciseId to WorkoutSet(id, weight, reps?.toInt(), seconds?.toInt(), metres, rir?.toInt(), done, SetKind.of(kind), rest?.toInt())
 
 internal fun range(min: Long?, max: Long?) = if (min == null || max == null) null else min.toInt()..max.toInt()
 
