@@ -321,7 +321,7 @@ class WorkoutShotTest {
 
     /** Exercise details from Bench Press BB's ⋯: EX-05 in a full sheet over WO-02-s2, its name in the head with Done. */
     @Test
-    fun ex05SheetInDarkAndDarkHc() = workoutBoard("EX-05-sheet", waitFor = "Records") {
+    fun ex05SheetInDarkAndDarkHc() = workoutBoard("EX-05-sheet", waitFor = "No illustration yet.") {
         exerciseMenu("Bench Press BB")
         onNode(hasText(getString(Res.string.exercise_details))).performClick()
         waitForIdle()

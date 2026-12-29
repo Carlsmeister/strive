@@ -607,7 +607,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Source:** #17 Q34, choices 11 (L1), 12b (R1); decisions 36, 37; #41; catalogue: library list.
 - **Built:** `library/LibraryScreen.kt`, `library/LibraryRows.kt`, `library/LibraryFilter.kt` (#60, parts 1 and 2),
   with +, the sort menu and last performance. Part 2 was shot and compared with its boards in the simulator on
-  2026-12-28. It has not yet run on a phone. An archived exercise is found only by searching. Every row has the
+  2026-12-28. It ran on Carl's iPhone 13 Pro Max on 2026-12-28. An archived exercise is found only by searching. Every row has the
   muscle glyph: the illustrations wait for #40.
 
 **EX-02 · Library filter sheet**
@@ -618,7 +618,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** nothing ticked; Dumbbells ticked; No ticked.
 - **Source:** #17 Q34, choice 12b.
 - **Built:** `library/LibraryScreen.kt` (FilterSheet), to its boards (#60, part 2), shot and compared in the simulator
-  on 2026-12-28. Not yet run on a phone.
+  on 2026-12-28. It ran on Carl's iPhone 13 Pro Max on 2026-12-28.
 
 **EX-03 · Exercise picker (Add exercises)**
 - **Purpose:** add several exercises to a workout or template at once.
@@ -627,8 +627,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** none ticked; one ticked (Superset needs two); three ticked; searching while picking.
 - **Source:** #17 Q35, choice 11; commit 35c2956.
 - **Built:** `library/LibraryScreen.kt` (pick mode), with New and its "Created by you" (#60, part 1), and the rows, the
-  search and the glass bar to the boards (part 2), shot and compared in the simulator on 2026-12-28. Part 2 has not yet
-  run on a phone. The illustrations wait for #40. From a template: not built (#61).
+  search and the glass bar to the boards (part 2), shot and compared in the simulator on 2026-12-28.
+  It ran on Carl's iPhone 13 Pro Max on 2026-12-28. The illustrations wait for #40. From a template: not built (#61).
 
 **EX-04 · Swap exercise**
 - **Purpose:** swap a busy machine for an alternative mid-workout.
@@ -638,7 +638,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** with alternatives; none.
 - **Source:** #17 Q8, Q15; commit 5226124.
 - **Built:** `library/LibraryScreen.kt` (swapFor), to its boards (#60, part 2), shot and compared in the simulator on
-  2026-12-28. Not yet run on a phone. The illustrations wait for #40.
+  2026-12-28. It ran on Carl's iPhone 13 Pro Max on 2026-12-28. The illustrations wait for #40.
 
 **EX-05 · Exercise detail · About**
 - **Purpose:** how to do it and how the exercise is set up.
@@ -649,10 +649,11 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
   primary and secondary muscles, equipment, the sticky note, and the settings (type, per side, step,
   bar, unit).
 - **States:** as a screen from the library; as a sheet from the workout (O-02); no illustration yet
-  (text first); mark menu open; each mark.
+  (the drawn figure first, not the text); mark menu open; each mark.
 - **Source:** #17 Q32, Q36 (changed), choice 10 (X1) and its settled points; decisions 30, 31; #41.
-- **Built:** `library/ExerciseScreen.kt` (About, MarkRow); also a sheet from the workout (WO-09's Exercise details,
-  `ui/Dialogs.kt` HeaderSheet). About's content to the board is #60.
+- **Built:** `library/ExerciseScreen.kt` and `library/MuscleFigure.kt`, to its boards (#60, part 3) but for the
+  illustration, which waits for #40; also a sheet from the workout (WO-09's Exercise details, `ui/Dialogs.kt`
+  HeaderSheet). Shot and compared with its boards in the simulator on 2026-12-28. Not yet run on a phone.
 
 **EX-06 · Exercise detail · History**
 - **Purpose:** every workout with this exercise.
@@ -700,7 +701,8 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **States:** a used exercise; an unused one (Delete shown); archived.
 - **Source:** #17 Q35, choice 12.
 - **Built:** partly (#60, part 1, ADR 0015): `library/ExerciseForm.kt`, and Restore in `library/ExerciseScreen.kt`
-  (ArchivedCard). Merge data is not built.
+  (ArchivedCard). The archived exercise's page is built to its board too (part 3), and was shot and compared with it in
+  the simulator on 2026-12-28. That page has not yet run on a phone. Merge data is not built.
 
 **EX-11 · Merge data**
 - **Purpose:** fold a duplicate into the kept exercise.

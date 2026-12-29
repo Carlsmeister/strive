@@ -17,6 +17,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runInternalSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -33,8 +34,14 @@ import se.carlsmeister.strive.data.stop
 import se.carlsmeister.strive.theme.LocalTextScale
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
+import strive.shared.generated.resources.bubble_empty_desc
+import strive.shared.generated.resources.edit
+import strive.shared.generated.resources.exercise_options
+import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.library
+import strive.shared.generated.resources.save
 import strive.shared.generated.resources.tab_plan
+import strive.shared.generated.resources.tab_start
 import kotlin.time.Clock
 
 // What the flows through the library, the picker and the exercise form share (#60).
@@ -104,7 +111,7 @@ internal suspend fun ComposeUiTest.pick(option: StringResource) {
     waitFor { !shows(hasTestTag("glass-menu")) }
 }
 
-/** Types into the library's search field, the only field once no form is open. */
+/** Types into the search field on screen, once it is the only text field. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.search(query: String) {
     waitFor { onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 1 }
@@ -117,4 +124,28 @@ internal suspend fun ComposeUiTest.openLibrary() {
     tap(Res.string.tab_plan)
     tap(Res.string.library)
     see(button(Bench))
+}
+
+/** From the exercise's page, or its sheet over a workout, to its form. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.openEdit() {
+    tapIcon(Res.string.exercise_options)
+    tap(inMenu(Res.string.edit))
+    see(hasText(getString(Res.string.save)))
+}
+
+/** Taps a row that may lie below the form's fold. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.tapBelow(text: StringResource) {
+    val row = button(getString(text))
+    see(row)
+    onNode(row).performScrollTo()
+    tap(row)
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.startWorkout() {
+    tapIcon(Res.string.tab_start)
+    tapIcon(Res.string.bubble_empty_desc)
+    see(hasText(getString(Res.string.finish)))
 }
