@@ -88,7 +88,7 @@ PRs #49–#54; the round-two canvas https://claude.ai/artifact/6hPecJvYLJcGA7Wk3
 - **Source:** #17 Q46, choice 14c (N4), tokens `motion-stagger`, `state-veil-opacity`; sketch
   choice 14c; components catalogue "Start bubbles".
 - **Built:** partly: `ui/StartBubbles.kt` (StartBubbles) with Empty, From template and Run, or Continue, wired in `App.kt`. From
-  template (#44, part 2) shows only when there is a template to start; it was shot in the simulator on 2026-12-29 and has not yet run on a phone. Not built:
+  template (#44, part 2) shows only when there is a template to start; flow tests tapped it in the simulator on 2026-12-29, it is in no shot, and it has not yet run on a phone. Not built:
   today's bubble (#71) and Create template (#61).
 
 **SH-04 · Start › From template**

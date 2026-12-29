@@ -62,8 +62,8 @@ templates.
   from it keep their link. The id of an exercise or a set in a template does not last past an update.
 - **What a workout changed is found at Finish and never stored.** It is held while the summary shows, so an
   app killed there never asks. Each exercise and set is matched to the template by its place: the start
-  stores the workout's first two row ids in Settings (`OPENED_KEY`), and the other rows follow in the
-  template's order. That holds while the template is unchanged, so #61 must handle the key if it lets a
+  stores the workout's id and the row ids of its first exercise and its first set in Settings (`OPENED_KEY`),
+  and the other rows follow in the template's order. That holds while the template is unchanged, so #61 must handle the key if it lets a
   template be edited while its workout is open.
 - **Not built:** the editor (#61), and the step in weight from one time to the next (#45), which
   `template_exercise.progression` is for.
