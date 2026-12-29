@@ -315,8 +315,15 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 // Pushed once, however fast the taps come: a second picker would stay open under the first (#92).
                                 onAddExercises = { id -> if (root.last() == ActiveWorkout) root += PickExercises(id) },
                                 onSwap = { e -> if (root.last() == ActiveWorkout) root += SwapExercise(e.id, e.exerciseId) },
-                                // Not over the tabs, when the workout was minimised while the finish was written: Done could not leave it.
-                                onFinished = { id, update -> if (root.last() == ActiveWorkout) root[root.lastIndex] = Finished(id, update) },
+                                // While the finish was written, a picker or swap can have opened over the workout: it closes, as its pick would go
+                                // into a finished workout. Minimised meanwhile, or finished by a double tap's first, the workout is not in the
+                                // stack, and nothing opens.
+                                onFinished = { id, update ->
+                                    if (ActiveWorkout in root) {
+                                        while (root.last() != ActiveWorkout) root.pop()
+                                        root[root.lastIndex] = Finished(id, update)
+                                    }
+                                },
                             )
                         }
                     }
