@@ -26,6 +26,7 @@ import se.carlsmeister.strive.data.AppGraph
 import se.carlsmeister.strive.data.Finish
 import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
+import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.workout.WorkoutToast
 import se.carlsmeister.strive.workout.now
@@ -63,8 +64,13 @@ import strive.shared.generated.resources.undo
 import strive.shared.generated.resources.update
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 
-/** What a template's ⋯ does (#44, PL-03), the archived list (PL-07) and From template under Start (SH-04), through the real screens. */
+/**
+ * What a template's ⋯ does (#44, PL-03), the archived list (PL-07), From template under Start (SH-04) and the question after a workout that
+ * changed its template (WO-22), through the real screens.
+ */
 @OptIn(ExperimentalTestApi::class)
 class TemplateActionFlowTest {
     private suspend fun ComposeUiTest.openOptions(template: String) = tap(hasContentDescription(getString(Res.string.options_for, template)))
@@ -201,9 +207,9 @@ class TemplateActionFlowTest {
         block(graph)
     }
 
-    /** The template Bench day, of one set at 60 kg. */
-    private suspend fun AppGraph.benchDay() =
-        templates.create("Bench day", "", listOf(PlannedExercise(named(Bench).single().id, listOf(PlannedSet(weight = 60.0)))))
+    /** The template Bench day, of [sets]: one at 60 kg unless told otherwise. */
+    private suspend fun AppGraph.benchDay(vararg sets: PlannedSet = arrayOf(PlannedSet(weight = 60.0))) =
+        templates.create("Bench day", "", listOf(PlannedExercise(named(Bench).single().id, sets.toList())))
 
     /** Taps [bubble], then [spot] six times while the bubbles and the grid swap places, which takes 350 ms. */
     private fun ComposeUiTest.tapThenKeepTapping(bubble: SemanticsNodeInteraction, spot: Offset) {
@@ -329,9 +335,9 @@ class TemplateActionFlowTest {
         see(hasText("Update the template Push A?"))
     }
 
-    /** Bench day started and opened from its bar. */
-    private suspend fun ComposeUiTest.openBenchDay(graph: AppGraph) {
-        graph.templates.start(graph.benchDay(), now())
+    /** Bench day, of [sets], started and opened from its bar. */
+    private suspend fun ComposeUiTest.openBenchDay(graph: AppGraph, vararg sets: PlannedSet = arrayOf(PlannedSet(weight = 60.0))) {
+        graph.templates.start(graph.benchDay(*sets), now())
         openTheWorkout()
     }
 
@@ -355,11 +361,44 @@ class TemplateActionFlowTest {
 
     @Test
     fun keepAsItIsLeavesTheTemplate() = sample { graph, _ ->
-        finishChangedPushA(graph)
         val before = graph.pushA()
+        finishChangedPushA(graph)
         tap(Res.string.keep_as_is)
         seeTheTabs()
-        assertEquals(before, graph.pushA())
+        // Long enough for a wrong write to have landed.
+        val kept = TimeSource.Monotonic.markNow()
+        waitFor { kept.elapsedNow() > 200.milliseconds }
+        // The finish itself moves when the template was last done.
+        assertEquals(before.exercises, graph.pushA().exercises)
+    }
+
+    /** Done is tapped again while the summary is on its way out. */
+    @Test
+    fun anAnsweredQuestionIsNotAskedAgain() = sample { graph, _ ->
+        finishChangedPushA(graph)
+        val question = hasText("Update the template Push A?")
+        val done = onNode(button(getString(Res.string.done)))
+        mainClock.autoAdvance = false
+        onNode(button(getString(Res.string.keep_as_is))).performClick()
+        mainClock.advanceTimeBy(32)
+        assertEquals(false, shows(question))
+        done.performClick()
+        mainClock.advanceTimeBy(32)
+        done.assertExists() // still leaving, so the tap came in time
+        assertEquals(false, shows(question))
+        mainClock.autoAdvance = true
+        seeTheTabs()
+    }
+
+    @Test
+    fun aTapBesideTheQuestionLeavesItForTheNextDone() = sample { graph, _ ->
+        finishChangedPushA(graph)
+        val question = hasText("Update the template Push A?")
+        onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(centerX, 60f)) }
+        waitFor { !shows(question) }
+        assertEquals(true, shows(hasText(getString(Res.string.nailed_it))))
+        tap(Res.string.done)
+        see(question)
     }
 
     @Test
@@ -370,7 +409,18 @@ class TemplateActionFlowTest {
         seeTheTabs()
     }
 
-    /** The system's back asks as Done does; a tap beside the question leaves the summary, and Done asks again. */
+    /** The finish drops the warm-up that was not logged, which a second finish must not take for one removed. */
+    @Test
+    fun aDoubleTapOnFinishAsksNothing() = on9November { graph ->
+        openBenchDay(graph, PlannedSet(SetKind.Warmup), PlannedSet(weight = 60.0))
+        graph.sessions.saveSet(graph.sessions.open().first()!!.exercises.single().sets.last().copy(reps = 8, done = true))
+        see(hasText("1 of 1 sets", substring = true))
+        onNode(button(getString(Res.string.finish))).performTouchInput { click(); click() }
+        tap(Res.string.done)
+        seeTheTabs()
+    }
+
+    /** The system's back. */
     @Test
     fun backAsksToo() {
         val back = DirectNavigationEventInput()
@@ -379,17 +429,10 @@ class TemplateActionFlowTest {
                 openBenchDay(graph)
                 graph.sessions.setRestAll(graph.sessions.open().first()!!.exercises.single().id, 45)
                 logAndFinish(graph)
-                val headline = hasText(getString(Res.string.nailed_it))
-                val question = hasText("Update the template Bench day?")
-                see(headline)
+                see(hasText(getString(Res.string.nailed_it)))
                 runOnIdle { back.backCompleted() }
-                see(question)
+                see(hasText("Update the template Bench day?"))
                 assertEquals(true, shows(hasText("This workout changed one thing.")))
-                onAllNodes(isRoot()).onLast().performTouchInput { click(Offset(centerX, 60f)) }
-                waitFor { !shows(question) }
-                assertEquals(true, shows(headline))
-                tap(Res.string.done)
-                see(question)
             }
         }
     }

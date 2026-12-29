@@ -179,14 +179,17 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
     val source = if (after) Modifier.hazeSource(haze).background(MaterialTheme.colorScheme.background) else Modifier
     val focus = LocalFocusManager.current
     var asking by remember { mutableStateOf(false) }
+    // The screen is still there while it slides away after an answer, and then Done and back must not ask again.
+    var answered by remember { mutableStateOf(false) }
+    val question = update.takeUnless { answered }
     fun ask() { focus.clearFocus(); asking = true }
     // Added after the navigation's own handler, so it is asked first.
-    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = update != null, onBackCompleted = ::ask)
+    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = question != null, onBackCompleted = ::ask)
     // Return adds a line to the note, so a tap outside it closes the keyboard.
     // A segment, a tappable row or a button consumes its tap, so each clears the focus itself.
     Column(Modifier.fillMaxSize().then(source).pointerInput(Unit) { detectTapGestures { focus.clearFocus() } }.padding(top = padding.calculateTopPadding())) {
         NavBar(if (after || scrolled) workout?.name.orEmpty() else "", back = parent, onBack = onClose, glassed = scrolled) {
-            if (after) BarButton(stringResource(Res.string.done), if (update != null) ::ask else onClose, filled = true) else NavText(stringResource(Res.string.edit), onEdit)
+            if (after) BarButton(stringResource(Res.string.done), if (question != null) ::ask else onClose, filled = true) else NavText(stringResource(Res.string.edit), onEdit)
         }
         val w = workout ?: return@Column
         val last = previous ?: return@Column
@@ -206,10 +209,10 @@ internal fun SummaryScreen(id: Long, padding: PaddingValues, after: Boolean, par
         correcting?.let { CorrectTime(w, it, scope) { correcting = null } }
         if (naming) SaveTemplatePrompt(w, onSave = { name -> naming = false; saves.launch { graph.templates.save(w, name); onSaved() } },
             onDismiss = { naming = false })
-        if (asking && update != null) UpdateTemplatePrompt(
-            update,
-            onUpdate = { asking = false; saves.launch { graph.templates.update(update) }; onClose() },
-            onKeep = { asking = false; onClose() },
+        if (asking && question != null) UpdateTemplatePrompt(
+            question,
+            onUpdate = { answered = true; saves.launch { graph.templates.update(question) }; onClose() },
+            onKeep = { answered = true; onClose() },
             onDismiss = { asking = false },
         )
     }

@@ -315,7 +315,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 // Pushed once, however fast the taps come: a second picker would stay open under the first (#92).
                                 onAddExercises = { id -> if (root.last() == ActiveWorkout) root += PickExercises(id) },
                                 onSwap = { e -> if (root.last() == ActiveWorkout) root += SwapExercise(e.id, e.exerciseId) },
-                                onFinished = { id, update -> root[root.lastIndex] = Finished(id, update) },
+                                // Not over the tabs, when the workout was minimised while the finish was written: Done could not leave it.
+                                onFinished = { id, update -> if (root.last() == ActiveWorkout) root[root.lastIndex] = Finished(id, update) },
                             )
                         }
                     }
