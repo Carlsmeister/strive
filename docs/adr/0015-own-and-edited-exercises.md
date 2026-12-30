@@ -1,6 +1,6 @@
 # 0015. Own and edited exercises: the seed's name as the key
 
-- Status: accepted
+- Status: accepted; its rule for step, bar and unit is superseded by [ADR 0017](0017-own-step-and-bar.md)
 - Date: 2026-12-26
 - Issue: #60
 
