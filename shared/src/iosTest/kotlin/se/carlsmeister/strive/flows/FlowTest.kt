@@ -2142,14 +2142,16 @@ class FlowTest {
     }
 
     @Test
-    fun underReduceMotionTheBubblesAppearInPlace() = flow(reduceMotion = true) { assertTrue(bubbleMovesAfterTheTap() == 0f) }
+    fun underReduceMotionTheBubblesAppearInPlace() = flow(withATemplate(), reduceMotion = true) { assertTrue(bubbleMovesAfterTheTap() == 0f) }
 
     @Test
-    fun theBubblesSpringUpFromStart() = flow { assertTrue(bubbleMovesAfterTheTap() > 0f) }
+    fun theBubblesSpringUpFromStart() = flow(withATemplate()) { assertTrue(bubbleMovesAfterTheTap() > 0f) }
+
+    /** A log with a template before the app reads it, so that Start has three bubbles from the first: a fourth would come and move them. */
+    private fun withATemplate() = AppGraph(memoryDriver()).also { runBlocking { it.templates.create("Push A", "", emptyList()) } }
 
     /** How far the Empty workout and Run bubbles move between 16 ms after Start's tap and settling: the larger, in px. */
     private suspend fun Flow.bubbleMovesAfterTheTap(): Float {
-        graph.templates.create("Push A", "", emptyList()) // or Create comes among them once the templates are read, and moves them too
         test.mainClock.autoAdvance = false
         test.onNode(hasContentDescription(s(Res.string.tab_start))).performClick()
         test.mainClock.advanceTimeBy(16)
@@ -2166,8 +2168,7 @@ class FlowTest {
      */
     @Test
     fun moStartFramesInDarkAndDarkHc() = inEnglish {
-        for ((highContrast, mode) in listOf(false to "dark", true to "dark-hc")) flow(dark = true, highContrast = highContrast) {
-            graph.templates.create("Push A", "", emptyList()) // the board's three bubbles: without a template there are four
+        for ((highContrast, mode) in listOf(false to "dark", true to "dark-hc")) flow(withATemplate(), dark = true, highContrast = highContrast) {
             test.mainClock.autoAdvance = false
             test.onNode(hasContentDescription(s(Res.string.tab_start))).performClick()
             test.savePng(BOARD_SHOTS, "MO-start-0-$mode")

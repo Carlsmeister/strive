@@ -30,6 +30,7 @@ import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.workout.WorkoutToast
 import se.carlsmeister.strive.workout.now
+import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.all_archived
@@ -64,6 +65,7 @@ import strive.shared.generated.resources.undo
 import strive.shared.generated.resources.update
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -196,13 +198,23 @@ class TemplateActionFlowTest {
         assertEquals(listOf(text), texts)
     }
 
-    /** Start on the sample's templates, with every workout but today's behind them. */
-    private fun fromStart(block: suspend ComposeUiTest.(AppGraph) -> Unit) = sample { graph, today ->
-        SampleData.history(graph)
-        graph.sessions.discard(today)
-        tapIcon(Res.string.tab_start)
-        see(hasContentDescription(getString(Res.string.bubble_from_template)))
-        block(graph)
+    /**
+     * Start on the sample's templates, with every workout but today's behind them. They are there before the app is, or Start could offer to
+     * create one first and then move its bubbles.
+     */
+    private fun fromStart(block: suspend ComposeUiTest.(AppGraph) -> Unit) = inEnglish {
+        try {
+            flow(seed = { graph ->
+                graph.sessions.discard(SampleData.load(graph))
+                SampleData.history(graph)
+            }) { graph ->
+                tapIcon(Res.string.tab_start)
+                see(hasContentDescription(getString(Res.string.bubble_from_template)))
+                block(graph)
+            }
+        } finally {
+            wallClock = Clock.System // the sample pins it
+        }
     }
 
     /** The template Bench day, of [sets]: one at 60 kg unless told otherwise. */

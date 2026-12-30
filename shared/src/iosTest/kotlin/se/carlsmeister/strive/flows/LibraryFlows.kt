@@ -66,12 +66,12 @@ internal const val Bench = "Bench Press BB"
 /**
  * The app with an empty log, once the library is seeded, on a screen of [size] whose lowest [keyboard] px the keyboard covers, with the
  * phone's text size at [fontScale]. What it shares goes to [files]; without them it has no Export and no Share. [back] sends the system's back,
- * and [opening] set to true is a tap on the rest's notification.
+ * and [opening] set to true is a tap on the rest's notification. What [seed] writes is there before the app's first read.
  */
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class, InternalComposeUiApi::class)
 internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboard: Int = 0, files: FileExchange? = null,
                   back: DirectNavigationEventInput? = null, opening: MutableState<Boolean> = mutableStateOf(false),
-                  block: suspend ComposeUiTest.(AppGraph) -> Unit) {
+                  seed: suspend (AppGraph) -> Unit = {}, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
     check(wallClock === Clock.System) { "a test left the clock pinned" }
     clearLeftOverLanguage()
     val graph = AppGraph(memoryDriver())
@@ -81,6 +81,7 @@ internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboa
             override val ime = PlatformInsets(bottom = keyboard)
         }
         runInternalSkikoComposeUiTest(size.width.toInt(), size.height.toInt(), Density(3f), windowInsets = insets) {
+            seed(graph)
             setContent {
                 if (back != null) {
                     val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher

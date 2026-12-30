@@ -226,10 +226,10 @@ class TemplateEditorFlowTest {
             tapBelow(old)
             tap(Res.string.delete)
             val start = button(getString(Res.string.start_template))
-            waitFor { !shows(start) && !shows(PushACard) && graph.templates().none { it.name == "Push A" } }
+            val row = hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange)
+            waitFor { !shows(start) && shows(row) && !shows(PushACard) && graph.templates().none { it.name == "Push A" } }
             opens(new) {
-                onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
-                    .performScrollToIndex(graph.templates().count { !it.archived })
+                onNode(row).performScrollToIndex(graph.templates().count { !it.archived })
                 tap(Res.string.new_template)
             }
         }
@@ -379,7 +379,9 @@ class TemplateEditorFlowTest {
     @Test
     fun aSecondTapWhereDoneWasOpensNoEditor() = on9November { graph ->
         tap(Res.string.tab_plan)
-        val plus = onNode(hasContentDescription(getString(Res.string.new_template))).fetchSemanticsNode().boundsInRoot
+        val new = hasContentDescription(getString(Res.string.new_template))
+        see(new)
+        val plus = onNode(new).fetchSemanticsNode().boundsInRoot
         tapIcon(Res.string.new_template)
         build("Axlar", Overhead)
         val done = onNode(button(getString(Res.string.done)))
