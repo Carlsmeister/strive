@@ -80,8 +80,8 @@ private fun StriveDatabase.benchPress(muscle: String = "chest", type: String = "
     exerciseQueries.insertSeed("Bench Press BB", "", muscle, "", "Horisontell press", "Skivstång", type, false, 2.5, 20.0, "strength", "", "", "", "")
 
 /**
- * A version-5 file, by [downgradeTo], with seed 2, one finished workout, "Old", on Bench Press BB, and that exercise's step and
- * Squat BB's bar changed as the settings sheet did before version 10.
+ * A version-5 file, by [downgradeTo], with today's exercises stored as seed 2, one finished workout, "Old", on Bench Press BB, and that
+ * exercise's step and Squat BB's bar changed as the settings sheet did before version 10.
  */
 internal suspend fun olderLog(): ByteArray = fileOf { driver ->
     val database = StriveDatabase(driver)

@@ -395,14 +395,18 @@ class OwnExercisesTest {
     /** An app killed between a seed's transaction and the write of its number takes the same seed again. */
     @Test
     fun aReleaseRunAgainChangesNothing() = runTest {
-        seed(4, "1. Old.", "Bench Press BB")
+        val names = arrayOf("Bench Press BB", "Squat BB")
+        seed(4, "1. Old.", *names)
         driver.execute(null, "UPDATE exercise SET step = 1.25, edited = 1", 0)
-        seed(5, "1. Old.", "Bench Press BB")
+        driver.execute(null, "UPDATE exercise SET pattern = 'Annat' WHERE name = 'Squat BB'", 0)
+        seed(5, "1. Old.", *names)
+        // Bench Press BB is released; Squat BB stays edited, so each repeat compares it again.
+        assertEquals(listOf(false to true, true to false), rows().sortedBy { it.name }.map { it.edited to it.own_step })
         exercises.setSettings(named("Bench Press BB").id, 1.25, 15.0, null)
         val before = rows()
         for (stored in listOf("4", "no number")) {
             settings.put(SEED_VERSION, stored)
-            seed(5, "1. Old.", "Bench Press BB")
+            seed(5, "1. Old.", *names)
             assertEquals(before, rows())
             assertEquals("5", settings.get(SEED_VERSION).first())
         }
