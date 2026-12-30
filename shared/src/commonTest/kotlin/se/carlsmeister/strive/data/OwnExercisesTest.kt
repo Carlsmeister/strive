@@ -5,6 +5,7 @@ import kotlinx.coroutines.test.runTest
 import se.carlsmeister.strive.db.StriveDatabase
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -42,9 +43,13 @@ class OwnExercisesTest {
         return workout
     }
 
-    private suspend fun seed(version: Int, steps: String, vararg names: String, step: Double? = 2.5, bar: Double? = 20.0) = seedExercises(
+    /** The exercise named [broken] has a muscle the app does not know. */
+    private suspend fun seed(
+        version: Int, steps: String, vararg names: String, step: Double? = 2.5, bar: Double? = 20.0, broken: String? = null,
+    ) = seedExercises(
         names.joinToString(",", "[", "]") {
-            """{"name": "$it", "primary_muscle": "chest", "secondary_muscles": [], "pattern": "Horisontell press", "equipment": "Skivstång",
+            """{"name": "$it", "primary_muscle": "${if (it == broken) "neck" else "chest"}", "secondary_muscles": [],
+                "pattern": "Horisontell press", "equipment": "Skivstång",
                 "type": "weight_reps", "per_side": false, "step": $step, "bar": $bar, "category": "strength",
                 "steps_en": "$steps", "tips_en": "Tip.", "steps_sv": "$steps", "tips_sv": "Tips."}"""
         },
@@ -53,6 +58,9 @@ class OwnExercisesTest {
 
     /** What a seed correction can reach of [id], and its unit. */
     private suspend fun seeded(id: Long) = read(id).let { listOf(it.stepsEn, it.step, it.bar, it.unit) }
+
+    /** The whole library as it is stored, with `edited` and the own step and bar flags. */
+    private fun rows() = database.exerciseQueries.library().executeAsList()
 
     @Test
     fun aCreatedExerciseReadsBackAsItWasFilledIn() = runTest {
@@ -346,14 +354,18 @@ class OwnExercisesTest {
     /** Until version 10 a changed step, bar or unit set edited too, so such a row is written here by hand. */
     @Test
     fun anExerciseEditedBeforeTheSplitKeepsWhatCarlChanged() = runTest {
-        val names = arrayOf("Bench Press BB", "Incline Press BB", "Squat BB", "Deadlift BB")
+        val names = arrayOf("Bench Press BB", "Incline Press BB", "Squat BB", "Deadlift BB", "Row BB", "Overhead Press BB")
         seed(4, "1. Old.", *names)
-        val (bench, incline, squat, deadlift) = names.map { named(it).id }
+        val ids = names.map { named(it).id }
+        val (bench, incline, squat, deadlift) = ids
+        val (row, overhead) = ids.drop(4)
         fun edit(id: Long, change: String) = driver.execute(null, "UPDATE exercise SET $change, edited = 1 WHERE id = $id", 0)
         edit(bench, "step = 1.25")
         edit(incline, "bar = NULL, unit = 'kg'")
         edit(squat, "step = 1.25, pattern = 'Annat'")
         edit(deadlift, "name = 'Marklyft'")
+        edit(row, "step = 1.25, bar = NULL, archived = 1")
+        edit(overhead, "bar = 45, unit = 'lb'")
         val before = exercises.library().first()
         seed(5, "1. Old.", *names)
         assertEquals(before, exercises.library().first())
@@ -363,6 +375,37 @@ class OwnExercisesTest {
         assertEquals(listOf("1. New.", 5.0, null, WeightUnit.Kg), seeded(incline))
         assertEquals(listOf("1. Old.", 1.25, 20.0, null), seeded(squat))
         assertEquals(listOf("1. Old.", 2.5, 20.0, null), seeded(deadlift))
+        assertEquals(listOf("1. New.", 1.25, null, null), seeded(row))
+        assertTrue(read(row).archived)
+        assertEquals(listOf("1. New.", 2.5, 45.0, WeightUnit.Lb), seeded(overhead))
+    }
+
+    @Test
+    fun aSeedThatFailsHalfWayLeavesEveryExerciseAsItWas() = runTest {
+        val names = arrayOf("Bench Press BB", "Squat BB")
+        seed(4, "1. Old.", *names)
+        driver.execute(null, "UPDATE exercise SET edited = 1", 0)
+        driver.execute(null, "UPDATE exercise SET step = 1.25 WHERE name = 'Bench Press BB'", 0)
+        val before = rows()
+        assertFailsWith<NoSuchElementException> { seed(5, "1. Old.", *names, broken = "Squat BB") }
+        assertEquals(before, rows())
+        assertEquals("4", settings.get(SEED_VERSION).first())
+    }
+
+    /** An app killed between a seed's transaction and the write of its number takes the same seed again. */
+    @Test
+    fun aReleaseRunAgainChangesNothing() = runTest {
+        seed(4, "1. Old.", "Bench Press BB")
+        driver.execute(null, "UPDATE exercise SET step = 1.25, edited = 1", 0)
+        seed(5, "1. Old.", "Bench Press BB")
+        exercises.setSettings(named("Bench Press BB").id, 1.25, 15.0, null)
+        val before = rows()
+        for (stored in listOf("4", "no number")) {
+            settings.put(SEED_VERSION, stored)
+            seed(5, "1. Old.", "Bench Press BB")
+            assertEquals(before, rows())
+            assertEquals("5", settings.get(SEED_VERSION).first())
+        }
     }
 
     @Test

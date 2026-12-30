@@ -204,17 +204,36 @@ class MigrationTest {
         }
     }
 
+    /** The first column of each row, text. */
+    private fun SqlDriver.texts(sql: String) = executeQuery(null, sql, {
+        val out = mutableListOf<String?>()
+        while (it.next().value) out += it.getString(0)
+        QueryResult.Value(out.toList())
+    }, 0).value
+
+    /** Every table, and the SQL that makes one text of its columns; `quote` tells null, text and numbers apart. */
+    private fun SqlDriver.columns() = texts("SELECT name FROM sqlite_master WHERE type = 'table'").associateWith { table ->
+        texts("SELECT name FROM pragma_table_info('$table')").joinToString(" || ', ' || ") { "quote($it)" }
+    }
+
+    /** Every row of the tables in [columns], those columns only. */
+    private fun SqlDriver.dump(columns: Map<String?, String>) =
+        columns.mapValues { (table, row) -> texts("SELECT $row FROM $table ORDER BY rowid") }
+
     @Test
     fun theLogSurvivesTheMigrationToOwnStepsAndBars() = runTest {
         val old = fileDriver(name, StriveDatabase.Schema)
         val database = StriveDatabase(old)
-        listOf("Bench Press BB" to "chest", "Squat BB" to "quads").forEach { (name, muscle) ->
+        listOf("Bench Press BB" to "chest", "Squat BB" to "quads", "Deadlift BB" to "back").forEach { (name, muscle) ->
             database.exerciseQueries.insertSeed(name, "", muscle, "", "", "Skivstång", "weight_reps", false, 2.5, 20.0, "strength",
                 "", "", "", "")
         }
         val exercises = SqlExercises(database)
         val sessions = SqlSessions(database)
-        val bench = exercises.all().first().first { it.name == "Bench Press BB" }.id
+        val (bench, deadlift, squat) = exercises.all().first().sortedBy { it.name }.map { it.id }
+        exercises.delete(deadlift)
+        exercises.setArchived(squat, true)
+        SqlSettings(database).put(SEED_VERSION, "4")
         exercises.setSettings(bench, 1.25, null, WeightUnit.Lb)
         old.execute(null, "UPDATE exercise SET edited = 1 WHERE id = $bench", 0) // as setSettings did in version 9
         SqlTemplates(database).create("Push A", "", listOf(PlannedExercise(bench, listOf(PlannedSet(reps = 6..8)))))
@@ -222,16 +241,21 @@ class MigrationTest {
         sessions.add(done, listOf(bench))
         val set = sessions.workout(done).first()!!.exercises.single().sets.single()
         sessions.saveSet(set.copy(weight = 80.0, reps = 8, done = true))
+        sessions.setActualRest(set.id, 95)
         sessions.finish(done, Finish.WithoutThem, 1)
         sessions.add(sessions.start("Open", 2), listOf(bench))
         val before = database.log() to SqlTemplates(database).all().first()
         old.downgradeTo(9)
+        val columns = old.columns()
+        val rows = old.dump(columns)
         old.close()
+        assertEquals(emptySet(), rows.filterValues { it.isEmpty() }.keys, "tables without a row")
 
         val driver = fileDriver(name, StriveDatabase.Schema)
         try {
             val migrated = StriveDatabase(driver)
             assertEquals(before, migrated.log() to SqlTemplates(migrated).all().first())
+            assertEquals(rows, driver.dump(columns))
             assertEquals(listOf<Long?>(1, 0), driver.numbers("SELECT edited FROM exercise ORDER BY name"))
             assertEquals(listOf<Long?>(0, 0), driver.numbers("SELECT own_step + own_bar FROM exercise"))
         } finally {
