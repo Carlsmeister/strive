@@ -12,8 +12,10 @@ class StartBubblesTest {
         assertEquals(listOf(StartChoice.Continue), startChoices(workoutOpen = true, templates = true))
 
     @Test
-    fun noWorkoutOpenOffersAnEmptyWorkoutAndARun() =
-        assertEquals(listOf(StartChoice.Empty, StartChoice.Run), startChoices(workoutOpen = false, templates = false))
+    fun withoutATemplateStartOffersToCreateOneFirst() =
+        assertEquals(
+            listOf(StartChoice.Create, StartChoice.Empty, StartChoice.Template, StartChoice.Run), startChoices(workoutOpen = false, templates = false),
+        )
 
     @Test
     fun aTemplateIsOfferedBetweenAnEmptyWorkoutAndARun() =

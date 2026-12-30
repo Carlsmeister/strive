@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -72,11 +73,15 @@ import se.carlsmeister.strive.theme.StriveTheme
 import se.carlsmeister.strive.theme.glass
 import se.carlsmeister.strive.theme.sized
 
-internal enum class StartChoice { Continue, Empty, Template, Run }
+internal enum class StartChoice { Continue, Create, Empty, Template, Run }
 
-/** With a workout open, Start only continues it (SH-03-inprog), so nothing starts a second one. [templates]: there is one to start from. */
+/**
+ * With a workout open, Start only continues it (SH-03-inprog), so nothing starts a second one. Without [templates] to start from, it offers
+ * to create one first (SH-03-first).
+ */
 internal fun startChoices(workoutOpen: Boolean, templates: Boolean) =
-    if (workoutOpen) listOf(StartChoice.Continue) else listOfNotNull(StartChoice.Empty, StartChoice.Template.takeIf { templates }, StartChoice.Run)
+    if (workoutOpen) listOf(StartChoice.Continue)
+    else listOfNotNull(StartChoice.Create.takeIf { !templates }, StartChoice.Empty, StartChoice.Template, StartChoice.Run)
 
 /** The bubbles' centres from Start's centre, raised by [lift] (P2: SH-03-today, SH-03-run, SH-03-inprog; two take the inner pair). */
 internal fun bubbleCentres(count: Int, lift: Dp = 0.dp): List<DpOffset> {
@@ -107,7 +112,8 @@ internal class BubbleItem(
 
 /**
  * `.bub`: a 56 dp circle of thick material with edge and shadow (primary, no edge, when filled), its 24 dp icon in the middle and
- * its label 6 dp under it, one line of at most 160 dp. The click and description sit on the circle.
+ * its label 6 dp under it, at most 160 dp wide and on one line, or two where the label breaks itself (SH-03-first). The click and
+ * description sit on the circle.
  */
 @Composable
 internal fun Bubble(item: BubbleItem, modifier: Modifier = Modifier) = FixedTextSize {
@@ -134,7 +140,8 @@ internal fun Bubble(item: BubbleItem, modifier: Modifier = Modifier) = FixedText
             Modifier.padding(top = 6.dp).pointerInput(Unit) { detectTapGestures { onClick() } },
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(item.label, color = colors.onSurface, style = label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.label, color = colors.onSurface, style = label, textAlign = TextAlign.Center, maxLines = item.label.lines().size,
+                overflow = TextOverflow.Ellipsis)
             item.sub?.let { Text(it, color = colors.onSurfaceVariant, style = small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }

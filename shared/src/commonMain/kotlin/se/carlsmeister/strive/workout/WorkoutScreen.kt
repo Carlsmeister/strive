@@ -214,6 +214,7 @@ import strive.shared.generated.resources.skip_named
 import strive.shared.generated.resources.include_named
 import strive.shared.generated.resources.swap
 import strive.shared.generated.resources.template_archived
+import strive.shared.generated.resources.template_created
 import strive.shared.generated.resources.template_saved
 import strive.shared.generated.resources.time_sets
 import strive.shared.generated.resources.log_and_save
@@ -678,9 +679,9 @@ internal fun BoxScope.DockOverlay(open: Pair<SessionExercise, Int>?, onClose: ()
 
 /**
  * The one toast (P4) of a workout, an edit, Plan or the template editor: Restored (WO-02-s16) and a template's note (WO-02-s1) under the
- * bar, Removed with its Undo, Swapped, SwapRefused (#92), TemplateSaved (PL-01-saved), Archived with its Undo (PL-03-archived) and Copied
- * (PL-06-same) [bottom] above the screen's foot: 40 (WO-02-removed, WO-02-swap), clear of the rest card, or in an edit and on Plan clear of
- * the tab bar. Its hold runs on the graph, so this only draws it.
+ * bar, Removed with its Undo, Swapped, SwapRefused (#92), TemplateSaved (PL-01-saved), TemplateCreated (PL-01-axlar), Archived with its Undo
+ * (PL-03-archived) and Copied (PL-06-same) [bottom] above the screen's foot: 40 (WO-02-removed, WO-02-swap), clear of the rest card, or in an
+ * edit and on Plan clear of the tab bar. Its hold runs on the graph, so this only draws it.
  */
 @Composable
 internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -> Unit) {
@@ -707,6 +708,7 @@ internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () 
             WorkoutToast.SwapRefused -> Toast(stringResource(Res.string.swap_refused), icon = StriveIcons.Swap)
             is WorkoutToast.TemplateNote -> Toast(t.text, Modifier.fillMaxWidth(), StriveIcons.Note, iconSize = 18.dp, lines = 4)
             WorkoutToast.TemplateSaved -> Toast(stringResource(Res.string.template_saved), icon = StriveIcons.Check)
+            is WorkoutToast.TemplateCreated -> Toast(stringResource(Res.string.template_created, t.name), icon = StriveIcons.Check)
             is WorkoutToast.Archived -> Toast(stringResource(Res.string.template_archived, t.name), icon = StriveIcons.Archive,
                 action = stringResource(Res.string.undo), onAction = onUndo)
             is WorkoutToast.Copied -> Toast(pluralStringResource(Res.plurals.sets_copied, t.sets, t.sets, t.aims), icon = StriveIcons.Copy, iconSize = 18.dp)

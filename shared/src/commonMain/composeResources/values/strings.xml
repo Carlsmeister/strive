@@ -411,7 +411,7 @@
     <!-- Plan and its templates (#44) -->
     <string name="templates">Templates</string>
     <string name="no_templates">No templates yet</string>
-    <string name="no_templates_line">A template holds the exercises you train. Finish a workout and save it as one.</string>
+    <string name="no_templates_line">A template holds the exercises you train. Make one, or start empty and save it when you finish.</string>
     <string name="start_empty">Start empty workout</string>
     <plurals name="exercise_count"><item quantity="one">%1$d exercise</item><item quantity="other">%1$d exercises</item></plurals>
     <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d sets</item></plurals>
@@ -468,6 +468,7 @@
     <string name="new_template">New template</string>
     <string name="edit_template">Edit template</string>
     <string name="create_template">Create template</string>
+    <string name="template_created">%1$s created</string>
     <string name="template_name">Template name</string>
     <string name="template_note">Template note</string>
     <string name="template_name_options">Rename or edit the note</string>

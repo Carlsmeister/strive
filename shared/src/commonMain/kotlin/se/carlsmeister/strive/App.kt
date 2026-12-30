@@ -31,6 +31,7 @@ import strive.shared.generated.resources.bubble_continue
 import strive.shared.generated.resources.bubble_empty
 import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.bubble_from_template
+import strive.shared.generated.resources.create_template
 import strive.shared.generated.resources.last_done_desc
 import strive.shared.generated.resources.name_time
 import strive.shared.generated.resources.never_done
@@ -103,7 +104,10 @@ import se.carlsmeister.strive.library.ExerciseScreen
 import se.carlsmeister.strive.library.LibraryScreen
 import se.carlsmeister.strive.plan.ArchivedScreen
 import se.carlsmeister.strive.plan.PlanScreen
+import se.carlsmeister.strive.plan.TemplateEditor
+import se.carlsmeister.strive.plan.TemplateEditorScreen
 import se.carlsmeister.strive.plan.TemplateScreen
+import se.carlsmeister.strive.plan.add
 import se.carlsmeister.strive.plan.forStart
 import se.carlsmeister.strive.theme.StriveTheme
 import org.jetbrains.compose.resources.stringResource
@@ -159,6 +163,10 @@ private data class SwapExercise(val sessionExerciseId: Long, val exerciseId: Lon
 private data class Finished(val id: Long, val update: TemplateUpdate?) : Route
 /** A template before a workout from it, only ever pushed over the tabs. */
 private data class TemplatePreview(val id: Long) : Route
+/** The template editor, over the tabs or a preview. Its draft lives here, so the picker or a workout over it does not lose it. */
+private data class EditTemplate(val editor: TemplateEditor) : Route
+/** The library as a picker for the template in [editor], always over its [EditTemplate]. */
+private data class PickForTemplate(val editor: TemplateEditor) : Route
 private sealed interface Screen
 private data class Stub(val tab: Tab, val depth: Int) : Screen
 private data object Library : Screen
@@ -202,6 +210,7 @@ internal fun <T> MutableList<T>.pop() {
 // workout the user had minimised reads as left open; rememberSaveable fixes that, but a restore after process death must
 // still show it as left open. And an edit's unsaved changes are lost with its screen, as prepare() drops the copy (ADR 0012).
 // So is a half-filled exercise form, and there also when a tap on the rest's notification or its Live Activity opens the workout.
+// So is a template's draft in the editor, but not by that tap: the workout opens over it.
 /** The app over [graph]. [opening] asks for the open workout, from wherever the app is; [onOpened] answers, also when none is open. */
 @Composable
 fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = CompositionLocalProvider(LocalAppGraph provides graph) {
@@ -288,6 +297,13 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
             }
             null
         }
+        // Plan's root, past whatever lies over the tabs: Plan would not show behind it.
+        fun showPlan() {
+            while (root.last() != Tabs) root.pop()
+            val plan = stacks.getValue(Tab.Plan)
+            while (plan.size > 1) plan.pop()
+            selected = Tab.Plan
+        }
         val safe = WindowInsets.safeDrawing.asPaddingValues()
         val reduceMotion = StriveTheme.reduceMotion
         NavDisplay(
@@ -302,7 +318,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                             // From an edit, pushed once as from the open workout below.
                             onAddExercises = { id -> if (root.last() == Tabs) root += PickExercises(id) },
                             onSwap = { e -> if (root.last() == Tabs) root += SwapExercise(e.id, e.exerciseId) }, onAgain = ::startAgain,
-                            onTemplate = { id -> if (root.last() == Tabs) root += TemplatePreview(id) })
+                            onTemplate = { id -> if (root.last() == Tabs) root += TemplatePreview(id) },
+                            onEditTemplate = { id -> if (root.last() == Tabs) root += EditTemplate(TemplateEditor(id)) })
                     }
                     is Session -> NavEntry(route) {
                         Page { Placeholder(stringResource(route.title), Modifier.safeContentPadding(), close = { root.pop() }) }
@@ -317,11 +334,14 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                 onSwap = { e -> if (root.last() == ActiveWorkout) root += SwapExercise(e.id, e.exerciseId) },
                                 // While the finish was written, a picker or swap can have opened over the workout: it closes, as its pick would go
                                 // into a finished workout. Minimised meanwhile, or finished by a double tap's first, the workout is not in the
-                                // stack, and nothing opens.
+                                // stack, and nothing opens. An update to the template that is open in the editor under the workout is not asked
+                                // about: the draft's Done would write over it.
                                 onFinished = { id, update ->
                                     if (ActiveWorkout in root) {
                                         while (root.last() != ActiveWorkout) root.pop()
-                                        root[root.lastIndex] = Finished(id, update)
+                                        root[root.lastIndex] = Finished(id, update?.takeUnless { u ->
+                                            root.any { it is EditTemplate && it.editor.id == u.templateId }
+                                        })
                                     }
                                 },
                             )
@@ -358,8 +378,58 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                     is TemplatePreview -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
                             fun close() { if (root.last() == route) root.pop() }
-                            TemplateScreen(route.id, safe, saves = scope, onClose = ::close, onStart = { startTemplate(route.id, route) },
-                                onOpenWorkout = { close(); showWorkout() })
+                            TemplateScreen(route.id, safe, saves = scope, onClose = ::close,
+                                onEdit = { if (root.last() == route) root += EditTemplate(TemplateEditor(route.id)) },
+                                onStart = { startTemplate(route.id, route) }, onOpenWorkout = { close(); showWorkout() })
+                        }
+                    }
+                    is EditTemplate -> NavEntry(route, metadata = rise(reduceMotion)) {
+                        Page {
+                            val editor = route.editor
+                            // Closed before the write, so a second tap finds the editor gone: it would make the template twice.
+                            fun done() {
+                                if (root.last() != route) return
+                                val draft = editor.draft
+                                val name = draft.name.trim()
+                                val note = draft.note.trim()
+                                if (editor.id == null) {
+                                    showPlan()
+                                    scope.launch {
+                                        graph.templates.create(name, note, draft.plans)
+                                        graph.toasts.show(WorkoutToast.TemplateCreated(name))
+                                    }
+                                } else {
+                                    root.pop()
+                                    // Only a real change: a superset parted and joined again reads as one in the store, and would silence the
+                                    // question after the open workout.
+                                    if (editor.changed) scope.launch { graph.templates.edit(editor.id, name, note, draft.plans) }
+                                }
+                            }
+                            TemplateEditorScreen(editor, safe, saves = scope,
+                                onAddExercises = { if (root.last() == route) root += PickForTemplate(editor) },
+                                onDone = ::done, onClose = { if (root.last() == route) root.pop() },
+                                // With the preview it was opened from.
+                                onDeleted = {
+                                    if (root.last() == route) {
+                                        root.pop()
+                                        if (root.last() is TemplatePreview) root.pop()
+                                    }
+                                })
+                        }
+                    }
+                    is PickForTemplate -> NavEntry(route, metadata = rise(reduceMotion)) {
+                        Page {
+                            // Closed before the read, as the workout's picker above.
+                            fun add(ids: List<Long>, superset: Boolean) {
+                                if (root.last() != route) return
+                                root.pop()
+                                scope.launch {
+                                    val library = graph.exercises.library().first().associateBy { it.id }
+                                    route.editor.draft = route.editor.draft.add(ids.mapNotNull(library::get), superset)
+                                }
+                            }
+                            LibraryScreen(safe, null, onOpen = {}, onBack = { if (root.last() == route) root.pop() },
+                                pick = { add(it, false) }, onSuperset = { add(it, true) })
                         }
                     }
                     is Finished -> NavEntry(route, metadata = pushIn(reduceMotion)) {
@@ -367,17 +437,13 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                         val background = MaterialTheme.colorScheme.background
                         Box(Modifier.drawBehind { drawRect(background, size = size.copy(width = size.width * 1.1f)) }) {
                             Page {
-                                // Closed once, however fast the taps come: under it can lie an edit's picker or a template's preview.
+                                // Closed once, however fast the taps come: under it can lie an edit's picker, or a template's preview or editor.
                                 fun close() { if (root.last() == route) root.pop() }
                                 SummaryScreen(route.id, safe, after = true, parent = null, saves = scope, update = route.update, onClose = ::close, onSaved = {
                                     // Not when Done closed it meanwhile.
                                     if (root.last() == route) {
-                                        // To the tabs, past an edit's picker or swap, or a template's preview, that lay under the workout: Plan
-                                        // would not show behind it.
-                                        while (root.last() != Tabs) root.pop()
-                                        val plan = stacks.getValue(Tab.Plan)
-                                        while (plan.size > 1) plan.pop()
-                                        selected = Tab.Plan
+                                        // Plan would take the draft of a template under it along.
+                                        if (root.any { it is EditTemplate }) root.pop() else showPlan()
                                         graph.toasts.show(WorkoutToast.TemplateSaved)
                                     }
                                 })
@@ -407,6 +473,8 @@ private fun TabsScreen(
     onSwap: (SessionExercise) -> Unit,
     onAgain: suspend (Long) -> Workout?,
     onTemplate: (Long) -> Unit,
+    /** Opens the editor, with null on a new template. */
+    onEditTemplate: (Long?) -> Unit,
 ) {
     val graph = LocalAppGraph.current
     val sessions = graph.sessions
@@ -446,7 +514,7 @@ private fun TabsScreen(
                             when (screen) {
                                 Stub(Tab.Food, 1) -> FoodScreen(padding)
                                 // The library and the archived templates are pushed once, however fast the taps come.
-                                Stub(Tab.Plan, 1) -> PlanScreen(padding, saves = scope, onTemplate, onStartWorkout = onStartWorkout,
+                                Stub(Tab.Plan, 1) -> PlanScreen(padding, saves = scope, onTemplate, onEditTemplate, onStartWorkout = onStartWorkout,
                                     onLibrary = { if (stack.last() == screen) stack += Library },
                                     onArchived = { if (stack.last() == screen) stack += ArchivedTemplates })
                                 ArchivedTemplates -> ArchivedScreen(padding, stringResource(Res.string.tab_plan), saves = scope, onBack = { stack.pop() })
@@ -499,7 +567,13 @@ private fun TabsScreen(
         // added as Start opens, so it is asked first. A chosen tab closes Start, or the edit on that tab would add its back after this one.
         if (startOpen) NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true,
             onBackCompleted = { if (picking) picking = false else startOpen = false })
-        val items = startChoices(open != null, templates.isNotEmpty()).map { choice ->
+        val create = stringResource(Res.string.create_template)
+        fun onCreate() { startOpen = false; onEditTemplate(null) }
+        val choices = startChoices(open != null, templates.isNotEmpty())
+        // Beside Create the labels break after their first word (SH-03-first).
+        val creating = StartChoice.Create in choices
+        fun String.broken() = replaceFirst(' ', '\n')
+        val items = choices.map { choice ->
             when (choice) {
                 StartChoice.Continue -> {
                     val w = open!!
@@ -507,11 +581,16 @@ private fun TabsScreen(
                     BubbleItem(StriveIcons.Lift, stringResource(Res.string.bubble_continue), stringResource(Res.string.name_time, w.name, time), filled = true,
                         description = stringResource(Res.string.continue_workout, w.name, time)) { startOpen = false; onRestore() }
                 }
-                StartChoice.Empty -> BubbleItem(StriveIcons.Plus, stringResource(Res.string.bubble_empty), description = stringResource(Res.string.bubble_empty_desc)) {
-                    startOpen = false
-                    onStartWorkout()
+                StartChoice.Create -> BubbleItem(StriveIcons.Pencil, create.broken(), filled = true, description = create, onClick = ::onCreate)
+                StartChoice.Empty -> {
+                    val whole = stringResource(Res.string.bubble_empty_desc)
+                    val label = if (creating) whole.broken() else stringResource(Res.string.bubble_empty)
+                    BubbleItem(StriveIcons.Plus, label, description = whole) { startOpen = false; onStartWorkout() }
                 }
-                StartChoice.Template -> BubbleItem(StriveIcons.Copy, stringResource(Res.string.bubble_from_template)) { picking = true }
+                StartChoice.Template -> {
+                    val from = stringResource(Res.string.bubble_from_template)
+                    BubbleItem(StriveIcons.Copy, if (creating) from.broken() else from, description = from) { picking = true }
+                }
                 StartChoice.Run -> BubbleItem(StriveIcons.Run, stringResource(Res.string.start_run)) { startOpen = false; onStartRun() }
             }
         }
@@ -520,7 +599,7 @@ private fun TabsScreen(
             val done = t.lastDone?.let { shortDay(local(it)) }
             val description = if (done != null) stringResource(Res.string.last_done_desc, t.name, done) else stringResource(Res.string.name_time, t.name, never)
             BubbleItem(StriveIcons.Lift, t.name, done ?: never, description = description) { startOpen = false; onStartTemplate(t.id) }
-        }
+        }.ifEmpty { listOf(BubbleItem(StriveIcons.Pencil, create, onClick = ::onCreate)) }
         // Under the bottom stack, as the board's panel (z 4) is under the tab bar (z 5); the arc rises over the workout bar.
         StartBubbles(startOpen, items, startAbove = gap + tabBarHeight / 2, lift = if (open != null) stackHeight - tabBarHeight else 0.dp,
             closeLabel = stringResource(Res.string.close_start), onDismiss = { startOpen = false }, grid = grid, picking = picking)

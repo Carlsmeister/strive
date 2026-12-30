@@ -13,8 +13,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * What the toast on the open workout, on a past one's edit, on Plan and on the template editor says; Plan shows only [TemplateSaved] and
- * [Archived], the editor only [Copied] and [TemplateSaved].
+ * What the toast on the open workout, on a past one's edit, on Plan and on the template editor says; Plan shows only [TemplateSaved],
+ * [TemplateCreated] and [Archived], the editor only [Copied] and [TemplateSaved].
  */
 internal sealed interface WorkoutToast {
     data object Restored : WorkoutToast
@@ -25,6 +25,8 @@ internal sealed interface WorkoutToast {
     /** The template's note, as its workout opens (WO-02-s1). */
     data class TemplateNote(val text: String) : WorkoutToast
     data object TemplateSaved : WorkoutToast
+    /** A template made in the editor (PL-01-axlar). */
+    data class TemplateCreated(val name: String) : WorkoutToast
     data class Archived(val name: String, val templateId: Long) : WorkoutToast
     /** Same for the rest gave [sets] sets in the template editor these [aims] (PL-06-same). */
     data class Copied(val sets: Int, val aims: String) : WorkoutToast

@@ -2,6 +2,8 @@ package se.carlsmeister.strive.flows
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.PlatformInsets
@@ -49,6 +51,7 @@ import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.finish
+import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.save
 import strive.shared.generated.resources.start_template
 import strive.shared.generated.resources.tab_plan
@@ -62,11 +65,13 @@ internal const val Bench = "Bench Press BB"
 
 /**
  * The app with an empty log, once the library is seeded, on a screen of [size] whose lowest [keyboard] px the keyboard covers, with the
- * phone's text size at [fontScale]. What it shares goes to [files]; without them it has no Export and no Share. [back] sends the system's back.
+ * phone's text size at [fontScale]. What it shares goes to [files]; without them it has no Export and no Share. [back] sends the system's back,
+ * and [opening] set to true is a tap on the rest's notification.
  */
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class, InternalComposeUiApi::class)
 internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboard: Int = 0, files: FileExchange? = null,
-                  back: DirectNavigationEventInput? = null, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
+                  back: DirectNavigationEventInput? = null, opening: MutableState<Boolean> = mutableStateOf(false),
+                  block: suspend ComposeUiTest.(AppGraph) -> Unit) {
     check(wallClock === Clock.System) { "a test left the clock pinned" }
     clearLeftOverLanguage()
     val graph = AppGraph(memoryDriver())
@@ -84,7 +89,9 @@ internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboa
                         onDispose { dispatcher.removeInput(back) }
                     }
                 }
-                CompositionLocalProvider(LocalTextScale provides fontScale, LocalFiles provides files) { App(graph) }
+                CompositionLocalProvider(LocalTextScale provides fontScale, LocalFiles provides files) {
+                    App(graph, opening.value, onOpened = { opening.value = false })
+                }
             }
             waitFor { graph.library().isNotEmpty() }
             block(graph)
@@ -124,6 +131,10 @@ internal suspend fun ComposeUiTest.openPreview() {
     tap(PushACard)
     see(button(getString(Res.string.start_template)))
 }
+
+/** Opens [template]'s ⋯, on its card, its preview or the archived list. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.openOptions(template: String) = tap(hasContentDescription(getString(Res.string.options_for, template)))
 
 /** Waits until [id] is the open workout, and proves that it is the only one: without it none is. */
 @OptIn(ExperimentalTestApi::class)

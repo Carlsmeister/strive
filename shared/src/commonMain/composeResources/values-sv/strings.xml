@@ -411,7 +411,7 @@
     <!-- Plan and its templates (#44) -->
     <string name="templates">Mallar</string>
     <string name="no_templates">Inga mallar än</string>
-    <string name="no_templates_line">En mall är övningarna du tränar. Avsluta ett pass och spara det som mall.</string>
+    <string name="no_templates_line">En mall är övningarna du tränar. Gör en, eller starta tomt och spara när du är klar.</string>
     <string name="start_empty">Starta tomt pass</string>
     <plurals name="exercise_count"><item quantity="one">%1$d övning</item><item quantity="other">%1$d övningar</item></plurals>
     <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d set</item></plurals>
@@ -468,6 +468,7 @@
     <string name="new_template">Ny mall</string>
     <string name="edit_template">Ändra mall</string>
     <string name="create_template">Skapa mall</string>
+    <string name="template_created">%1$s skapad</string>
     <string name="template_name">Mallens namn</string>
     <string name="template_note">Mallens anteckning</string>
     <string name="template_name_options">Byt namn eller ändra anteckningen</string>

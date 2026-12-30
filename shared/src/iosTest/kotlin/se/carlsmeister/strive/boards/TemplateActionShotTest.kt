@@ -33,7 +33,6 @@ import kotlin.test.Test
 /** The boards of templates, part 2 (#44), shot from Carl's sample data into [BOARD_SHOTS]. PL-03-share is the system's sheet. */
 @OptIn(ExperimentalTestApi::class)
 class TemplateActionShotTest {
-    /** Without the board's Edit (#61). */
     @Test
     fun pl03MenuInDarkAndDarkHc() = templateBoard("PL-03-menu", waitFor = "Duplicate") {
         tap(Res.string.tab_plan)
@@ -84,10 +83,10 @@ class TemplateActionShotTest {
         },
     ) { openGrid() }
 
-    /** Every template archived: Start's two bubbles, where the board has a grid with Create template (#61). */
+    /** Every template archived. */
     @Test
-    fun sh04NoneInDarkAndDarkHc() = templateBoard("SH-04-none", waitFor = "Empty",
-        fill = { graph -> archive(graph, *graph.templates.all().first().map { it.name }.toTypedArray()) }) { tapIcon(Res.string.tab_start) }
+    fun sh04NoneInDarkAndDarkHc() = templateBoard("SH-04-none", waitFor = "Create template",
+        fill = { graph -> archive(graph, *graph.templates.all().first().map { it.name }.toTypedArray()) }) { openGrid() }
 
     @Test
     fun wo22OneInDarkAndDarkHc() = updateBoard("WO-22-one", TemplateChange.Rest("Incline Press DB", 90, 120))

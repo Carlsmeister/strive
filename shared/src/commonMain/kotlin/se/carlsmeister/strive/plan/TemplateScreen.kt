@@ -70,6 +70,7 @@ import se.carlsmeister.strive.ui.ActionKind
 import se.carlsmeister.strive.ui.Alert
 import se.carlsmeister.strive.ui.HeaderSheet
 import se.carlsmeister.strive.ui.NavBar
+import se.carlsmeister.strive.ui.NavText
 import se.carlsmeister.strive.ui.RoundButton
 import se.carlsmeister.strive.ui.RoundKind
 import se.carlsmeister.strive.ui.Stat
@@ -92,6 +93,7 @@ import strive.shared.generated.resources.already_open
 import strive.shared.generated.resources.already_open_body
 import strive.shared.generated.resources.close
 import strive.shared.generated.resources.done
+import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.exercises_title
 import strive.shared.generated.resources.keep_going
 import strive.shared.generated.resources.last_done
@@ -113,11 +115,11 @@ import strive.shared.generated.resources.tile_sets
 /**
  * The template [id] before a workout from it (PL-04): what it trains, its note, and what each exercise aims at. [onStart] starts the workout
  * and leaves the preview, or gives the workout already open, which [onOpenWorkout] goes to. It runs in [saves], which outlives the screen:
- * cut off by X after its write, it would leave a workout open that never showed. What ⋯ writes runs there too. Edit comes with #61.
+ * cut off by X after its write, it would leave a workout open that never showed. What ⋯ writes runs there too. [onEdit] opens the editor.
  */
 @Composable
-internal fun TemplateScreen(id: Long, padding: PaddingValues, saves: CoroutineScope, onClose: () -> Unit, onStart: suspend () -> Workout?,
-                            onOpenWorkout: () -> Unit) {
+internal fun TemplateScreen(id: Long, padding: PaddingValues, saves: CoroutineScope, onClose: () -> Unit, onEdit: () -> Unit,
+                            onStart: suspend () -> Workout?, onOpenWorkout: () -> Unit) {
     val graph = LocalAppGraph.current
     // Deleted from ⋯, the template stays on screen as it was while the preview slides away.
     val template by remember(id) { graph.templates.byId(id).filterNotNull() }.collectAsState(null)
@@ -144,7 +146,9 @@ internal fun TemplateScreen(id: Long, padding: PaddingValues, saves: CoroutineSc
             val defaultUnit = unit
             val ready = t != null && defaultRest != null && defaultUnit != null
             NavBar(if (titleGone) t?.name.orEmpty() else "", close = stringResource(Res.string.close), onBack = onClose, glassed = scroll.canScrollBackward) {
-                if (ready) TemplateOptions(t, defaultRest, defaultUnit, saves, onClose)
+                if (!ready) return@NavBar
+                NavText(stringResource(Res.string.edit), onEdit)
+                TemplateOptions(t, defaultRest, defaultUnit, saves, onEdit, onClose)
             }
             if (!ready) return@Column
             Column(

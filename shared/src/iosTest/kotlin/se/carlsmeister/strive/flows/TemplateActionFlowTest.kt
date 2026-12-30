@@ -39,6 +39,7 @@ import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.bubble_from_template
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.close_start
+import strive.shared.generated.resources.create_template
 import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_named
 import strive.shared.generated.resources.do_again
@@ -49,7 +50,6 @@ import strive.shared.generated.resources.keep_as_is
 import strive.shared.generated.resources.nailed_it
 import strive.shared.generated.resources.no_archived
 import strive.shared.generated.resources.no_templates
-import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.restore
 import strive.shared.generated.resources.share
 import strive.shared.generated.resources.show_archived
@@ -73,8 +73,6 @@ import kotlin.time.TimeSource
  */
 @OptIn(ExperimentalTestApi::class)
 class TemplateActionFlowTest {
-    private suspend fun ComposeUiTest.openOptions(template: String) = tap(hasContentDescription(getString(Res.string.options_for, template)))
-
     /** Archives Push A from the ⋯ on screen, back on Plan by then, and takes it back. */
     private suspend fun ComposeUiTest.archiveAndUndo(graph: AppGraph) {
         graph.toastHoldMillis = Long.MAX_VALUE // so a slow machine cannot miss the toast
@@ -204,6 +202,9 @@ class TemplateActionFlowTest {
         graph.sessions.discard(today)
         tapIcon(Res.string.tab_start)
         see(hasContentDescription(getString(Res.string.bubble_from_template)))
+        // Until the templates are read, Start offers to create one.
+        val create = hasContentDescription(getString(Res.string.create_template))
+        waitFor { !shows(create) }
         block(graph)
     }
 
@@ -303,17 +304,14 @@ class TemplateActionFlowTest {
     }
 
     @Test
-    fun withoutATemplateStartOffersNoTemplates() {
+    fun withoutATemplateStartOffersToCreateOne() {
         flow {
             tapIcon(Res.string.tab_start)
-            see(hasContentDescription(getString(Res.string.bubble_empty_desc)))
-            assertEquals(false, shows(hasContentDescription(getString(Res.string.bubble_from_template))))
+            see(hasContentDescription(getString(Res.string.create_template)))
         }
         fromStart { graph ->
             for (t in graph.templates.all().first()) graph.templates.setArchived(t.id, true)
-            val from = hasContentDescription(getString(Res.string.bubble_from_template))
-            waitFor { !shows(from) }
-            assertEquals(true, shows(hasContentDescription(getString(Res.string.bubble_empty_desc))))
+            see(hasContentDescription(getString(Res.string.create_template)))
         }
     }
 
