@@ -68,10 +68,13 @@ internal fun PlannedSet.with(aim: Aim, f: Field): PlannedSet = when (aim) {
 
 /**
  * The sets once the field [f] is typed into the one at [set]. A weight goes to every working and failure set, also when it is emptied: on the
- * way to another number a warm-up keeps its own.
+ * way to another number a warm-up keeps its own. [unsetRest] is the default a rest that was not set opened on: back on it, the rest is not set
+ * again, so a new default in Settings still reaches it.
  */
-internal fun List<PlannedSet>.typed(set: Int, aim: Aim, f: Field): List<PlannedSet> =
-    mapIndexed { i, s -> if (if (aim == Aim.Weight) s.kind.numbered else i == set) s.with(aim, f) else s }
+internal fun List<PlannedSet>.typed(set: Int, aim: Aim, f: Field, unsetRest: Int? = null): List<PlannedSet> = mapIndexed { i, s ->
+    if (if (aim == Aim.Weight) s.kind.numbered else i == set) s.with(aim, f).let { if (aim == Aim.Rest && it.rest == unsetRest) it.copy(rest = null) else it }
+    else s
+}
 
 /** The field after the key [k]. */
 internal fun Aim.key(f: Field, k: Char, separator: Char): Field = when (this) {

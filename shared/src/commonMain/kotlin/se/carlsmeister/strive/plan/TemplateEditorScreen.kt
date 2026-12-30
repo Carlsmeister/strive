@@ -186,14 +186,15 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
     }
     fun open(key: Long, set: Int, aim: Aim) {
         focus.clearFocus()
-        val e = editor.draft.exercises.first { it.key == key }.exercise
-        typing = Typing(key, set, aim, e.plan.sets[set].field(aim, rest ?: return, swedish))
+        val s = editor.draft.exercises.first { it.key == key }.exercise.plan.sets[set]
+        val default = rest ?: return
+        typing = Typing(key, set, aim, s.field(aim, default, swedish), default.takeIf { s.rest == null })
     }
     fun type(to: Aim.(Field) -> Field) {
         val t = typing ?: return
         val field = t.aim.to(t.field)
         typing = t.copy(field = field)
-        editor.draft = editor.draft.sets(t.key) { it.typed(t.set, t.aim, field) }
+        editor.draft = editor.draft.sets(t.key) { it.typed(t.set, t.aim, field, t.unsetRest) }
     }
     fun fill() {
         val t = typing ?: return

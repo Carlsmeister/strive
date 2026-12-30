@@ -102,6 +102,17 @@ class AimsTest {
     }
 
     @Test
+    fun aRestSteppedBackToTheDefaultIsNotSet() {
+        val longer = Aim.Rest.step(PlannedSet().field(Aim.Rest, defaultRest = 120, swedish = false), 1, '.')
+        val back = Aim.Rest.step(longer, -1, '.')
+        fun rests(f: Field, unsetRest: Int?) = List(2) { PlannedSet(rest = 90) }.typed(0, Aim.Rest, f, unsetRest).map { it.rest }
+        assertEquals(listOf(135, 90), rests(longer, unsetRest = 120))
+        assertEquals(listOf(null, 90), rests(back, unsetRest = 120))
+        // One that had a rest of its own as the keypad opened keeps it, though it is the default too.
+        assertEquals(listOf(120, 90), rests(back, unsetRest = null))
+    }
+
+    @Test
     fun aSledPushTakesMetresAndTime() {
         assertEquals(listOf(Aim.Metres, Aim.Seconds), aims(ExerciseType.Distance))
         val set = PlannedSet().with(Aim.Metres, typed(Aim.Metres, "40")).with(Aim.Seconds, typed(Aim.Seconds, "130"))

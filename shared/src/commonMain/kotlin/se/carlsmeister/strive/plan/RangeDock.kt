@@ -37,8 +37,11 @@ import strive.shared.generated.resources.range_key
 import strive.shared.generated.resources.rir
 import strive.shared.generated.resources.same_for_rest
 
-/** What the keypad types into: the [aim] of the set at [set] of the exercise [key], and its [field] as typed so far. */
-internal data class Typing(val key: Long, val set: Int, val aim: Aim, val field: Field)
+/**
+ * What the keypad types into: the [aim] of the set at [set] of the exercise [key], and its [field] as typed so far. [unsetRest] is the default
+ * rest when the set had none of its own as the keypad opened, else null.
+ */
+internal data class Typing(val key: Long, val set: Int, val aim: Aim, val field: Field, val unsetRest: Int?)
 
 /** The sets' types as a workout's sets, for the badges and Previous, which read nothing else of them. */
 internal fun TemplateExercise.kinds(): List<WorkoutSet> = plan.sets.map { WorkoutSet(0, kind = it.kind) }
