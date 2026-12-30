@@ -16447,6 +16447,14 @@
   "tips_en": "Let your legs throw the ball, not your arms.\nKeep your chest up as you catch it.",
   "steps_sv": "1. Håll en medicinboll vid bröstet, en armlängd från väggen.\n2. Gå ned i knäböj tills låren är minst parallella med golvet.\n3. Tryck ifrån uppåt och kasta bollen mot målet på väggen.\n4. Fånga bollen och gå direkt ned i nästa knäböj.",
   "tips_sv": "Låt benen kasta bollen, inte armarna.\nHåll bröstet uppe när du fångar den.",
+  "prompt": {
+   "equipment": "black medicine ball and a plain wall",
+   "view": "side",
+   "start": "in a deep squat facing the wall, thighs parallel to the floor, holding the ball at the chest",
+   "end": "standing tall with hips and knees extended and arms overhead, the ball just released towards the wall",
+   "primary": "quadriceps femoris, gluteus maximus, deltoid",
+   "secondary": "triceps brachii, rectus abdominis"
+  },
   "aliases": "Wall Ball | Wall Ball Shots | Medicinboll mot vägg",
   "equipment": "Annat",
   "carls": false,
@@ -16470,6 +16478,14 @@
   "tips_en": "Keep your torso upright under the bag.\nTake steps long enough that the front heel stays down.",
   "steps_sv": "1. Lägg en sandsäck över övre ryggen och håll den med båda händerna.\n2. Ta ett långt kliv framåt och sänk dig tills bakre knät nästan når golvet.\n3. Tryck ifrån med främre foten och kliv vidare med andra benet.\n4. Räkna varje steg som en rep.",
   "tips_sv": "Håll överkroppen upprätt under säcken.\nTa så långa steg att främre hälen stannar i golvet.",
+  "prompt": {
+   "equipment": "black sandbag",
+   "view": "side",
+   "start": "standing tall with the sandbag across the upper back, both hands holding it",
+   "end": "in a long lunge with the front thigh parallel to the floor, the back knee just above it and the torso upright",
+   "primary": "quadriceps femoris",
+   "secondary": "gluteus maximus, biceps femoris, rectus abdominis"
+  },
   "aliases": "Sandbag Lunge | Sandbag Walking Lunge | Utfall med sandsäck",
   "equipment": "Annat",
   "carls": false,
@@ -16493,6 +16509,14 @@
   "tips_en": "Land with bent knees.\nKeep an even pace rather than the longest jumps.",
   "steps_sv": "1. Sätt händerna i golvet och sänk bröstet till det.\n2. Tryck dig upp och dra in fötterna under dig.\n3. Hoppa framåt från båda fötterna, så långt du kan med kontroll.\n4. Landa mjukt och fortsätt med nästa tills sträckan är klar.",
   "tips_sv": "Landa med böjda knän.\nHåll ett jämnt tempo hellre än de längsta hoppen.",
+  "prompt": {
+   "equipment": "none",
+   "view": "side",
+   "start": "lying with the chest on the floor, hands beside the chest and toes on the floor",
+   "end": "in the air in a long forward jump from both feet, arms swung forward and knees bent for the landing",
+   "primary": "quadriceps femoris, gluteus maximus, pectoralis major",
+   "secondary": "triceps brachii, deltoid"
+  },
   "aliases": "Burpee Broad Jumps | Burpee med längdhopp",
   "equipment": "Kroppsvikt",
   "carls": false,
@@ -16516,6 +16540,14 @@
   "tips_en": "Use your legs and hips, not just your arms.\nKeep the loose rope away from your feet.",
   "steps_sv": "1. Lasta släden och ställ dig vänd mot den med repet i båda händerna.\n2. Sätt dig lätt bakåt med böjda knän och rak rygg.\n3. Dra repet mot dig hand över hand, eller gå baklänges med raka armar.\n4. Håll släden i rörelse tills sträckan är klar.",
   "tips_sv": "Använd ben och höft, inte bara armarna.\nHåll det lösa repet borta från fötterna.",
+  "prompt": {
+   "equipment": "weight sled loaded with black plates and a long rope on a gym turf strip",
+   "view": "side",
+   "start": "standing facing the sled with knees bent, hips back and a flat back, holding the taut rope with straight arms",
+   "end": "leaning back slightly with the rope pulled to the waist and elbows behind the torso, the sled closer",
+   "primary": "latissimus dorsi, rhomboids, trapezius",
+   "secondary": "biceps brachii, brachioradialis, biceps femoris"
+  },
   "aliases": "Sled Rope Pull | Dra släde | Släddrag",
   "equipment": "Annat",
   "carls": false,
@@ -16539,6 +16571,14 @@
   "tips_en": "Legs, then back, then arms, and the reverse on the way in.\nKeep your back straight through the whole stroke.",
   "steps_sv": "1. Spänn fast fötterna och greppa handtaget med raka armar och böjda knän.\n2. Tryck ifrån med benen först.\n3. Luta dig lätt bakåt och dra handtaget till nedre revbenen.\n4. Sträck armarna, luta dig framåt och böj knäna för att komma tillbaka.",
   "tips_sv": "Ben, sedan rygg, sedan armar, och tvärtom på vägen in.\nHåll ryggen rak genom hela draget.",
+  "prompt": {
+   "equipment": "indoor rowing machine",
+   "view": "side",
+   "start": "seated forward on the sliding seat with knees bent and shins upright, arms straight and both hands on the handle",
+   "end": "legs straight and torso leaning back slightly, the handle pulled to the lower ribs with elbows behind the torso",
+   "primary": "quadriceps femoris, latissimus dorsi, gluteus maximus",
+   "secondary": "rhomboids, biceps femoris, biceps brachii"
+  },
   "aliases": "Rower | Indoor Rower | Rowing Ergometer | Roddmaskin",
   "equipment": "Maskin",
   "carls": false,
