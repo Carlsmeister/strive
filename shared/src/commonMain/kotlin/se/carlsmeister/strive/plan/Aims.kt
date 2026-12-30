@@ -72,8 +72,9 @@ internal fun PlannedSet.with(aim: Aim, f: Field): PlannedSet = when (aim) {
  * again, so a new default in Settings still reaches it.
  */
 internal fun List<PlannedSet>.typed(set: Int, aim: Aim, f: Field, unsetRest: Int? = null): List<PlannedSet> = mapIndexed { i, s ->
-    if (if (aim == Aim.Weight) s.kind.numbered else i == set) s.with(aim, f).let { if (aim == Aim.Rest && it.rest == unsetRest) it.copy(rest = null) else it }
-    else s
+    val takesIt = if (aim == Aim.Weight) s.kind.numbered else i == set
+    val typed = if (takesIt) s.with(aim, f) else s
+    if (takesIt && aim == Aim.Rest && typed.rest == unsetRest) typed.copy(rest = null) else typed
 }
 
 /** The field after the key [k]. */
