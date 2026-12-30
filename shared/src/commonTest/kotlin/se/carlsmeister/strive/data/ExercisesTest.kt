@@ -94,7 +94,10 @@ class ExercisesTest {
         assertEquals("10", plateText((load as Load.Plates).perSide, swedish = false))
     }
 
-    /** Seed 2 shipped the EZ bar as 10 kg; an app that took it gets the corrected one, as long as its settings are untouched. */
+    /**
+     * Seed 2 shipped the EZ bar as 10 kg; an app that took it gets the corrected one, as long as its bar is not Carl's own, its unit is not
+     * lb and it is not `edited`.
+     */
     @Test
     fun anInstalledAppTakesTheCorrectedEzBar() = runTest {
         seedExercises(seed(name = "Curl EZ").replace("\"bar\": 20", "\"bar\": 10"), version = 2, exercises, settings)

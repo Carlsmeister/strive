@@ -2,7 +2,8 @@ import kotlin.Boolean;
 
 -- One row per exercise, from the seed, files/exercises.json (#41), or made by Carl (#60, ADR 0015). seed_name is the name
 -- exercises.json has it by, null for one Carl made; alternative_id is the exercise suggested first when this one is swapped.
--- A seed update rewrites an exercise only while edited is false, and never touches name, mark, note or alternative_id.
+-- A seed update rewrites an exercise only while edited is false, never its step while own_step is true nor its bar while own_bar is, and
+-- never touches name, mark, note, unit or alternative_id (ADR 0017).
 CREATE TABLE exercise (
     id INTEGER NOT NULL PRIMARY KEY,
     name TEXT NOT NULL UNIQUE,
@@ -26,7 +27,9 @@ CREATE TABLE exercise (
     archived INTEGER AS Boolean NOT NULL DEFAULT 0,
     unit TEXT,
     seed_name TEXT,
-    alternative_id INTEGER
+    alternative_id INTEGER,
+    own_step INTEGER AS Boolean NOT NULL DEFAULT 0,
+    own_bar INTEGER AS Boolean NOT NULL DEFAULT 0
 );
 
 -- The seed's names of the built-in exercises Carl deleted.
@@ -67,9 +70,16 @@ VALUES (:name, :aliases, :primary_muscle, :secondary_muscles, :pattern, :equipme
 
 updateSeed:
 UPDATE exercise SET aliases = :aliases, primary_muscle = :primary_muscle, secondary_muscles = :secondary_muscles,
-    pattern = :pattern, equipment = :equipment, type = :type, per_side = :per_side, step = :step, bar = :bar,
+    pattern = :pattern, equipment = :equipment, type = :type, per_side = :per_side,
     category = :category, steps_en = :steps_en, tips_en = :tips_en, steps_sv = :steps_sv, tips_sv = :tips_sv
 WHERE seed_name = :name AND edited = 0;
+
+-- Not over Carl's own, nor in an exercise whose own unit is lb: the seed's numbers are kg (ADR 0017).
+updateSeedStep:
+UPDATE exercise SET step = :step WHERE seed_name = :name AND edited = 0 AND own_step = 0 AND (unit IS NULL OR unit = 'kg');
+
+updateSeedBar:
+UPDATE exercise SET bar = :bar WHERE seed_name = :name AND edited = 0 AND own_bar = 0 AND (unit IS NULL OR unit = 'kg');
 
 -- One of Carl's own, which save then fills in.
 insertOwn:
@@ -107,6 +117,11 @@ UPDATE exercise SET alternative_id = ? WHERE id = ?;
 setNote:
 UPDATE exercise SET note = ? WHERE id = ?;
 
--- Carl's step, bar and unit; edited keeps a seed update from writing over them.
 setSettings:
-UPDATE exercise SET step = ?, bar = ?, unit = ?, edited = 1 WHERE id = ?;
+UPDATE exercise SET step = ?, bar = ?, unit = ? WHERE id = ?;
+
+setOwnStep:
+UPDATE exercise SET own_step = 1 WHERE id = ?;
+
+setOwnBar:
+UPDATE exercise SET own_bar = 1 WHERE id = ?;
