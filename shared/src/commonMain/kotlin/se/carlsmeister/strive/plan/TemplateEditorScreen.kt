@@ -27,6 +27,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -361,8 +362,12 @@ private fun Foot(draft: TemplateDraft, minutes: String, onAdd: () -> Unit, onDel
             caption("${pluralStringResource(Res.plurals.exercise_count, count, count)} · ${pluralStringResource(Res.plurals.set_count, sets, sets)} · $minutes")
         }
         if (!draft.ready) caption(stringResource(Res.string.template_needs))
-        if (onDelete != null) TextButton(onDelete, Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch)) {
-            Text(stringResource(Res.string.delete_template), color = MaterialTheme.colorScheme.error, style = type.titleMedium.css())
+        // Material keeps 48 dp round a button, which would set the text 2 lower than the board's 44 row.
+        val touch = StriveTheme.sizes.touch
+        if (onDelete != null) CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides touch) {
+            TextButton(onDelete, Modifier.fillMaxWidth().heightIn(min = touch)) {
+                Text(stringResource(Res.string.delete_template), color = MaterialTheme.colorScheme.error, style = type.titleMedium.css())
+            }
         }
     }
 }
