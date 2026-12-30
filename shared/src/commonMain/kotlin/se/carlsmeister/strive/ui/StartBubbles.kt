@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -161,15 +162,19 @@ private val GridOverStart = 46.dp
 /** How far a bubble's two label lines reach past `.bgrid`'s foot: 6 + 16 + 13 dp under the circle, in 32 dp of padding. */
 private val LabelOverhang = 3.dp
 
+/** How wide the panel over a grid of [items] is in [full]: a row of fewer than three is only as wide as its bubbles (SH-04-none). */
+internal fun gridWidth(full: Int, padding: Int, items: Int): Int = padding + (full - padding) * minOf(items, 3) / 3
+
 /**
- * `.bgrid` (SH-04) on its panel, 12 dp larger all round: [items] three in a row, the circles 52 dp apart. At most 404 dp tall, it scrolls,
- * and fades at an edge only while there is more past it. [alpha] is on the parts and not on [modifier]: the panel is faded as
- * [StartBubbles]' is, and the content offscreen, which the edges need.
+ * `.bgrid` (SH-04) on its panel, 12 dp larger all round: [items] three in a row, the circles 52 dp apart. At least 132 dp tall, a row whose
+ * labels have two lines, also when they have one (SH-04-none). At most 404 dp tall, it scrolls, and fades at an edge only while there is
+ * more past it. [alpha] is on the parts and not on [modifier]: the panel is faded as [StartBubbles]' is, and the content offscreen, which
+ * the edges need.
  */
 @Composable
 private fun BubbleGrid(items: List<BubbleItem>, open: Boolean, alpha: () -> Float, modifier: Modifier) {
     val scroll = rememberScrollState()
-    Box(modifier.heightIn(max = 404.dp)) {
+    Box(modifier.heightIn(min = 132.dp, max = 404.dp)) {
         BubblePanel(Modifier.matchParentSize().graphicsLayer { this.alpha = alpha(); compositingStrategy = CompositingStrategy.ModulateAlpha })
         Column(
             Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp - LabelOverhang)
@@ -195,7 +200,7 @@ private fun BubbleGrid(items: List<BubbleItem>, open: Boolean, alpha: () -> Floa
             items.chunked(3).forEach { row ->
                 Row {
                     row.forEach { Box(Modifier.weight(1f).padding(horizontal = 4.dp), Alignment.TopCenter) { Bubble(it) } }
-                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    repeat(minOf(items.size, 3) - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
@@ -276,6 +281,12 @@ internal fun StartBubbles(
                     scaleX = .2f + .8f * swap.value
                     scaleY = scaleX
                     transformOrigin = TransformOrigin(.5f + from.x.toPx() / size.width, 1f + (GridOverStart + from.y).toPx() / size.height)
+                }
+                // The grid may be narrower, from the left. The layers above keep the full width, so both still grow about Start's middle.
+                .layout { measurable, constraints ->
+                    val width = gridWidth(constraints.maxWidth, padding = 24.dp.roundToPx(), templates.size)
+                    val grid = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    layout(constraints.maxWidth, grid.height) { grid.place(0, 0) }
                 }
                 .then(if (open) Modifier.pointerInput(Unit) { detectTapGestures { } } else Modifier),
         )

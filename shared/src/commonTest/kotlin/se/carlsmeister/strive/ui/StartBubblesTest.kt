@@ -33,6 +33,11 @@ class StartBubblesTest {
         assertEquals(listOf(DpOffset((-112).dp, (-106).dp), DpOffset((-47).dp, (-157).dp), DpOffset(47.dp, (-157).dp), DpOffset(112.dp, (-106).dp)), bubbleCentres(4))
     }
 
+    /** In the boards' px at density 3: 382 dp for a full row, 263 for SH-04-none's two, with 24 of padding. */
+    @Test
+    fun aGridOfFewerThanThreeIsAsWideAsItsBubbles() =
+        assertEquals(listOf(430, 788, 1146, 1146, 1146), listOf(1, 2, 3, 5, 11).map { gridWidth(1146, padding = 72, items = it) })
+
     @Test
     fun aCountNoBoardDrawsIsRefused() {
         for (count in listOf(0, 2, 5)) assertFailsWith<IllegalArgumentException>("$count") { bubbleCentres(count) }

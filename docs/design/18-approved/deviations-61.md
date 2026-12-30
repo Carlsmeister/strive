@@ -44,7 +44,6 @@ toast's foot against the tab bar. #61 also closed lines there, which deviations-
 | PL-01-axlar | Exercise library's second line | "558 exercises". The board says 553 | The library has 558 | Not a difference |
 | SH-03-first, SH-04-none | The screen behind | The Home placeholder, without the Welcome card | Home is not built | #71 |
 | SH-03-first, SH-04-none | The halo round the bubbles' names | One soft glow of 6 pt. The board's is three laid over each other, of 2, 6 and 10 px | The shared `Bubble` (`ui/StartBubbles.kt`), as deviations-44's SH-04-four | #44, by design |
-| SH-04-none | The panel | As wide as with three bubbles in a row, 382 pt, and 119 tall, so both bubbles sit 13 pt lower. The board's is 263 × 132. Worked out from the code | `BubbleGrid` (`ui/StartBubbles.kt`) always has three columns, and is as tall as its labels, which have no date here | Carl to settle |
 | EX-03's motion | Add | The new exercises stand in the editor at once. `motion.json` has them slide in, 40 ms apart | Not built | Carl to settle |
 | None (no board draws it) | A distance or timed exercise | Its metres and time, or its time alone, in the place of Reps and RIR, under "m" and "Time" | The editor types the targets the exercise's type has | #61, by design |
 | None (no board draws it) | The exercise's ⋯ | Cue, Rest for all sets, Target weight, Move up and down, Create superset or Remove from superset, and Remove exercise, each where it can be used | The boards draw the button and not its menu | #61, by design |
