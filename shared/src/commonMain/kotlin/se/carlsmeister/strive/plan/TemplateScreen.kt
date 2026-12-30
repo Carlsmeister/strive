@@ -257,6 +257,16 @@ private fun ExerciseRow(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boo
 private fun range(from: String, to: String) = if (from == to) from else "$from–$to"
 private fun range(r: ClosedRange<Double>, swedish: Boolean) = range(kilos(r.start, swedish), kilos(r.endInclusive, swedish))
 
+/** What each working set aims at: "8–12", "1:30" or "40 m · 1:30"; null without any. */
+internal fun TargetLine.aimText(type: ExerciseType, swedish: Boolean): String? {
+    val time = seconds?.let { range(clock(it.first.toLong()), clock(it.last.toLong())) }
+    return when (type) {
+        ExerciseType.Time -> time
+        ExerciseType.Distance -> listOfNotNull(metres?.let { "${range(it, swedish)} m" }, time).joinToString(" · ").ifEmpty { null }
+        else -> reps?.text()
+    }
+}
+
 /** The weight the working sets aim at, "80–82.5 kg" or "+10 kg"; null without one, or for a type that does not weigh. */
 @Composable
 internal fun targetWeight(e: TemplateExercise, defaultUnit: WeightUnit): String? =
@@ -271,15 +281,9 @@ internal fun targetWeight(e: TemplateExercise, defaultUnit: WeightUnit): String?
  */
 @Composable
 internal fun targets(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boolean, separator: String = " · "): AnnotatedString {
-    val swedish = Locale.current.language == "sv"
     val line = targetLine(e.plan.sets)
     val weight = targetWeight(e, defaultUnit)
-    val time = line.seconds?.let { range(clock(it.first.toLong()), clock(it.last.toLong())) }
-    val aim = when (e.type) {
-        ExerciseType.Time -> time
-        ExerciseType.Distance -> line.metres?.let { "${range(it, swedish)} m" } ?: time
-        else -> line.reps?.text()
-    }
+    val aim = line.aimText(e.type, swedish = Locale.current.language == "sv")
     val rir = line.rir?.takeIf { e.type.countsReps }?.let { " @ ${it.text()}" }.orEmpty()
     val working = if (line.sets == 0) null else (if (aim == null) pluralStringResource(Res.plurals.set_count, line.sets, line.sets) else "${line.sets} × $aim") + rir
     val warmups = if (line.warmups == 0) null else pluralStringResource(Res.plurals.target_warmups, line.warmups, line.warmups)

@@ -71,6 +71,19 @@ class PlanLogicTest {
     }
 
     @Test
+    fun aSledsAimIsItsMetresAndItsTime() {
+        fun aim(type: ExerciseType, vararg sets: PlannedSet) = targetLine(sets.toList()).aimText(type, swedish = false)
+        val both = PlannedSet(reps = 8..10, metres = 40.0, seconds = 90)
+        assertEquals("40 m · 1:30", aim(ExerciseType.Distance, both, both))
+        assertEquals("40–50 m · 1:30–1:45", aim(ExerciseType.Distance, both, PlannedSet(metres = 50.0, seconds = 105)))
+        assertEquals(
+            listOf("40 m", "1:30", null),
+            listOf(PlannedSet(metres = 40.0), PlannedSet(seconds = 90), PlannedSet(reps = 8..10)).map { aim(ExerciseType.Distance, it) },
+        )
+        assertEquals(listOf("1:30", "8–10"), listOf(ExerciseType.Time, ExerciseType.WeightReps).map { aim(it, both) })
+    }
+
+    @Test
     fun aNameIsSuggestedFromTheWorkoutsOwn() {
         fun suggested(name: String, vararg taken: String) = templateName(name, "Workout", "9 Nov", taken.toSet()) { "$it (copy)" }
         assertEquals("Workout 9 Nov", suggested("Workout"))
