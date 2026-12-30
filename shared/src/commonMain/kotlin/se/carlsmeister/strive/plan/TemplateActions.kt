@@ -33,16 +33,17 @@ import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_named
 import strive.shared.generated.resources.delete_template_body
 import strive.shared.generated.resources.duplicate
+import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.share
 import strive.shared.generated.resources.share_superset
 
 /**
- * A template's ⋯ and its menu (PL-03), on its card and its preview; Edit comes with #61. [rest] and [unit] are the defaults in Settings, for
- * the text Share hands over. The writes run in [saves], which outlives the card and the preview; [onActed] comes after all but Share.
+ * A template's ⋯ and its menu (PL-03), on its card and its preview; [onEdit] opens the editor. [rest] and [unit] are the defaults in Settings,
+ * for the text Share hands over. The writes run in [saves], which outlives the card and the preview; [onActed] comes after each of them.
  */
 @Composable
-internal fun TemplateOptions(t: Template, rest: Int, unit: WeightUnit, saves: CoroutineScope, onActed: () -> Unit = {}) {
+internal fun TemplateOptions(t: Template, rest: Int, unit: WeightUnit, saves: CoroutineScope, onEdit: () -> Unit, onActed: () -> Unit = {}) {
     val graph = LocalAppGraph.current
     val files = LocalFiles.current
     var open by remember { mutableStateOf(false) }
@@ -50,6 +51,7 @@ internal fun TemplateOptions(t: Template, rest: Int, unit: WeightUnit, saves: Co
     Box {
         MorePill(stringResource(Res.string.options_for, t.name), { open = true })
         GlassMenu(open, { open = false }, Modifier.width(230.dp)) {
+            MenuRow(stringResource(Res.string.edit), { open = false; onEdit() }, lead = StriveIcons.Pencil)
             MenuRow(stringResource(Res.string.duplicate), {
                 open = false
                 saves.launch {

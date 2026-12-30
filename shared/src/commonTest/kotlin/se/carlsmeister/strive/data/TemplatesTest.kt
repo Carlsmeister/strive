@@ -10,6 +10,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFails
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -348,6 +349,43 @@ class TemplatesTest {
         )) assertEquals(0L, count(left), left)
     }
 
+    @Test
+    fun anEditedTemplateReadsBackAsItWasLeft() = runTest {
+        val id = benchTemplate()
+        templates.setArchived(id, true)
+        val plans = listOf(PlannedExercise(sled, listOf(PlannedSet(metres = 40.0, seconds = 45, rest = 90))), PlannedExercise(bench, listOf(target), "New cue.", progression = false))
+        templates.edit(id, "Push B", "Short rests.", plans)
+        val t = read(id)
+        assertEquals(listOf("Push B", "Short rests.", true, plans), listOf(t.name, t.note, t.archived, t.exercises.map { it.plan }))
+    }
+
+    @Test
+    fun anEditOfTheOpenWorkoutsTemplateForgetsItsPlaces() = runTest {
+        val id = benchTemplate()
+        val other = templates.create("Other", "", listOf(PlannedExercise(bench, listOf(target))))
+        val workout = templates.start(id, 1)!!
+        val before = opened(workout)
+        // A new name or another template's edit leaves the places as they were.
+        templates.edit(id, "New name", "", read(id).exercises.map { it.plan })
+        templates.edit(other, "Other", "", listOf(PlannedExercise(sled, listOf(PlannedSet(metres = 40.0)))))
+        assertNotNull(templates.firstRows(workout))
+        templates.edit(id, "New name", "", listOf(PlannedExercise(sled, listOf(PlannedSet(metres = 40.0))), PlannedExercise(bench, listOf(target.copy(reps = 3..5)))))
+        assertNull(templates.firstRows(workout))
+        assertEquals(before, opened(workout))
+    }
+
+    @Test
+    fun aNewNameAndOnlyOtherSupersetNumbersKeepTheOpenWorkoutsPlaces() = runTest {
+        fun pair(superset: Long) = listOf(bench, row).map { PlannedExercise(it, listOf(target), superset = superset) }
+        val id = templates.create("Push A", "", pair(1))
+        val workout = templates.start(id, 1)!!
+        val rows = templates.firstRows(workout)
+        templates.edit(id, "Push B", "", pair(2))
+        assertEquals("Push B", read(id).name)
+        assertNotNull(rows)
+        assertEquals(rows, templates.firstRows(workout))
+    }
+
     private fun count(rows: String) = driver.executeQuery(null, "SELECT COUNT(*) FROM $rows", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value
 
     @Test
@@ -363,6 +401,7 @@ class TemplatesTest {
         val secondSet = "INSERT ON template_set WHEN NEW.position = 1"
         val writes = listOf<Triple<String, String, suspend () -> Unit>>(
             Triple("update", secondSet) { templates.update(update) },
+            Triple("edit", secondSet) { templates.edit(id, "Push B", "", update.exercises) },
             Triple("duplicate", secondSet) { templates.duplicate(id, "Push A copy") },
             Triple("delete", "DELETE ON template") { templates.delete(id) },
         )

@@ -411,7 +411,7 @@
     <!-- Plan and its templates (#44) -->
     <string name="templates">Mallar</string>
     <string name="no_templates">Inga mallar än</string>
-    <string name="no_templates_line">En mall är övningarna du tränar. Avsluta ett pass och spara det som mall.</string>
+    <string name="no_templates_line">En mall är övningarna du tränar. Gör en, eller starta tomt och spara när du är klar.</string>
     <string name="start_empty">Starta tomt pass</string>
     <plurals name="exercise_count"><item quantity="one">%1$d övning</item><item quantity="other">%1$d övningar</item></plurals>
     <plurals name="set_count"><item quantity="one">%1$d set</item><item quantity="other">%1$d set</item></plurals>
@@ -464,4 +464,36 @@
     <string name="weights_unchanged">Vikterna ändras inte.</string>
     <string name="keep_as_is">Behåll som den är</string>
     <string name="update">Uppdatera</string>
+    <!-- The template editor (#61) -->
+    <string name="new_template">Ny mall</string>
+    <string name="edit_template">Ändra mall</string>
+    <string name="create_template">Skapa mall</string>
+    <string name="template_created">%1$s skapad</string>
+    <string name="template_name">Mallens namn</string>
+    <string name="template_note">Mallens anteckning</string>
+    <string name="template_name_options">Byt namn eller ändra anteckningen</string>
+    <string name="template_empty">Lägg till övningarna du tränar</string>
+    <string name="template_empty_body">Välj dem i biblioteket. Varje övning börjar med tre set som du kan ändra här.</string>
+    <string name="template_needs">Klar sparar mallen när den har ett namn och en övning.</string>
+    <string name="delete_template">Ta bort mallen</string>
+    <string name="discard_template">Kasta ändringarna?\nDina ändringar i %1$s är inte sparade.</string>
+    <string name="discard_new_template">Kasta ändringarna?\nDen nya mallen är inte sparad.</string>
+    <string name="cue">Ledord</string>
+    <string name="progression">Progression</string>
+    <string name="target_weight">Målvikt</string>
+    <string name="from_the_log">Från loggen</string>
+    <string name="choose_weight">Välj en vikt</string>
+    <string name="same_for_rest">Samma för resten</string>
+    <plurals name="sets_copied"><item quantity="one">%1$d set: %2$s</item><item quantity="other">%1$d set: %2$s</item></plurals>
+    <string name="reorder_named">Flytta %1$s</string>
+    <string name="aim_title">%1$s · set %2$s · %3$s</string>
+    <string name="aim_cell">%1$s för %2$s set %3$s</string>
+    <string name="aim_reps">reps</string>
+    <string name="aim_metres">meter</string>
+    <string name="aim_time">tid</string>
+    <string name="aim_rest">vila</string>
+    <string name="range_key">Intervall</string>
+    <string name="lower_ends">Sänk båda ändar</string>
+    <string name="raise_ends">Höj båda ändar</string>
+    <string name="hide_keypad">Dölj tangenterna</string>
 </resources>

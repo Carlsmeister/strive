@@ -196,6 +196,20 @@ WHERE se.id IN (
 )
 ORDER BY ws.position;
 
+-- previousSets for :exercise_ids instead of a workout's exercises, so every finished workout counts.
+lastSetsOf:
+SELECT se.exercise_id, ws.id, ws.weight, ws.reps, ws.seconds, ws.metres, ws.rir, ws.done, ws.kind, ws.rest_seconds
+FROM workout_set ws JOIN session_exercise se ON se.id = ws.session_exercise_id
+WHERE se.id IN (
+    SELECT (
+        SELECT x.id FROM session_exercise x JOIN session s ON s.id = x.session_id
+        WHERE s.ended_at IS NOT NULL AND s.id > 0 AND x.exercise_id = e.id
+            AND EXISTS (SELECT 1 FROM workout_set w WHERE w.session_exercise_id = x.id)
+        ORDER BY s.ended_at DESC, s.id DESC, x.position LIMIT 1
+    ) FROM exercise e WHERE e.id IN :exercise_ids
+)
+ORDER BY ws.position;
+
 -- Per exercise: the finished workouts with a logged working set of it, when the last of them ended, and that workout's logged working
 -- sets. session_id beside MAX() is the row's that has the maximum, as SQLite documents for a query with one MAX.
 performances:

@@ -30,6 +30,7 @@ import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.workout.WorkoutToast
 import se.carlsmeister.strive.workout.now
+import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.all_archived
@@ -39,6 +40,7 @@ import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.bubble_from_template
 import strive.shared.generated.resources.cancel
 import strive.shared.generated.resources.close_start
+import strive.shared.generated.resources.create_template
 import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_named
 import strive.shared.generated.resources.do_again
@@ -49,7 +51,6 @@ import strive.shared.generated.resources.keep_as_is
 import strive.shared.generated.resources.nailed_it
 import strive.shared.generated.resources.no_archived
 import strive.shared.generated.resources.no_templates
-import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.restore
 import strive.shared.generated.resources.share
 import strive.shared.generated.resources.show_archived
@@ -64,6 +65,7 @@ import strive.shared.generated.resources.undo
 import strive.shared.generated.resources.update
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
@@ -73,8 +75,6 @@ import kotlin.time.TimeSource
  */
 @OptIn(ExperimentalTestApi::class)
 class TemplateActionFlowTest {
-    private suspend fun ComposeUiTest.openOptions(template: String) = tap(hasContentDescription(getString(Res.string.options_for, template)))
-
     /** Archives Push A from the ⋯ on screen, back on Plan by then, and takes it back. */
     private suspend fun ComposeUiTest.archiveAndUndo(graph: AppGraph) {
         graph.toastHoldMillis = Long.MAX_VALUE // so a slow machine cannot miss the toast
@@ -198,13 +198,23 @@ class TemplateActionFlowTest {
         assertEquals(listOf(text), texts)
     }
 
-    /** Start on the sample's templates, with every workout but today's behind them. */
-    private fun fromStart(block: suspend ComposeUiTest.(AppGraph) -> Unit) = sample { graph, today ->
-        SampleData.history(graph)
-        graph.sessions.discard(today)
-        tapIcon(Res.string.tab_start)
-        see(hasContentDescription(getString(Res.string.bubble_from_template)))
-        block(graph)
+    /**
+     * Start on the sample's templates, with every workout but today's behind them. They are there before the app is, or Start could offer to
+     * create one first and then move its bubbles.
+     */
+    private fun fromStart(block: suspend ComposeUiTest.(AppGraph) -> Unit) = inEnglish {
+        try {
+            flow(seed = { graph ->
+                graph.sessions.discard(SampleData.load(graph))
+                SampleData.history(graph)
+            }) { graph ->
+                tapIcon(Res.string.tab_start)
+                see(hasContentDescription(getString(Res.string.bubble_from_template)))
+                block(graph)
+            }
+        } finally {
+            wallClock = Clock.System // the sample pins it
+        }
     }
 
     /** The template Bench day, of [sets]: one at 60 kg unless told otherwise. */
@@ -246,7 +256,9 @@ class TemplateActionFlowTest {
     @Test
     fun aDoubleTapInTheGridStartsOneWorkout() = fromStart { graph ->
         tapIcon(Res.string.bubble_from_template)
-        onNode(hasContentDescription("Pull A, last done Thu 5 Nov")).performTouchInput { click(); click() }
+        val pullA = hasContentDescription("Pull A, last done Thu 5 Nov")
+        see(pullA)
+        onNode(pullA).performTouchInput { click(); click() }
         see(hasText(getString(Res.string.finish)))
         onlyOpen(graph, graph.sessions.open().first()!!.id)
     }
@@ -257,7 +269,7 @@ class TemplateActionFlowTest {
         val from = onNode(hasContentDescription(getString(Res.string.bubble_from_template)))
         val spot = from.fetchSemanticsNode().boundsInRoot.run { Offset(center.x, top + height / 4) }
         tapThenKeepTapping(from, spot)
-        assertEquals(true, shows(hasContentDescription("Push B, last done Sat 7 Nov")))
+        see(hasContentDescription("Push B, last done Sat 7 Nov"))
         assertEquals(null, graph.sessions.open().first())
     }
 
@@ -303,17 +315,14 @@ class TemplateActionFlowTest {
     }
 
     @Test
-    fun withoutATemplateStartOffersNoTemplates() {
+    fun withoutATemplateStartOffersToCreateOne() {
         flow {
             tapIcon(Res.string.tab_start)
-            see(hasContentDescription(getString(Res.string.bubble_empty_desc)))
-            assertEquals(false, shows(hasContentDescription(getString(Res.string.bubble_from_template))))
+            see(hasContentDescription(getString(Res.string.create_template)))
         }
         fromStart { graph ->
             for (t in graph.templates.all().first()) graph.templates.setArchived(t.id, true)
-            val from = hasContentDescription(getString(Res.string.bubble_from_template))
-            waitFor { !shows(from) }
-            assertEquals(true, shows(hasContentDescription(getString(Res.string.bubble_empty_desc))))
+            see(hasContentDescription(getString(Res.string.create_template)))
         }
     }
 

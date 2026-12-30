@@ -33,7 +33,6 @@ import kotlin.test.Test
 /** The boards of templates, part 2 (#44), shot from Carl's sample data into [BOARD_SHOTS]. PL-03-share is the system's sheet. */
 @OptIn(ExperimentalTestApi::class)
 class TemplateActionShotTest {
-    /** Without the board's Edit (#61). */
     @Test
     fun pl03MenuInDarkAndDarkHc() = templateBoard("PL-03-menu", waitFor = "Duplicate") {
         tap(Res.string.tab_plan)
@@ -84,10 +83,10 @@ class TemplateActionShotTest {
         },
     ) { openGrid() }
 
-    /** Every template archived: Start's two bubbles, where the board has a grid with Create template (#61). */
+    /** Every template archived. */
     @Test
-    fun sh04NoneInDarkAndDarkHc() = templateBoard("SH-04-none", waitFor = "Empty",
-        fill = { graph -> archive(graph, *graph.templates.all().first().map { it.name }.toTypedArray()) }) { tapIcon(Res.string.tab_start) }
+    fun sh04NoneInDarkAndDarkHc() = templateBoard("SH-04-none", waitFor = "Create template",
+        fill = ::archiveAll) { openGrid() }
 
     @Test
     fun wo22OneInDarkAndDarkHc() = updateBoard("WO-22-one", TemplateChange.Rest("Incline Press DB", 90, 120))
@@ -99,7 +98,7 @@ class TemplateActionShotTest {
 
 /** The app over the history of weeks 45 and 44 and what [fill] adds, with no workout open and the phone's share sheet at hand, then [arrange]. */
 @OptIn(ExperimentalTestApi::class)
-private fun templateBoard(id: String, waitFor: String, fill: suspend (AppGraph) -> Unit = {}, arrange: suspend ComposeUiTest.(AppGraph) -> Unit) =
+internal fun templateBoard(id: String, waitFor: String, fill: suspend (AppGraph) -> Unit = {}, arrange: suspend ComposeUiTest.(AppGraph) -> Unit) =
     boardShots(id, DarkModes, waitFor,
         load = { graph ->
             graph.sessions.discard(SampleData.load(graph))
@@ -116,6 +115,8 @@ private fun updateBoard(id: String, vararg changes: TemplateChange) = summaryBoa
 
 private suspend fun archive(graph: AppGraph, vararg names: String) =
     graph.templates.all().first().filter { it.name in names }.forEach { graph.templates.setArchived(it.id, true) }
+
+internal suspend fun archiveAll(graph: AppGraph) = graph.templates.all().first().forEach { graph.templates.setArchived(it.id, true) }
 
 private suspend fun options(template: String) = hasContentDescription(getString(Res.string.options_for, template))
 

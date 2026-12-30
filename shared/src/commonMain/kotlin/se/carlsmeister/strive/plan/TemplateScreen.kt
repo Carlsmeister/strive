@@ -70,6 +70,7 @@ import se.carlsmeister.strive.ui.ActionKind
 import se.carlsmeister.strive.ui.Alert
 import se.carlsmeister.strive.ui.HeaderSheet
 import se.carlsmeister.strive.ui.NavBar
+import se.carlsmeister.strive.ui.NavText
 import se.carlsmeister.strive.ui.RoundButton
 import se.carlsmeister.strive.ui.RoundKind
 import se.carlsmeister.strive.ui.Stat
@@ -92,6 +93,7 @@ import strive.shared.generated.resources.already_open
 import strive.shared.generated.resources.already_open_body
 import strive.shared.generated.resources.close
 import strive.shared.generated.resources.done
+import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.exercises_title
 import strive.shared.generated.resources.keep_going
 import strive.shared.generated.resources.last_done
@@ -113,11 +115,11 @@ import strive.shared.generated.resources.tile_sets
 /**
  * The template [id] before a workout from it (PL-04): what it trains, its note, and what each exercise aims at. [onStart] starts the workout
  * and leaves the preview, or gives the workout already open, which [onOpenWorkout] goes to. It runs in [saves], which outlives the screen:
- * cut off by X after its write, it would leave a workout open that never showed. What ⋯ writes runs there too. Edit comes with #61.
+ * cut off by X after its write, it would leave a workout open that never showed. What ⋯ writes runs there too. [onEdit] opens the editor.
  */
 @Composable
-internal fun TemplateScreen(id: Long, padding: PaddingValues, saves: CoroutineScope, onClose: () -> Unit, onStart: suspend () -> Workout?,
-                            onOpenWorkout: () -> Unit) {
+internal fun TemplateScreen(id: Long, padding: PaddingValues, saves: CoroutineScope, onClose: () -> Unit, onEdit: () -> Unit,
+                            onStart: suspend () -> Workout?, onOpenWorkout: () -> Unit) {
     val graph = LocalAppGraph.current
     // Deleted from ⋯, the template stays on screen as it was while the preview slides away.
     val template by remember(id) { graph.templates.byId(id).filterNotNull() }.collectAsState(null)
@@ -144,7 +146,9 @@ internal fun TemplateScreen(id: Long, padding: PaddingValues, saves: CoroutineSc
             val defaultUnit = unit
             val ready = t != null && defaultRest != null && defaultUnit != null
             NavBar(if (titleGone) t?.name.orEmpty() else "", close = stringResource(Res.string.close), onBack = onClose, glassed = scroll.canScrollBackward) {
-                if (ready) TemplateOptions(t, defaultRest, defaultUnit, saves, onClose)
+                if (!ready) return@NavBar
+                NavText(stringResource(Res.string.edit), onEdit)
+                TemplateOptions(t, defaultRest, defaultUnit, saves, onEdit, onClose)
             }
             if (!ready) return@Column
             Column(
@@ -250,6 +254,26 @@ private fun ExerciseRow(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boo
     }
 }
 
+private fun range(from: String, to: String) = if (from == to) from else "$from–$to"
+private fun range(r: ClosedRange<Double>, swedish: Boolean) = range(kilos(r.start, swedish), kilos(r.endInclusive, swedish))
+
+/** What each working set aims at: "8–12", "1:30" or "40 m · 1:30"; null without any. */
+internal fun TargetLine.aimText(type: ExerciseType, swedish: Boolean): String? {
+    val time = seconds?.let { range(clock(it.first.toLong()), clock(it.last.toLong())) }
+    return when (type) {
+        ExerciseType.Time -> time
+        ExerciseType.Distance -> listOfNotNull(metres?.let { "${range(it, swedish)} m" }, time).joinToString(" · ").ifEmpty { null }
+        else -> reps?.text()
+    }
+}
+
+/** The weight the working sets aim at, "80–82.5 kg" or "+10 kg"; null without one, or for a type that does not weigh. */
+@Composable
+internal fun targetWeight(e: TemplateExercise, defaultUnit: WeightUnit): String? =
+    targetLine(e.plan.sets).weight?.takeIf { e.type.weighs }?.let {
+        (if (e.type == ExerciseType.BodyweightReps) "+" else "") + range(it, Locale.current.language == "sv") + " " + stringResource((e.unit ?: defaultUnit).label)
+    }
+
 /**
  * [targetLine] in words: "+10 kg · 2 × 8–12 @ 2 · set 2 to failure · rest 1:30". What the exercise's type does not record is left out, as it is
  * when the workout starts, since the type can change after the template was made. The rest only when it [rests] by itself, so not in a superset.
@@ -257,21 +281,10 @@ private fun ExerciseRow(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boo
  */
 @Composable
 internal fun targets(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boolean, separator: String = " · "): AnnotatedString {
-    val swedish = Locale.current.language == "sv"
     val line = targetLine(e.plan.sets)
-    fun range(from: String, to: String) = if (from == to) from else "$from–$to"
-    fun range(r: IntRange) = range("${r.first}", "${r.last}")
-    fun range(r: ClosedRange<Double>) = range(kilos(r.start, swedish), kilos(r.endInclusive, swedish))
-
-    val weight = line.weight?.takeIf { e.type.weighs }
-        ?.let { (if (e.type == ExerciseType.BodyweightReps) "+" else "") + range(it) + " " + stringResource((e.unit ?: defaultUnit).label) }
-    val time = line.seconds?.let { range(clock(it.first.toLong()), clock(it.last.toLong())) }
-    val aim = when (e.type) {
-        ExerciseType.Time -> time
-        ExerciseType.Distance -> line.metres?.let { "${range(it)} m" } ?: time
-        else -> line.reps?.let { range(it) }
-    }
-    val rir = line.rir?.takeIf { e.type.countsReps }?.let { " @ ${range(it)}" }.orEmpty()
+    val weight = targetWeight(e, defaultUnit)
+    val aim = line.aimText(e.type, swedish = Locale.current.language == "sv")
+    val rir = line.rir?.takeIf { e.type.countsReps }?.let { " @ ${it.text()}" }.orEmpty()
     val working = if (line.sets == 0) null else (if (aim == null) pluralStringResource(Res.plurals.set_count, line.sets, line.sets) else "${line.sets} × $aim") + rir
     val warmups = if (line.warmups == 0) null else pluralStringResource(Res.plurals.target_warmups, line.warmups, line.warmups)
     val toFailure = stringResource(Res.string.target_to_failure)

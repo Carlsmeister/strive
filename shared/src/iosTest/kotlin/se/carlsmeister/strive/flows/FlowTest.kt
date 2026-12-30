@@ -142,6 +142,8 @@ import strive.shared.generated.resources.session_note
 import strive.shared.generated.resources.start_a_workout
 import strive.shared.generated.resources.bubble_continue
 import strive.shared.generated.resources.bubble_empty_desc
+import strive.shared.generated.resources.bubble_from_template
+import strive.shared.generated.resources.create_template
 import strive.shared.generated.resources.close_start
 import strive.shared.generated.resources.start_run
 import strive.shared.generated.resources.tab_food
@@ -2092,15 +2094,19 @@ class FlowTest {
     /** Centre of the node with [desc], in px. */
     private fun Flow.centre(desc: String) = test.onNode(hasContentDescription(desc)).fetchSemanticsNode().boundsInRoot.center
 
+    /** Without a template: SH-03-first. */
     @Test
-    fun twoBubblesSitInTheArcOverStart() = flow {
-        tapDesc(s(Res.string.tab_start))
+    fun fourBubblesSitInTheArcOverStart() = flow {
+        tapDesc(s(Res.string.tab_start)); seeDesc(s(Res.string.create_template)); idle()
         val start = centre(s(Res.string.close_start))
-        val empty = centre(s(Res.string.bubble_empty_desc))
-        val run = centre(s(Res.string.start_run))
-        // P2: (−47, −157) and (47, −157) dp from Start's centre, at density 3, within a pixel.
-        assertEquals(-141f, empty.x - start.x, 1f); assertEquals(-471f, empty.y - start.y, 1f)
-        assertEquals(141f, run.x - start.x, 1f); assertEquals(-471f, run.y - start.y, 1f)
+        // P2: dp from Start's centre, at density 3, within a pixel.
+        for ((bubble, x, y) in listOf(
+            Triple(Res.string.create_template, -112, -106), Triple(Res.string.bubble_empty_desc, -47, -157),
+            Triple(Res.string.bubble_from_template, 47, -157), Triple(Res.string.start_run, 112, -106),
+        )) {
+            val at = centre(s(bubble))
+            assertEquals(x * 3f, at.x - start.x, 1f); assertEquals(y * 3f, at.y - start.y, 1f)
+        }
     }
 
     @Test
@@ -2136,10 +2142,13 @@ class FlowTest {
     }
 
     @Test
-    fun underReduceMotionTheBubblesAppearInPlace() = flow(reduceMotion = true) { assertTrue(bubbleMovesAfterTheTap() == 0f) }
+    fun underReduceMotionTheBubblesAppearInPlace() = flow(withATemplate(), reduceMotion = true) { assertTrue(bubbleMovesAfterTheTap() == 0f) }
 
     @Test
-    fun theBubblesSpringUpFromStart() = flow { assertTrue(bubbleMovesAfterTheTap() > 0f) }
+    fun theBubblesSpringUpFromStart() = flow(withATemplate()) { assertTrue(bubbleMovesAfterTheTap() > 0f) }
+
+    /** A log with a template before the app reads it, so that Start has three bubbles from the first: a fourth would come and move them. */
+    private fun withATemplate() = AppGraph(memoryDriver()).also { runBlocking { it.templates.create("Push A", "", emptyList()) } }
 
     /** How far the Empty workout and Run bubbles move between 16 ms after Start's tap and settling: the larger, in px. */
     private suspend fun Flow.bubbleMovesAfterTheTap(): Float {
@@ -2159,7 +2168,7 @@ class FlowTest {
      */
     @Test
     fun moStartFramesInDarkAndDarkHc() = inEnglish {
-        for ((highContrast, mode) in listOf(false to "dark", true to "dark-hc")) flow(dark = true, highContrast = highContrast) {
+        for ((highContrast, mode) in listOf(false to "dark", true to "dark-hc")) flow(withATemplate(), dark = true, highContrast = highContrast) {
             test.mainClock.autoAdvance = false
             test.onNode(hasContentDescription(s(Res.string.tab_start))).performClick()
             test.savePng(BOARD_SHOTS, "MO-start-0-$mode")
@@ -2300,10 +2309,10 @@ class FlowTest {
 
     @Test
     fun aTapOnThePanelBetweenTheBubblesLeavesStartOpen() = flow {
-        tapDesc(s(Res.string.tab_start))
+        tapDesc(s(Res.string.tab_start)); seeDesc(s(Res.string.create_template)); idle()
         val empty = centre(s(Res.string.bubble_empty_desc))
-        val run = centre(s(Res.string.start_run))
-        test.onAllNodes(isRoot())[0].performTouchInput { click(Offset((empty.x + run.x) / 2, empty.y)) }
+        val from = centre(s(Res.string.bubble_from_template))
+        test.onAllNodes(isRoot())[0].performTouchInput { click(Offset((empty.x + from.x) / 2, empty.y)) }
         idle()
         seeDesc(s(Res.string.bubble_empty_desc)); seeDesc(s(Res.string.close_start))
     }

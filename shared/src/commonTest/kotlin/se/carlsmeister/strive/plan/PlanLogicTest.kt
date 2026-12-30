@@ -33,6 +33,19 @@ class PlanLogicTest {
         assertEquals(15, estimatedMinutes(listOf(exercise(4), exercise(3)), default = 120))
     }
 
+    /** The sets a rest line follows, "B2" for the second of the second exercise. */
+    @Test
+    fun aRestLineFollowsTheLastSetOfEveryRoundButTheLast() {
+        fun lines(vararg sets: Int): List<String> {
+            val block = sets.map { n -> PlannedExercise(1, List(n) { PlannedSet() }) }
+            return block.flatMapIndexed { e, plan -> plan.sets.indices.filter { block.restsAfter(e, it) }.map { "${'A' + e}${it + 1}" } }
+        }
+        assertEquals(
+            listOf(listOf("A1", "A2"), listOf("B1", "B2"), listOf("A3", "B1", "B2"), listOf("B1", "B2", "B3"), emptyList()),
+            listOf(lines(3), lines(3, 3), lines(4, 2), lines(2, 4), lines(1, 1)),
+        )
+    }
+
     private fun sample(exercise: String) = SampleData.templates.first().exercises.first { it.first == exercise }.second.sets
 
     private val nothing = TargetLine(
@@ -55,6 +68,19 @@ class PlanLogicTest {
         assertEquals(nothing.copy(sets = 2, seconds = 30..45), targetLine(listOf(PlannedSet(seconds = 45), PlannedSet(seconds = 30))))
         assertEquals(nothing.copy(sets = 3, reps = 7..8), targetLine(listOf(8, 8, 7).map { PlannedSet(reps = it..it) }))
         assertEquals(nothing.copy(sets = 1), targetLine(listOf(PlannedSet())))
+    }
+
+    @Test
+    fun aSledsAimIsItsMetresAndItsTime() {
+        fun aim(type: ExerciseType, vararg sets: PlannedSet) = targetLine(sets.toList()).aimText(type, swedish = false)
+        val both = PlannedSet(reps = 8..10, metres = 40.0, seconds = 90)
+        assertEquals("40 m · 1:30", aim(ExerciseType.Distance, both, both))
+        assertEquals("40–50 m · 1:30–1:45", aim(ExerciseType.Distance, both, PlannedSet(metres = 50.0, seconds = 105)))
+        assertEquals(
+            listOf("40 m", "1:30", null),
+            listOf(PlannedSet(metres = 40.0), PlannedSet(seconds = 90), PlannedSet(reps = 8..10)).map { aim(ExerciseType.Distance, it) },
+        )
+        assertEquals(listOf("1:30", "8–10"), listOf(ExerciseType.Time, ExerciseType.WeightReps).map { aim(it, both) })
     }
 
     @Test

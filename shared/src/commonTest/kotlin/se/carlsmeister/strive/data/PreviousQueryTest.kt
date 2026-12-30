@@ -93,6 +93,17 @@ class PreviousQueryTest {
     }
 
     @Test
+    fun lastSetsNeedNoWorkout() = runTest {
+        val endedLast = finished(bench, 1_000, 9_000, 80.0, 77.5)
+        finished(bench, 2_000, 3_000, 70.0)
+        skipped(bench, 10_000, 11_000)
+        val expected = mapOf(bench to setsOf(endedLast))
+        assertEquals(expected, sessions.lastSets(listOf(bench, squat)).first())
+        started(bench, 12_000)
+        assertEquals(expected, sessions.lastSets(listOf(bench, squat)).first())
+    }
+
+    @Test
     fun aFinishedWorkoutComparesWithTheOneBeforeIt() = runTest {
         val first = finished(bench, 0, 1, 70.0)
         val second = finished(bench, 2, 3, 75.0)

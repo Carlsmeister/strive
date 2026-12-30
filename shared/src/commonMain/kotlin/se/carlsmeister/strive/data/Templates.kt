@@ -34,8 +34,8 @@ internal data class Template(
 internal data class FirstRows(val exercise: Long, val set: Long)
 
 /**
- * The Settings key for the id of the workout [Templates.start] started last and its [FirstRows]. Whoever lets a template be edited while its
- * workout is open (#61) must handle it: the rows' places in the template no longer hold.
+ * The Settings key for the id of the workout [Templates.start] started last and its [FirstRows]. [Templates.edit] clears it when it changes
+ * the exercises of the open workout's template: the rows' places in the template no longer hold.
  */
 internal const val OPENED_KEY = "workout_opened"
 
@@ -53,7 +53,10 @@ internal interface Templates {
     /** An open workout from the template, its sets as [openingSets] has them. Null, with nothing started, while a workout is open or once the template is gone. */
     suspend fun start(id: Long, now: Long): Long?
 
-    /** What [start] opened [workout] with. Null for one it did not start last, such as one from [Sessions.again]. */
+    /**
+     * What [start] opened [workout] with. Null for one it did not start last, such as one from [Sessions.again], and once an [edit] changed
+     * the exercises of its template while it was open.
+     */
     suspend fun firstRows(workout: Long): FirstRows?
 
     /** A new template called [name] with the note and exercises of this one, not archived even if this one is. Null once the template is gone. */
@@ -62,11 +65,20 @@ internal interface Templates {
     /** Gives the template the exercises of [update]; its name, note and archiving stay. Nothing once the template is gone. */
     suspend fun update(update: TemplateUpdate)
 
+    /** Gives the template this name, note and [exercises]; its id and archiving stay. Nothing once the template is gone. */
+    suspend fun edit(id: Long, name: String, note: String, exercises: List<PlannedExercise>)
+
     /** Hides the template from Plan and Start, or brings it back. */
     suspend fun setArchived(id: Long, archived: Boolean)
 
     /** Deletes the template for good. The workouts started from it keep their link to it and their own copies of its goals (ADR 0016). */
     suspend fun delete(id: Long)
+}
+
+/** The supersets numbered in the order they appear: [join] can give a pair parted and joined again a new number. */
+internal fun renumbered(plans: List<PlannedExercise>): List<PlannedExercise> {
+    val order = plans.mapNotNull { it.superset }.distinct()
+    return plans.map { plan -> plan.copy(superset = plan.superset?.let { order.indexOf(it).toLong() }) }
 }
 
 /** What a template keeps of the workout: every exercise not skipped that has a set. The time over a distance is a result, not a target. */
@@ -158,6 +170,17 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
             if (stored(update.templateId) == null) return@transaction
             clear(update.templateId)
             fill(update.templateId, update.exercises)
+        }
+    }
+
+    override suspend fun edit(id: Long, name: String, note: String, exercises: List<PlannedExercise>) = withContext(io) {
+        database.transaction {
+            val before = stored(id) ?: return@transaction
+            queries.setText(name, note, id)
+            if (renumbered(before.exercises.map { it.plan }) == renumbered(exercises)) return@transaction
+            clear(id)
+            fill(id, exercises)
+            if (sessions.openRows().executeAsList().any { it.template_id == id }) database.settingQueries.put(OPENED_KEY, "")
         }
     }
 

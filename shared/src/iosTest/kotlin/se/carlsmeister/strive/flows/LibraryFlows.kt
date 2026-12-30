@@ -2,6 +2,8 @@ package se.carlsmeister.strive.flows
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.PlatformInsets
@@ -43,12 +45,15 @@ import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.theme.LocalTextScale
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
+import strive.shared.generated.resources.add_count
+import strive.shared.generated.resources.add_exercises
 import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.edit
 import strive.shared.generated.resources.exercise_library
 import strive.shared.generated.resources.exercise_options
 import strive.shared.generated.resources.finish
+import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.save
 import strive.shared.generated.resources.start_template
 import strive.shared.generated.resources.tab_plan
@@ -62,11 +67,13 @@ internal const val Bench = "Bench Press BB"
 
 /**
  * The app with an empty log, once the library is seeded, on a screen of [size] whose lowest [keyboard] px the keyboard covers, with the
- * phone's text size at [fontScale]. What it shares goes to [files]; without them it has no Export and no Share. [back] sends the system's back.
+ * phone's text size at [fontScale]. What it shares goes to [files]; without them it has no Export and no Share. [back] sends the system's back,
+ * and [opening] set to true is a tap on the rest's notification. What [seed] writes is there before the app's first read.
  */
 @OptIn(ExperimentalTestApi::class, InternalTestApi::class, InternalComposeUiApi::class)
 internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboard: Int = 0, files: FileExchange? = null,
-                  back: DirectNavigationEventInput? = null, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
+                  back: DirectNavigationEventInput? = null, opening: MutableState<Boolean> = mutableStateOf(false),
+                  seed: suspend (AppGraph) -> Unit = {}, block: suspend ComposeUiTest.(AppGraph) -> Unit) {
     check(wallClock === Clock.System) { "a test left the clock pinned" }
     clearLeftOverLanguage()
     val graph = AppGraph(memoryDriver())
@@ -76,6 +83,7 @@ internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboa
             override val ime = PlatformInsets(bottom = keyboard)
         }
         runInternalSkikoComposeUiTest(size.width.toInt(), size.height.toInt(), Density(3f), windowInsets = insets) {
+            seed(graph)
             setContent {
                 if (back != null) {
                     val dispatcher = LocalNavigationEventDispatcherOwner.current!!.navigationEventDispatcher
@@ -84,7 +92,9 @@ internal fun flow(size: Size = Size(1284f, 2778f), fontScale: Float = 1f, keyboa
                         onDispose { dispatcher.removeInput(back) }
                     }
                 }
-                CompositionLocalProvider(LocalTextScale provides fontScale, LocalFiles provides files) { App(graph) }
+                CompositionLocalProvider(LocalTextScale provides fontScale, LocalFiles provides files) {
+                    App(graph, opening.value, onOpened = { opening.value = false })
+                }
             }
             waitFor { graph.library().isNotEmpty() }
             block(graph)
@@ -123,6 +133,25 @@ internal suspend fun ComposeUiTest.openPreview() {
     tap(Res.string.tab_plan)
     tap(PushACard)
     see(button(getString(Res.string.start_template)))
+}
+
+/** Opens [template]'s ⋯, on its card, its preview or the archived list. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.openOptions(template: String) = tap(hasContentDescription(getString(Res.string.options_for, template)))
+
+/** From the editor on a new template: names it and adds [exercises] from the picker. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.buildTemplate(name: String, vararg exercises: String) {
+    search(name)
+    tap(Res.string.add_exercises)
+    // The name's field first leaves with the editor.
+    waitFor { !shows(hasSetTextAction() and hasText(name)) }
+    for (exercise in exercises) {
+        search(exercise)
+        tap(button(exercise))
+    }
+    tap(button(getString(Res.string.add_count, exercises.size)))
+    see(hasContentDescription(getString(Res.string.options_for, exercises.last())))
 }
 
 /** Waits until [id] is the open workout, and proves that it is the only one: without it none is. */
