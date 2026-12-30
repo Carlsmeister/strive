@@ -46,7 +46,8 @@ seed's numbers are kg, so it writes no step or bar to an exercise whose own unit
 unit counts as kg. That is wrong if the app default is ever lb; ADR 0007 has #63 pin those units first.
 
 **A bar turned with the unit is his:** Olympic 20 kg saved as 45 lb sets `own_bar`, and it stays set
-when he goes back to kg. The step is not turned: unless he changed it, it takes corrections again in kg.
+when he goes back to kg. The step is not turned: unless he changed it, it takes corrections again in kg,
+from the next seed on. One that came while the exercise was in lb is not made up for before that.
 
 **The first seed from 5 on that a log takes releases exercises edited before version 10.** One whose
 name and other seeded fields equal that seed's, step and bar aside, loses `edited`, and the step or bar
@@ -54,7 +55,8 @@ that differs becomes his. Any other stays edited, since the log does not say whi
 changed.
 
 - **It happens once per log.** A restored backup that last took seed 4 or older goes through it as
-  soon as the app shows the restored log.
+  soon as the app shows the restored log. The seed's number is written after its transaction, so an app
+  stopped between the two takes the same seed again at the next start, which changes nothing.
 - **The comparison is with the seed bundled then.** An exercise whose other fields have been corrected
   since he edited it stays edited. In one that is released, where the seed has corrected a step or bar
   since, the log's old value is kept as his.
@@ -65,12 +67,17 @@ The code is `SqlExercises.seed`, `release`, `keepOwn`, `setSettings` and `update
 ## Consequences
 
 - **Easier:** an exercise takes corrections to its other fields after Carl has changed its settings.
+- **Those fields include type and per side, also where sets are logged.** The form refuses a change to
+  how logged sets are read; `updateSeed` does not. The sets' rows are not touched, but they are then read
+  by the new type. That was so already for every exercise not `edited`. No seed has changed either field
+  yet, and whether one may is to be decided before the first type correction ships.
 - **A value set back to the seed's stays his.** Nothing clears the flags, and no screen offers "back to
   the default".
 - **An exercise edited under an older seed can keep that seed's step or bar as if it were his.** Seed 3
-  corrected the EZ bar from 10 to 7.5 kg on eight exercises, so one of them whose step he changed before
-  that keeps 10 as his own bar until he picks another bar. Whether his log has such an exercise is not
-  checked.
+  corrected the EZ bar from 10 to 7.5 kg on eight exercises. Before version 10 a save in the settings
+  sheet or the bar menu set `edited` even with nothing changed, so one of them saved before seed 3 with
+  the bar at 10 keeps 10 as his own until he picks another bar. Whether his log has such an exercise is
+  not checked.
 - **A value he set before version 10 that the releasing seed also has is not known to be his,** so a
   later seed can correct it.
 - **The check before a restore covers both columns,** since it reads every exercise through `library`
