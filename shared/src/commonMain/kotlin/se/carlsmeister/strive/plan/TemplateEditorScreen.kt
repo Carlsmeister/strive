@@ -1,11 +1,17 @@
 package se.carlsmeister.strive.plan
 
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +45,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -48,8 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -125,6 +134,7 @@ internal class TemplateEditor(val id: Long?) {
  * A template made or changed by hand (PL-05), its values typed on the range keypad (PL-06). Nothing is stored here but a deletion, which runs
  * in [saves] and calls [onDeleted]; [onDone] saves the draft, and [onClose] leaves without it.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues, saves: CoroutineScope, onAddExercises: () -> Unit,
                                   onDone: () -> Unit, onClose: () -> Unit, onDeleted: () -> Unit) {
@@ -170,8 +180,6 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
     fun type(to: Aim.(Field) -> Field) {
         val t = typing ?: return
         val field = t.aim.to(t.field)
-        // A refused key writes nothing, or it would store the default a rest not set shows.
-        if (field == t.field) return
         typing = t.copy(field = field)
         editor.draft = editor.draft.sets(t.key) { it.typed(t.set, t.aim, field) }
     }
@@ -188,7 +196,8 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true,
         onBackCompleted = { if (typing != null) typing = null else leave() })
 
-    Box(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalGlassSource provides haze) {
+    val intoView = if (reduceMotion) AtOnce else LocalBringIntoViewSpec.current
+    Box(Modifier.fillMaxSize()) { CompositionLocalProvider(LocalGlassSource provides haze, LocalBringIntoViewSpec provides intoView) {
         // Its own background inside the source, as on the open workout, or the keypad's glass would show the page sharp.
         Column(Modifier.fillMaxSize().hazeSource(haze).background(MaterialTheme.colorScheme.background).padding(top = padding.calculateTopPadding())) {
             NavBar(stringResource(if (id == null) Res.string.new_template else Res.string.edit_template), cancel = stringResource(Res.string.cancel),
@@ -201,9 +210,17 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
             val previous = last
             if (editor.original == null || defaultRest == null || defaultUnit == null || previous == null) return@Column
             val foot = if (typing == null) 0.dp else keypad
+            // Shrinks with the dock, or a page near its end would jump. Opening takes [foot] at once: the scroll to the open cell needs the room.
+            val leavingFoot = animateDpAsState(foot, if (typing == null && !reduceMotion) Motion.settle(Dp.VisibilityThreshold) else snap())
             Column(
                 Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { typing = null; focus.clearFocus() } }.verticalScroll(scroll)
-                    .padding(start = space.s16, top = space.s8, end = space.s16, bottom = maxOf(padding.calculateBottomPadding() + space.s24, foot)),
+                    .padding(start = space.s16, top = space.s8, end = space.s16)
+                    // A bottom padding read in layout, so its frames do not recompose the page.
+                    .layout { page, constraints ->
+                        val bottom = maxOf(padding.calculateBottomPadding() + space.s24, foot, leavingFoot.value).roundToPx()
+                        val placeable = page.measure(constraints.offset(vertical = -bottom))
+                        layout(placeable.width, placeable.height + bottom) { placeable.place(0, 0) }
+                    },
                 Arrangement.spacedBy(space.s16),
             ) {
                 val minutes = stringResource(Res.string.about_minutes, estimatedMinutes(draft.plans, defaultRest))
@@ -251,6 +268,14 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
             onClose = { deleting = false }, onDeleted,
         )
     } }
+}
+
+/** Reduce Motion's scroll to the open cell: a jump. */
+// shortcut: Compose 1.12.1 calls this spec deprecated but still reads it, and has no other way; when a bump drops it, scroll by hand.
+@OptIn(ExperimentalFoundationApi::class)
+private val AtOnce = object : BringIntoViewSpec {
+    @Suppress("OVERRIDE_DEPRECATION")
+    override val scrollAnimationSpec: AnimationSpec<Float> = snap()
 }
 
 /** A new template's name, which takes the caret as the editor opens with nothing in it. */

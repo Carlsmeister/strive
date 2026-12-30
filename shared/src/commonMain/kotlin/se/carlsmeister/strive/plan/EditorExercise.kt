@@ -38,7 +38,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -94,10 +97,12 @@ import strive.shared.generated.resources.col_reps
 import strive.shared.generated.resources.col_seconds
 import strive.shared.generated.resources.col_set
 import strive.shared.generated.resources.cue
+import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.field_metres
 import strive.shared.generated.resources.from_the_log
 import strive.shared.generated.resources.move_down
 import strive.shared.generated.resources.move_up
+import strive.shared.generated.resources.name_time
 import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.progression
 import strive.shared.generated.resources.remove_exercise
@@ -132,6 +137,7 @@ internal fun EditorExercise(
     val own = typing?.takeIf { it.key == e.key }
     val fill = filled?.takeIf { it.key == e.key }
     val space = StriveTheme.spacing
+    val focus = LocalFocusManager.current
     // Only working and failure sets take a target weight, so without one there is nothing to choose for.
     val weighed = sets.indexOfFirst { it.kind.numbered }.takeIf { exercise.type.weighs }?.takeIf { it >= 0 }
     val weightRow = weighed != null && (e.weighing || sets.any { it.weight != null })
@@ -143,15 +149,21 @@ internal fun EditorExercise(
     sets.forEachIndexed { i, set ->
         // A set has no id. A new count gives every row a new state, or the row under a deleted one would take over its swipe.
         key(sets.size, i) {
+            val remove = { onEdit { sets(e.key) { it.filterIndexed { j, _ -> j != i } } } }
+            val removeWord = stringResource(Res.string.name_time, stringResource(Res.string.delete), "${stringResource(Res.string.col_set)} ${badges[i]}")
             val row: @Composable ((() -> Unit) -> Unit) -> Unit = { guard ->
                 val flash = flash(fill, i)
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 38.dp).background(MaterialTheme.colorScheme.background),
+                    Modifier.fillMaxWidth().heightIn(min = 38.dp).background(MaterialTheme.colorScheme.background)
+                        // A screen reader cannot swipe. Merged, or the row is no element of its own and never offers the action.
+                        .then(if (sets.size == 1) Modifier else Modifier.semantics(mergeDescendants = true) {
+                            customActions = listOf(CustomAccessibilityAction(removeWord) { remove(); true })
+                        }),
                     Arrangement.spacedBy(space.s8), Alignment.CenterVertically,
                 ) {
                     SetBadge(badges[i], set.kind, numberAsWorking(kinds, i), { kind ->
                         onEdit { sets(e.key) { it.mapIndexed { j, s -> if (j == i) s.copy(kind = kind) else s } } }
-                    }, guard)
+                    }, guard = { open -> guard { focus.clearFocus(); open() } })
                     Text(previousOf(kinds, i, last)?.let { setText(it, exercise.type, swedish) } ?: "–", Modifier.weight(1f),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.css(), maxLines = 1,
                         overflow = TextOverflow.Ellipsis)
@@ -169,7 +181,7 @@ internal fun EditorExercise(
                 }
             }
             if (sets.size == 1) row { it() }
-            else SwipeToDelete(RowShape, { onEdit { sets(e.key) { it.filterIndexed { j, _ -> j != i } } } }) { row { tap(it) } }
+            else SwipeToDelete(RowShape, remove) { row { tap(it) } }
         }
         if (ends && i < sets.lastIndex) {
             val open = own?.set == i && own.aim == Aim.Rest
@@ -186,11 +198,12 @@ internal fun EditorExercise(
     val rows = listOfNotNull<@Composable () -> Unit>(
         if (weightRow) ({
             val weight = targetWeight(exercise, defaultUnit)
-            Box(Modifier.clearOf(own?.aim == Aim.Weight, foot)) {
+            val open = own?.takeIf { it.aim == Aim.Weight }
+            Box(Modifier.clearOf(open != null, foot)) {
                 PullDownRow(
                     stringResource(Res.string.target_weight), listOf(false, true), weight != null,
-                    { stringResource(if (it) Res.string.choose_weight else Res.string.from_the_log) }, quiet = true,
-                    value = weight ?: stringResource(Res.string.from_the_log),
+                    { stringResource(if (it) Res.string.choose_weight else Res.string.from_the_log) }, quiet = open == null,
+                    value = (if (open == null) weight else open.field.text.ifEmpty { null }) ?: stringResource(Res.string.from_the_log),
                 ) { choose ->
                     // The row stays while the weight is emptied, on the way to another one too.
                     onEdit { change(e.key) { it.copy(weighing = true) }.sets(e.key) { if (choose) it else it.weigh(null) } }
@@ -215,6 +228,7 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
     val block = blocks[at]
     val others = draft.exercises.filter { it.key != e.key }
     val colors = MaterialTheme.colorScheme
+    val focus = LocalFocusManager.current
     var menu by remember { mutableStateOf(false) }
     var restMenu by remember { mutableStateOf(false) }
     var cueing by remember { mutableStateOf(false) }
@@ -226,7 +240,7 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
             Text(exercise.name, Modifier.weight(1f).padding(vertical = 6.dp).semantics { heading() }, color = colors.primary,
                 style = MaterialTheme.typography.titleMedium.css())
             Box {
-                MorePill(stringResource(Res.string.options_for, exercise.name), { menu = true })
+                MorePill(stringResource(Res.string.options_for, exercise.name), { focus.clearFocus(); menu = true })
                 GlassMenu(menu, ::close) {
                     if (restMenu) RestRows(exercise.plan.sets.map { it.rest ?: defaultRest }, onBack = { restMenu = false }) { rest ->
                         close()

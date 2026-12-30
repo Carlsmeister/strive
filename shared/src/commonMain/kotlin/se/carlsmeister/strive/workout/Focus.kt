@@ -761,7 +761,7 @@ internal fun SetRow(
 /**
  * The rest between two sets (Q17), "Vila 2:00" between two lines; teal after the last set logged, where the rest is now. It never counts
  * down, the T5 card does (Carl, 2026-11-03). A tap changes it, as a rest line does in T4: D's 20 pt line inside a 44 pt target. [tight] is
- * the template editor's `.restl.tight`: 28 tall, its target over the rows beside it.
+ * the template editor's `.restl.tight`: 28 tall, its target reaching over the row above; the row below is drawn over it.
  */
 @Composable
 internal fun RestLine(seconds: Int, now: Boolean, label: String, tight: Boolean = false, onClick: () -> Unit) {
