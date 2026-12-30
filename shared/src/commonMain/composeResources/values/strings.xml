@@ -464,4 +464,35 @@
     <string name="weights_unchanged">Weights are not changed.</string>
     <string name="keep_as_is">Keep as it is</string>
     <string name="update">Update</string>
+    <!-- The template editor (#61) -->
+    <string name="new_template">New template</string>
+    <string name="edit_template">Edit template</string>
+    <string name="create_template">Create template</string>
+    <string name="template_name">Template name</string>
+    <string name="template_note">Template note</string>
+    <string name="template_name_options">Rename or edit the note</string>
+    <string name="template_empty">Add the exercises you train</string>
+    <string name="template_empty_body">Pick them from the library. Each one starts with three sets you can change here.</string>
+    <string name="template_needs">Done saves the template once it has a name and an exercise.</string>
+    <string name="delete_template">Delete template</string>
+    <string name="discard_template">Discard changes?\nYour changes to %1$s are not saved.</string>
+    <string name="discard_new_template">Discard changes?\nThe new template is not saved.</string>
+    <string name="cue">Cue</string>
+    <string name="progression">Progression</string>
+    <string name="target_weight">Target weight</string>
+    <string name="from_the_log">From the log</string>
+    <string name="choose_weight">Choose a weight</string>
+    <string name="same_for_rest">Same for the rest</string>
+    <plurals name="sets_copied"><item quantity="one">%1$d set: %2$s</item><item quantity="other">%1$d sets: %2$s</item></plurals>
+    <string name="reorder_named">Reorder %1$s</string>
+    <string name="aim_title">%1$s · set %2$s · %3$s</string>
+    <string name="aim_cell">%1$s for %2$s set %3$s</string>
+    <string name="aim_reps">reps</string>
+    <string name="aim_metres">metres</string>
+    <string name="aim_time">time</string>
+    <string name="aim_rest">rest</string>
+    <string name="range_key">Range</string>
+    <string name="lower_ends">Lower both ends</string>
+    <string name="raise_ends">Raise both ends</string>
+    <string name="hide_keypad">Hide keypad</string>
 </resources>

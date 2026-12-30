@@ -82,6 +82,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -586,6 +587,45 @@ internal fun ColumnLabels(type: ExerciseType, unit: WeightUnit, perSide: Boolean
 }
 
 /**
+ * A set's badge, which a tap changes the type with (Q21): [number] is the one it has or would have as a working set. The next set's, [current],
+ * is filled: teal, or a warm-up, failure or drop set's own colour (WO-01-picked, WO-02-s9f, s9d). A logged set [stays] where it is, whatever
+ * its type becomes, and its menu says so (P8, WO-13-logged).
+ */
+@Composable
+internal fun SetBadge(
+    badge: String, kind: SetKind, number: Int, onKind: (SetKind) -> Unit, guard: (() -> Unit) -> Unit, current: Boolean = false, stays: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        val label = stringResource(Res.string.set_type, badge)
+        // VoiceOver reads a failure set's number with its type, since the colour alone says nothing: "Set 2, till failure".
+        val desc = if (kind == SetKind.Failure) stringResource(Res.string.set_failure, badge) else label
+        val tinted = kind != SetKind.Normal
+        val fill = when { !current -> colors.surfaceContainerHigh; tinted -> kind.tint; else -> colors.primary }
+        Box(
+            Modifier.width(SetColumn).height(28.dp).clip(MaterialTheme.shapes.small).background(fill)
+                .clickable(onClickLabel = label) { guard { menu = true } }.semantics { contentDescription = desc },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(badge, style = MaterialTheme.typography.bodyMedium.board(), fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold,
+                color = when { !current -> kind.tint; tinted -> colors.onTertiary; else -> colors.onPrimary })
+        }
+        GlassMenu(menu, { menu = false }) {
+            if (stays) {
+                MenuTitle(stringResource(Res.string.set_stays), Modifier.padding(bottom = StriveTheme.spacing.s8))
+                MenuSeparator()
+            }
+            // Each type with the badge the set would take: W, the number it has or would have as a working set, D, that number.
+            for (k in listOf(SetKind.Warmup, SetKind.Normal, SetKind.Drop, SetKind.Failure)) {
+                MenuRow(stringResource(k.label), { menu = false; onKind(k) }, checked = k == kind, tail = k.letter ?: "$number",
+                    tailColor = if (k == SetKind.Normal) colors.primary else k.tint, tailBadge = true)
+            }
+        }
+    }
+}
+
+/**
  * A's set row as D draws it: the badge (a tap changes the set's type, Q21), Förra, the values in fields that open the dock on that
  * field, and the set's own ✓. The next set is tinted. Its background is opaque under the tint, so the red of a swipe never shows
  * through before the row moves. In a [past] workout Förra is left empty and a superset's letter leads the row (WO-25-edit).
@@ -599,7 +639,6 @@ internal fun SetRow(
     val colors = MaterialTheme.colorScheme
     val sv = swedish
     val texts = cells(set, type, sv)
-    var menu by remember { mutableStateOf(false) }
     val reduceMotion = StriveTheme.reduceMotion
     val scope = rememberCoroutineScope()
     val nextRow = StriveTheme.roles.stateNextRow
@@ -650,34 +689,7 @@ internal fun SetRow(
         horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8),
     ) {
         if (past) letter?.let { Tag(it) }
-        Box {
-            val label = stringResource(Res.string.set_type, badge)
-            // VoiceOver reads a failure set's number with its type, since the colour alone says nothing: "Set 2, till failure".
-            val desc = if (set.kind == SetKind.Failure) stringResource(Res.string.set_failure, badge) else label
-            // The next set's badge is filled: teal, or a warm-up, failure or drop set's own colour (WO-01-picked, WO-02-s9f, s9d).
-            val tinted = set.kind != SetKind.Normal
-            val fill = when { !current -> colors.surfaceContainerHigh; tinted -> set.kind.tint; else -> colors.primary }
-            Box(
-                Modifier.width(SetColumn).height(28.dp).clip(MaterialTheme.shapes.small).background(fill)
-                    .clickable(onClickLabel = label) { guard { menu = true } }.semantics { contentDescription = desc },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(badge, style = MaterialTheme.typography.bodyMedium.board(), fontWeight = if (current) FontWeight.Bold else FontWeight.SemiBold,
-                    color = when { !current -> set.kind.tint; tinted -> colors.onTertiary; else -> colors.onPrimary })
-            }
-            GlassMenu(menu, { menu = false }) {
-                // P8: a logged set keeps its place, whatever its type becomes (WO-13-logged).
-                if (set.done) {
-                    MenuTitle(stringResource(Res.string.set_stays), Modifier.padding(bottom = StriveTheme.spacing.s8))
-                    MenuSeparator()
-                }
-                // Each type with the badge the set would take: W, the number it has or would have as a working set, D, that number.
-                for (kind in listOf(SetKind.Warmup, SetKind.Normal, SetKind.Drop, SetKind.Failure)) {
-                    MenuRow(stringResource(kind.label), { menu = false; onKind(kind) }, checked = kind == set.kind, tail = kind.letter ?: "$number",
-                        tailColor = if (kind == SetKind.Normal) colors.primary else kind.tint, tailBadge = true)
-                }
-            }
-        }
+        SetBadge(badge, set.kind, number, onKind, guard, current, stays = set.done)
         if (past) Spacer(Modifier.weight(1f)) else Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             letter?.let { Tag(it, Modifier.padding(end = 8.dp)) }
             // A distance set's three values wrap beside its three cells rather than lose the time.
@@ -748,14 +760,15 @@ internal fun SetRow(
 
 /**
  * The rest between two sets (Q17), "Vila 2:00" between two lines; teal after the last set logged, where the rest is now. It never counts
- * down, the T5 card does (Carl, 2026-11-03). A tap changes it, as a rest line does in T4: D's 20 pt line inside a 44 pt target.
+ * down, the T5 card does (Carl, 2026-11-03). A tap changes it, as a rest line does in T4: D's 20 pt line inside a 44 pt target. [tight] is
+ * the template editor's `.restl.tight`: 28 tall, its target over the rows beside it.
  */
 @Composable
-internal fun RestLine(seconds: Int, now: Boolean, label: String, onClick: () -> Unit) {
+internal fun RestLine(seconds: Int, now: Boolean, label: String, tight: Boolean = false, onClick: () -> Unit) {
     val line = if (now) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
     Row(
-        Modifier.fillMaxWidth().heightIn(min = StriveTheme.sizes.touch).clickable(onClickLabel = label, onClick = onClick)
-            .semantics { contentDescription = label },
+        Modifier.fillMaxWidth().then(if (tight) Modifier.touchTall().heightIn(min = 28.dp) else Modifier.heightIn(min = StriveTheme.sizes.touch))
+            .clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(Modifier.weight(1f).height(2.dp).background(line, RoundedCornerShape(1.dp)))
@@ -828,6 +841,25 @@ internal fun ExerciseOverview(e: SessionExercise, first: Boolean, last: Boolean,
     }
 }
 
+/** `.qs`: the card of a workout or a template without exercises, an [icon] in a disc over its [title], its [body] and one filled [action]. */
+@Composable
+internal fun StartCard(icon: ImageVector, title: String, body: String, action: String, onAction: () -> Unit) {
+    val space = StriveTheme.spacing
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().background(colors.surface, ShapeLargeIncreased).padding(horizontal = space.s20, vertical = space.s24),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(space.s12),
+    ) {
+        Box(Modifier.size(72.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(32.dp), tint = colors.onPrimaryContainer)
+        }
+        Text(title, style = MaterialTheme.typography.headlineSmall.board(), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(body, style = MaterialTheme.typography.bodyMedium.board(), color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+        Button(onAction, Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = MaterialTheme.shapes.large) { Text(action) }
+    }
+}
+
 /**
  * C's empty workout (decision 40): what to do, the library, and quick picks that add an exercise in one tap: the ones marked Ja,
  * else the ones done most recently.
@@ -839,19 +871,7 @@ internal fun QuickStart(picks: List<Pair<Long, String>>, fromMarks: Boolean, onL
     val colors = MaterialTheme.colorScheme
     // `.qs`'s margin-top 8 under `.body`'s own 8, which the list's top padding draws (WO-01-marks, WO-01-none).
     Column(verticalArrangement = Arrangement.spacedBy(space.s24), modifier = Modifier.padding(top = space.s8)) {
-        Column(
-            Modifier.fillMaxWidth().background(colors.surface, ShapeLargeIncreased).padding(horizontal = space.s20, vertical = space.s24),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(space.s12),
-        ) {
-            Box(Modifier.size(72.dp).background(colors.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(StriveIcons.Plus, null, Modifier.size(32.dp), tint = colors.onPrimaryContainer)
-            }
-            Text(stringResource(Res.string.what_today), style = MaterialTheme.typography.headlineSmall.board(), fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(stringResource(Res.string.what_today_body), style = MaterialTheme.typography.bodyMedium.board(), color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center)
-            Button(onLibrary, Modifier.fillMaxWidth().heightIn(min = 50.dp), shape = MaterialTheme.shapes.large) { Text(stringResource(Res.string.add_exercises)) }
-        }
+        StartCard(StriveIcons.Plus, stringResource(Res.string.what_today), stringResource(Res.string.what_today_body), stringResource(Res.string.add_exercises), onLibrary)
         if (picks.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(space.s12)) {
                 Row {

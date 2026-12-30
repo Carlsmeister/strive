@@ -137,6 +137,7 @@ import se.carlsmeister.strive.ui.MenuTiles
 import se.carlsmeister.strive.ui.Toast
 import strive.shared.generated.resources.exercise_removed
 import strive.shared.generated.resources.restored
+import strive.shared.generated.resources.sets_copied
 import strive.shared.generated.resources.swap_refused
 import strive.shared.generated.resources.swapped_for
 import strive.shared.generated.resources.undo
@@ -676,10 +677,10 @@ internal fun BoxScope.DockOverlay(open: Pair<SessionExercise, Int>?, onClose: ()
 }
 
 /**
- * The one toast (P4) of a workout, an edit or Plan: Restored (WO-02-s16) and a template's note (WO-02-s1) under the bar, Removed with its
- * Undo, Swapped, SwapRefused (#92), TemplateSaved (PL-01-saved) and Archived with its Undo (PL-03-archived) [bottom] above the screen's
- * foot: 40 (WO-02-removed, WO-02-swap), clear of the rest card, or in an edit and on Plan clear of the tab bar. Its hold runs on the graph,
- * so this only draws it.
+ * The one toast (P4) of a workout, an edit, Plan or the template editor: Restored (WO-02-s16) and a template's note (WO-02-s1) under the
+ * bar, Removed with its Undo, Swapped, SwapRefused (#92), TemplateSaved (PL-01-saved), Archived with its Undo (PL-03-archived) and Copied
+ * (PL-06-same) [bottom] above the screen's foot: 40 (WO-02-removed, WO-02-swap), clear of the rest card, or in an edit and on Plan clear of
+ * the tab bar. Its hold runs on the graph, so this only draws it.
  */
 @Composable
 internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () -> Unit) {
@@ -708,6 +709,7 @@ internal fun BoxScope.ToastOverlay(toast: WorkoutToast?, bottom: Dp, onUndo: () 
             WorkoutToast.TemplateSaved -> Toast(stringResource(Res.string.template_saved), icon = StriveIcons.Check)
             is WorkoutToast.Archived -> Toast(stringResource(Res.string.template_archived, t.name), icon = StriveIcons.Archive,
                 action = stringResource(Res.string.undo), onAction = onUndo)
+            is WorkoutToast.Copied -> Toast(pluralStringResource(Res.plurals.sets_copied, t.sets, t.sets, t.aims), icon = StriveIcons.Copy, iconSize = 18.dp)
         }
     }
 }
@@ -832,11 +834,8 @@ internal fun ExerciseHeader(
                         MenuRow(stringResource(Res.string.remove_exercise), { menu = false; graph.toasts.show(WorkoutToast.Removed(e.name, e.id)) },
                             icon = StriveIcons.Trash, danger = true)
                     } else {
-                        MenuRow(stringResource(Res.string.rest_all), { restMenu = false }, back = true)
-                        MenuSeparator()
-                        val all = e.sets.map { restOf(it, defaultRest) }.distinct().singleOrNull()
-                        for (r in listOf(60, 90, 120, 150, 180)) {
-                            MenuRow(clock(r.toLong()), { menu = false; restMenu = false; scope.launch { sessions.setRestAll(e.id, r) } }, checked = all == r)
+                        RestRows(e.sets.map { restOf(it, defaultRest) }, onBack = { restMenu = false }) {
+                            menu = false; restMenu = false; scope.launch { sessions.setRestAll(e.id, it) }
                         }
                     }
                 }
@@ -878,7 +877,9 @@ internal fun ExerciseHeader(
             dialog = null
             scope.launch { graph.exercises.setNote(e.exerciseId, n) }
         }, onDismiss = { dialog = null })
-        "superset" -> SupersetDialog(w, e) { dialog = null }
+        "superset" -> SupersetDialog(e.name, supersetPartners(w, e).map { it.id to it.name }, { other ->
+            scope.launch { sessions.superset(e.id, other) }
+        }) { dialog = null }
         "settings" -> SettingsDialog(e, defaultUnit) { dialog = null }
         // EX-05 over the workout (O-02): nothing is pushed, so Done leaves the workout where it was.
         // Its ⋯ opens the form over the sheet, which cannot delete the exercise: a workout has it.
@@ -887,6 +888,15 @@ internal fun ExerciseHeader(
             ExerciseScreen(e.exerciseId, PaddingValues(bottom = 48.dp), parent = null, onBack = { dialog = null })
         }
     }
+}
+
+/** The rows of an exercise's ⋯ behind Rest for all sets: back, and the rests to choose, checked when all [rests] are that one. */
+@Composable
+internal fun RestRows(rests: List<Int>, onBack: () -> Unit, onPick: (Int) -> Unit) {
+    MenuRow(stringResource(Res.string.rest_all), onBack, back = true)
+    MenuSeparator()
+    val all = rests.distinct().singleOrNull()
+    for (r in listOf(60, 90, 120, 150, 180)) MenuRow(clock(r.toLong()), { onPick(r) }, checked = all == r)
 }
 
 /** `.exnote` with its bold label: "Plan Skulderbladen ihop.", "Previous Kändes stark idag." */
@@ -956,19 +966,17 @@ internal fun OrderDialog(w: Workout, onDone: () -> Unit) {
 }
 
 /**
- * Skapa superset (WO-10): the line under the title, then the workout's other exercises left-aligned in a `.list`, 4 dp further down;
- * the one tapped joins this one in a superset, right after it. One ghost Cancel.
+ * Skapa superset (WO-10): the line under the title, then the [partners], the ids and names of the other exercises, left-aligned in a `.list`,
+ * 4 dp further down; the one tapped joins the exercise called [name] in a superset, right after it. One ghost Cancel.
  */
 @Composable
-private fun SupersetDialog(w: Workout, e: SessionExercise, onDone: () -> Unit) {
-    val sessions = LocalAppGraph.current.sessions
-    val scope = rememberCoroutineScope()
+internal fun SupersetDialog(name: String, partners: List<Pair<Long, String>>, onPick: (Long) -> Unit, onDone: () -> Unit) {
     AlertBox(onDone) {
         AlertText(stringResource(Res.string.superset_create), MaterialTheme.typography.titleMedium)
-        AlertText(stringResource(Res.string.superset_moves, e.name), MaterialTheme.typography.bodyMedium)
+        AlertText(stringResource(Res.string.superset_moves, name), MaterialTheme.typography.bodyMedium)
         // A long list scrolls inside its block, so Cancel stays on screen; a short one is as tall as its rows.
-        ListBlock(supersetPartners(w, e).map { other ->
-            { ListRow(other.name, onClick = { scope.launch { sessions.superset(e.id, other.id) }; onDone() }) }
+        ListBlock(partners.map { (id, other) ->
+            { ListRow(other, onClick = { onPick(id); onDone() }) }
         }, Modifier.fillMaxWidth().padding(top = StriveTheme.spacing.s4).weight(1f, fill = false).clip(MaterialTheme.shapes.large)
             .verticalScroll(rememberScrollState()))
         AlertButton(stringResource(Res.string.cancel), MaterialTheme.colorScheme.primary, onDone,

@@ -29,7 +29,7 @@ internal data class TemplateDraft(val name: String = "", val note: String = "", 
 
 internal fun Template.draft(): TemplateDraft = TemplateDraft(name, note, exercises.mapIndexed { i, e -> DraftExercise(i + 1L, e) })
 
-/** Whether the two differ in more than spaces around the name and note and the numbers of the supersets. */
+/** Whether name, note or plans differ, ignoring spaces around name and note and the numbers of the supersets. */
 internal fun TemplateDraft.differsFrom(other: TemplateDraft): Boolean =
     name.trim() != other.name.trim() || note.trim() != other.note.trim() || renumbered(plans) != renumbered(other.plans)
 
@@ -51,7 +51,7 @@ internal fun TemplateDraft.add(picked: List<Exercise>, superset: Boolean): Templ
 internal fun TemplateDraft.change(key: Long, to: (DraftExercise) -> DraftExercise): TemplateDraft =
     copy(exercises = exercises.map { if (it.key == key) to(it) else it })
 
-private fun DraftExercise.plan(to: (PlannedExercise) -> PlannedExercise) = copy(exercise = exercise.copy(plan = to(exercise.plan)))
+internal fun DraftExercise.plan(to: (PlannedExercise) -> PlannedExercise) = copy(exercise = exercise.copy(plan = to(exercise.plan)))
 
 internal fun TemplateDraft.sets(key: Long, to: (List<PlannedSet>) -> List<PlannedSet>): TemplateDraft =
     change(key) { e -> e.plan { it.copy(sets = to(it.sets)) } }

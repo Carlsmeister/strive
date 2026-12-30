@@ -250,6 +250,16 @@ private fun ExerciseRow(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boo
     }
 }
 
+private fun range(from: String, to: String) = if (from == to) from else "$from–$to"
+private fun range(r: ClosedRange<Double>, swedish: Boolean) = range(kilos(r.start, swedish), kilos(r.endInclusive, swedish))
+
+/** The weight the working sets aim at, "80–82.5 kg" or "+10 kg"; null without one, or for a type that does not weigh. */
+@Composable
+internal fun targetWeight(e: TemplateExercise, defaultUnit: WeightUnit): String? =
+    targetLine(e.plan.sets).weight?.takeIf { e.type.weighs }?.let {
+        (if (e.type == ExerciseType.BodyweightReps) "+" else "") + range(it, Locale.current.language == "sv") + " " + stringResource((e.unit ?: defaultUnit).label)
+    }
+
 /**
  * [targetLine] in words: "+10 kg · 2 × 8–12 @ 2 · set 2 to failure · rest 1:30". What the exercise's type does not record is left out, as it is
  * when the workout starts, since the type can change after the template was made. The rest only when it [rests] by itself, so not in a superset.
@@ -259,15 +269,11 @@ private fun ExerciseRow(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boo
 internal fun targets(e: TemplateExercise, defaultUnit: WeightUnit, rests: Boolean, separator: String = " · "): AnnotatedString {
     val swedish = Locale.current.language == "sv"
     val line = targetLine(e.plan.sets)
-    fun range(from: String, to: String) = if (from == to) from else "$from–$to"
-    fun range(r: ClosedRange<Double>) = range(kilos(r.start, swedish), kilos(r.endInclusive, swedish))
-
-    val weight = line.weight?.takeIf { e.type.weighs }
-        ?.let { (if (e.type == ExerciseType.BodyweightReps) "+" else "") + range(it) + " " + stringResource((e.unit ?: defaultUnit).label) }
+    val weight = targetWeight(e, defaultUnit)
     val time = line.seconds?.let { range(clock(it.first.toLong()), clock(it.last.toLong())) }
     val aim = when (e.type) {
         ExerciseType.Time -> time
-        ExerciseType.Distance -> line.metres?.let { "${range(it)} m" } ?: time
+        ExerciseType.Distance -> line.metres?.let { "${range(it, swedish)} m" } ?: time
         else -> line.reps?.text()
     }
     val rir = line.rir?.takeIf { e.type.countsReps }?.let { " @ ${it.text()}" }.orEmpty()

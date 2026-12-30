@@ -12,7 +12,10 @@ import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** What the toast on the open workout, on a past one's edit and on Plan says; Plan shows only [TemplateSaved] and [Archived]. */
+/**
+ * What the toast on the open workout, on a past one's edit, on Plan and on the template editor says; Plan shows only [TemplateSaved] and
+ * [Archived], the editor only [Copied] and [TemplateSaved].
+ */
 internal sealed interface WorkoutToast {
     data object Restored : WorkoutToast
     data class Removed(val name: String, val sessionExerciseId: Long) : WorkoutToast
@@ -23,6 +26,8 @@ internal sealed interface WorkoutToast {
     data class TemplateNote(val text: String) : WorkoutToast
     data object TemplateSaved : WorkoutToast
     data class Archived(val name: String, val templateId: Long) : WorkoutToast
+    /** Same for the rest gave [sets] sets in the template editor these [aims] (PL-06-same). */
+    data class Copied(val sets: Int, val aims: String) : WorkoutToast
 }
 
 /**
@@ -42,8 +47,8 @@ internal fun holdFor(toast: WorkoutToast, millis: Long, screenReader: Boolean) =
 internal expect fun screenReaderRunning(): Boolean
 
 /**
- * The one toast of the open workout, a past one's edit and Plan, and its hold (P4, P5). A removed exercise is only hidden while its
- * toast shows; its rows are deleted when the toast ends, is replaced, or is settled, so Undo and a
+ * The one toast of the open workout, a past one's edit, Plan and the template editor, and its hold (P4, P5). A removed exercise is only
+ * hidden while its toast shows; its rows are deleted when the toast ends, is replaced, or is settled, so Undo and a
  * killed app both bring it back. An archived template is archived before its toast shows, and Undo writes it back through [restore].
  */
 internal class WorkoutToasts(

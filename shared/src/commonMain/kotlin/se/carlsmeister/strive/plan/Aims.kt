@@ -66,6 +66,13 @@ internal fun PlannedSet.with(aim: Aim, f: Field): PlannedSet = when (aim) {
     Aim.Weight -> copy(weight = f.value.takeUnless { it == 0.0 })
 }
 
+/**
+ * The sets once the field [f] is typed into the one at [set]. A weight goes to every working and failure set, also when it is emptied: on the
+ * way to another number a warm-up keeps its own.
+ */
+internal fun List<PlannedSet>.typed(set: Int, aim: Aim, f: Field): List<PlannedSet> =
+    mapIndexed { i, s -> if (if (aim == Aim.Weight) s.kind.numbered else i == set) s.with(aim, f) else s }
+
 /** The field after the key [k]. */
 internal fun Aim.key(f: Field, k: Char, separator: Char): Field = when (this) {
     Aim.Reps, Aim.Rir -> rangeKey(f, k)
@@ -105,6 +112,17 @@ private fun Aim.rangeStep(f: Field, by: Int): Field {
     val range = f.range
     val next = if (range != null) range.first + by..range.last + by else if (by > 0) limits.first..limits.first else return f
     return if (next.first in limits && next.last in limits) Field(next.text(), fresh = false) else f
+}
+
+/** Where Next goes from [aim] of the set at [set]: its next aim, then the next set's first; null on the last, and for a rest or a weight. */
+internal fun nextAim(type: ExerciseType, sets: Int, set: Int, aim: Aim): Pair<Int, Aim>? {
+    val aims = aims(type)
+    return when {
+        aim !in aims -> null
+        aim != aims.last() -> set to aims[aims.indexOf(aim) + 1]
+        set + 1 < sets -> set + 1 to aims.first()
+        else -> null
+    }
 }
 
 /** The key beside 0: – makes a range, [decimal] a fraction, and a time has none. */

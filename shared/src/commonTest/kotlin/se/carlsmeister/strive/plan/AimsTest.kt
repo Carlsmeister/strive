@@ -2,6 +2,7 @@ package se.carlsmeister.strive.plan
 
 import se.carlsmeister.strive.data.ExerciseType
 import se.carlsmeister.strive.data.PlannedSet
+import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.workout.Field
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,6 +74,25 @@ class AimsTest {
             mapOf(Aim.Reps to '–', Aim.Rir to '–', Aim.Metres to ',', Aim.Seconds to null, Aim.Rest to null, Aim.Weight to ','),
             Aim.entries.associateWith { it.separator(',') },
         )
+    }
+
+    @Test
+    fun nextWalksASetsAimsThenTheNextSetsAndEndsOnTheLast() {
+        fun walk(type: ExerciseType) = generateSequence(0 to aims(type).first()) { (set, aim) -> nextAim(type, sets = 3, set, aim) }.take(9).toList()
+        assertEquals(listOf(0 to Aim.Reps, 0 to Aim.Rir, 1 to Aim.Reps, 1 to Aim.Rir, 2 to Aim.Reps, 2 to Aim.Rir), walk(ExerciseType.WeightReps))
+        assertEquals(
+            listOf(0 to Aim.Metres, 0 to Aim.Seconds, 1 to Aim.Metres, 1 to Aim.Seconds, 2 to Aim.Metres, 2 to Aim.Seconds), walk(ExerciseType.Distance),
+        )
+        assertEquals(listOf(0 to Aim.Seconds, 1 to Aim.Seconds, 2 to Aim.Seconds), walk(ExerciseType.Time))
+        for (aim in listOf(Aim.Rest, Aim.Weight)) assertNull(nextAim(ExerciseType.WeightReps, sets = 3, set = 0, aim), "$aim")
+    }
+
+    @Test
+    fun aTypedWeightIsEveryWorkingSetsAndAnotherValueItsSetsAlone() {
+        val sets = listOf(PlannedSet(SetKind.Warmup, weight = 20.0), PlannedSet(), PlannedSet(SetKind.Failure), PlannedSet(SetKind.Drop, weight = 40.0))
+        assertEquals(listOf(20.0, 80.0, 80.0, 40.0), sets.typed(1, Aim.Weight, Field("80")).map { it.weight })
+        assertEquals(listOf(20.0, null, null, 40.0), sets.typed(1, Aim.Weight, Field("")).map { it.weight })
+        assertEquals(listOf(null, null, 8..8, null), sets.typed(2, Aim.Reps, Field("8")).map { it.reps })
     }
 
     @Test
