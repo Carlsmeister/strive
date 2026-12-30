@@ -54,11 +54,21 @@ internal fun dropIndex(heights: List<Int>, gap: Int, from: Int, offset: Float): 
     return from + (from + 1..heights.lastIndex).count { middle(it) < bottom } - (0..<from).count { middle(it) > top }
 }
 
+/**
+ * How far the finger is into the bottom [edge] of a [page] that tall, or as a negative its top one. An edge it [grabbed] the block in starts there,
+ * or a drag out of it would scroll the page the wrong way.
+ */
+internal fun intoEdge(finger: Float, grabbed: Float, page: Int, edge: Float): Float {
+    val top = minOf(edge, grabbed)
+    val bottom = maxOf(page - edge, grabbed)
+    return (if (finger < top) finger - top else (finger - bottom).coerceAtLeast(0f)).coerceIn(-edge, edge)
+}
+
 /** The place of the block that holds the exercise [key]; -1 without one. */
 internal fun TemplateDraft.blockOf(key: Long): Int = blocks.indexOfFirst { block -> block.any { it.key == key } }
 
 /** The block at [from], lifted by a finger at [grabbed] on the page. */
-internal class Lift(val from: Int, private val heights: List<Int>, private val gap: Int, private val grabbed: Float, private val scroll: ScrollState) {
+internal class Lift(val from: Int, private val heights: List<Int>, private val gap: Int, val grabbed: Float, private val scroll: ScrollState) {
     private val scrolled = scroll.value
     /** Where the finger is, from the top of what shows of the page. */
     var finger by mutableFloatStateOf(grabbed)
@@ -131,9 +141,9 @@ internal class Reorder(private val editor: TemplateEditor, private val scroll: S
         return l
     }
 
-    /** Lets [l] settle at the place [at]. */
+    /** Lets [l] settle at the place [at], if a finger still holds it. */
     fun drop(l: Lift, at: Int = l.place) {
-        if (l == lift) l.letGo(at)
+        if (l == lift && l.landing == null) l.letGo(at)
     }
 
     /** Ends the drag at once: a block let go is moved in the draft, one still held is put back. */
@@ -144,18 +154,15 @@ internal class Reorder(private val editor: TemplateEditor, private val scroll: S
         if (l.landing != null && l.place != l.from) editor.draft = editor.draft.move(l.from, l.place)
     }
 
-    /** How far [l]'s finger is into the page's bottom edge, or as a negative its top one. */
-    private fun intoEdge(l: Lift): Float {
-        val foot = scroll.viewportSize - edge
-        return (if (l.finger < edge) l.finger - edge else (l.finger - foot).coerceAtLeast(0f)).coerceIn(-edge, edge)
-    }
-
-    private suspend fun scrollAtTheEdges(l: Lift) = snapshotFlow { sign(intoEdge(l)) }.collectLatest { way ->
-        if (way != 0f) scroll.scroll {
-            var before = withFrameNanos { it }
-            while (l.landing == null && if (way < 0) scroll.canScrollBackward else scroll.canScrollForward) withFrameNanos { now ->
-                scrollBy(intoEdge(l) * EdgeSpeed * (now - before) / 1e9f)
-                before = now
+    private suspend fun scrollAtTheEdges(l: Lift) {
+        fun pull() = intoEdge(l.finger, l.grabbed, scroll.viewportSize, edge)
+        snapshotFlow { sign(pull()) }.collectLatest { way ->
+            if (way != 0f) scroll.scroll {
+                var before = withFrameNanos { it }
+                while (l.landing == null && if (way < 0) scroll.canScrollBackward else scroll.canScrollForward) withFrameNanos { now ->
+                    scrollBy(pull() * EdgeSpeed * (now - before) / 1e9f)
+                    before = now
+                }
             }
         }
     }
@@ -169,11 +176,17 @@ internal fun Modifier.lifts(reorder: Reorder, key: Long): Modifier {
         // On the page: the grip itself moves with the finger.
         fun finger(at: Offset) = reorder.page!!.localPositionOf(grip.value!!, at).y
         var lift: Lift? = null
-        detectDragGestures(
-            onDragStart = { lift = reorder.lift(key, finger(it)) },
-            onDragEnd = { lift?.let { reorder.drop(it) } },
-            onDragCancel = { lift?.let { reorder.drop(it, it.from) } },
-        ) { change, _ -> lift?.finger = finger(change.position) }
+        fun putBack() = lift?.let { reorder.drop(it, it.from) }
+        try {
+            detectDragGestures(
+                onDragStart = { lift = reorder.lift(key, finger(it)) },
+                onDragEnd = { lift?.let { reorder.drop(it) } },
+                onDragCancel = { putBack() },
+            ) { change, _ -> lift?.finger = finger(change.position) }
+        } finally {
+            // Restarted during a drag, it calls neither, and a block still held keeps every grip from lifting.
+            putBack()
+        }
     }
 }
 

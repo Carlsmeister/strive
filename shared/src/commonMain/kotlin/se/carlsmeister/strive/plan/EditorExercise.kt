@@ -238,6 +238,11 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
     var cueing by remember { mutableStateOf(false) }
     var pairing by remember { mutableStateOf(false) }
     fun close() { menu = false; restMenu = false }
+    // The ways the block can go, in words and in places.
+    val moves = listOfNotNull(
+        if (at > 0) stringResource(Res.string.move_up, exercise.name) to -1 else null,
+        if (at < blocks.lastIndex) stringResource(Res.string.move_down, exercise.name) to 1 else null,
+    )
     Column(Modifier.padding(top = StriveTheme.spacing.s16), Arrangement.spacedBy(3.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8), verticalAlignment = Alignment.CenterVertically) {
             if (block.size > 1) Tag("${'A' + block.indexOf(e)}")
@@ -253,9 +258,8 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
                         MenuRow(stringResource(Res.string.cue), { close(); cueing = true }, icon = StriveIcons.Note)
                         if (e == block.last()) MenuRow(stringResource(Res.string.rest_all), { restMenu = true }, icon = StriveIcons.ChevR)
                         if (onWeigh != null) MenuRow(stringResource(Res.string.target_weight), { close(); onWeigh() }, icon = StriveIcons.Lift)
-                        if (at > 0) MenuRow(stringResource(Res.string.move_up, exercise.name), { close(); onEdit { step(e.key, -1) } }, icon = StriveIcons.ArrowUp)
-                        if (at < blocks.lastIndex) MenuRow(stringResource(Res.string.move_down, exercise.name), { close(); onEdit { step(e.key, 1) } },
-                            icon = StriveIcons.ArrowDown)
+                        for ((word, by) in moves) MenuRow(word, { close(); onEdit { step(e.key, by) } },
+                            icon = if (by < 0) StriveIcons.ArrowUp else StriveIcons.ArrowDown)
                         if (block.size > 1) MenuRow(stringResource(Res.string.superset_leave), { close(); onEdit { leave(e.key) } }, icon = StriveIcons.Link)
                         else if (others.isNotEmpty()) MenuRow(stringResource(Res.string.superset_create), { close(); pairing = true }, icon = StriveIcons.Link)
                         MenuSeparator()
@@ -263,18 +267,24 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
                     }
                 }
             }
-            val label = stringResource(Res.string.reorder_named, exercise.name)
-            val touch = StriveTheme.sizes.touch
-            // 32 dp on the page, as drawn, and 44 to the touch.
-            Box(
-                Modifier.layout { m, _ ->
-                    val box = m.measure(Constraints.fixed(touch.roundToPx(), touch.roundToPx()))
-                    val drawn = 32.dp.roundToPx()
-                    layout(drawn, drawn) { box.place((drawn - box.width) / 2, (drawn - box.height) / 2) }
-                }.lifts(reorder, e.key).semantics { contentDescription = label },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(StriveIcons.Grip, contentDescription = null, Modifier.size(20.dp), tint = colors.onSurface)
+            if (moves.isNotEmpty()) {
+                val label = stringResource(Res.string.reorder_named, exercise.name)
+                val touch = StriveTheme.sizes.touch
+                // 32 dp on the page, as drawn, and 44 to the touch.
+                Box(
+                    Modifier.layout { m, _ ->
+                        val box = m.measure(Constraints.fixed(touch.roundToPx(), touch.roundToPx()))
+                        val drawn = 32.dp.roundToPx()
+                        layout(drawn, drawn) { box.place((drawn - box.width) / 2, (drawn - box.height) / 2) }
+                    }.lifts(reorder, e.key).semantics {
+                        contentDescription = label
+                        // A screen reader cannot drag.
+                        customActions = moves.map { (word, by) -> CustomAccessibilityAction(word) { onEdit { step(e.key, by) }; true } }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(StriveIcons.Grip, contentDescription = null, Modifier.size(20.dp), tint = colors.onSurface)
+                }
             }
         }
         if (exercise.plan.cue.isNotBlank()) ExerciseNote(stringResource(Res.string.cue), exercise.plan.cue)
