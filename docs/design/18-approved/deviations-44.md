@@ -11,8 +11,9 @@ were shot again with part 2's ⋯ on them, and that added no difference. No phon
 shot cannot show, such as motion and a longer note, is read from the code and `motion.json`. A difference under 1 pt is not listed.
 
 **#61 built the template editor, and this list was changed for it on 2026-12-30, from the code.** Five lines on what waited for the editor are
-gone, and the lines on PL-01-notmpl's title and on Plan with every template archived are rewritten. PL-01-saved, PL-01-notmpl, PL-03-menu and
-PL-04 have not been shot since. SH-04-none is built now, and its lines are in deviations-61.
+gone, and the lines on PL-01-notmpl's title and on Plan with every template archived are rewritten. PL-01-saved, PL-01-notmpl, PL-03-menu,
+PL-03-delete, PL-03-archived and PL-04 have changed and have not been shot since. SH-04-none, one of part 2's ten, was not built on
+2026-12-29: its shot showed Start's two bubbles. It is built now and not compared, and its lines are in deviations-61.
 
 **Remaining differences per board,** the same in dark-HC and dark but for WO-22's glass, which is dark's alone. A board counts the lines
 below that name it, those of its whole kind ("all") included where it draws the element. "Not a difference", motion, and lines whose board

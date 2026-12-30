@@ -58,8 +58,9 @@ templates.
   `SqlTemplates.start`, `copySession` and `again`; on `session_exercise`, by `SqlTemplates.start`,
   `copyExercise` and `again`; on `workout_set`, by `insertPlannedSet`, `copySets`, `copyTargets` and
   `insertSet`.
-- **Update and an edit write the template's exercises and sets anew, under the same template id.** The workouts
-  done from it keep their link. The id of an exercise or a set in a template does not last past either.
+- **Update, and an edit that changes the exercises, write the template's exercises and sets anew, under the same
+  template id.** The workouts done from it keep their link. The id of an exercise or a set in a template does not
+  last past either. An edit of the name or the note alone leaves them as they are.
 - **What a workout changed is found at Finish and never stored.** It is held while the summary shows, so an
   app killed there never asks. Each exercise and set is matched to the template by its place: the start
   stores the workout's id and the row ids of its first exercise and its first set in Settings (`OPENED_KEY`),

@@ -73,6 +73,7 @@ class TemplateEditorShotTest {
     private suspend fun ComposeUiTest.addToAxlar() {
         openNew()
         buildTemplate("Axlar", incline, lateral)
+        see(hasText("26 × 9 @2")) // last time's sets, which can come after the page
     }
 
     private suspend fun ComposeUiTest.typeReps() {
