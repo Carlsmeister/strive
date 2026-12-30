@@ -32,12 +32,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +49,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -165,9 +169,17 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
     val reduceMotion = StriveTheme.reduceMotion
     val scroll = rememberScrollState()
     val haze = rememberHazeState()
+    val scope = rememberCoroutineScope()
+    val reorder = remember(editor) {
+        with(density) { Reorder(editor, scroll, scope, space.s16.roundToPx(), edge = 80.dp.toPx()) { typing = null; focus.clearFocus() } }
+    }
+    SideEffect { reorder.still = reduceMotion }
+    // A block let go but not settled is still moved when the editor leaves.
+    DisposableEffect(reorder) { onDispose { reorder.finish() } }
 
     // Every change but a key's closes the keypad: it can remove or move the set the keypad types into.
     fun edit(to: TemplateDraft.() -> TemplateDraft) {
+        reorder.finish()
         typing = null
         filled = null
         editor.draft = editor.draft.to()
@@ -190,7 +202,10 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
         filled = Filled(t.key, t.set)
         e.plan.sets[t.set].aimsText(e.type, swedish)?.let { graph.toasts.show(WorkoutToast.Copied(e.plan.sets.lastIndex - t.set, it)) }
     }
-    fun leave() { if (editor.changed) leaving = true else onClose() }
+    fun leave() {
+        reorder.finish()
+        if (editor.changed) leaving = true else onClose()
+    }
 
     // Added after the navigation's own handlers, so it is asked first.
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = true,
@@ -202,7 +217,7 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
         Column(Modifier.fillMaxSize().hazeSource(haze).background(MaterialTheme.colorScheme.background).padding(top = padding.calculateTopPadding())) {
             NavBar(stringResource(if (id == null) Res.string.new_template else Res.string.edit_template), cancel = stringResource(Res.string.cancel),
                 onBack = ::leave, glassed = scroll.canScrollBackward) {
-                NavText(stringResource(Res.string.done), onDone, bold = true, dim = !draft.ready)
+                NavText(stringResource(Res.string.done), { reorder.finish(); onDone() }, bold = true, dim = !draft.ready)
             }
             // The page waits for all it draws, so nothing flashes.
             val defaultRest = rest
@@ -213,7 +228,8 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
             // Shrinks with the dock, or a page near its end would jump. Opening takes [foot] at once: the scroll to the open cell needs the room.
             val leavingFoot = animateDpAsState(foot, if (typing == null && !reduceMotion) Motion.settle(Dp.VisibilityThreshold) else snap())
             Column(
-                Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { typing = null; focus.clearFocus() } }.verticalScroll(scroll)
+                Modifier.fillMaxSize().onPlaced { reorder.page = it }
+                    .pointerInput(Unit) { detectTapGestures { typing = null; focus.clearFocus() } }.verticalScroll(scroll)
                     .padding(start = space.s16, top = space.s8, end = space.s16)
                     // A bottom padding read in layout, so its frames do not recompose the page.
                     .layout { page, constraints ->
@@ -225,15 +241,15 @@ internal fun TemplateEditorScreen(editor: TemplateEditor, padding: PaddingValues
             ) {
                 val minutes = stringResource(Res.string.about_minutes, estimatedMinutes(draft.plans, defaultRest))
                 if (id == null) NameField(draft, { typing = null }) { edit { copy(name = it) } } else Head(draft, minutes, ::edit)
-                for (block in draft.blocks) key(block.first().key) {
+                for ((i, block) in draft.blocks.withIndex()) key(block.first().key) {
                     val superset = block.size > 1
-                    Column {
+                    ReorderBlock(reorder, block.first().key, i) {
                         if (superset) SupersetLabel(stringResource(Res.string.superset_rest, clock(roundRest(block.map { it.exercise }, defaultRest).toLong())),
                             Modifier.padding(top = space.s16))
                         Column(Modifier.edge(superset)) {
                             for (e in block) key(e.key) {
                                 EditorExercise(e, draft, defaultRest, defaultUnit, previous[e.exercise.plan.exerciseId], typing, foot, filled,
-                                    onOpen = { set, aim -> open(e.key, set, aim) }, onEdit = ::edit)
+                                    reorder, onOpen = { set, aim -> open(e.key, set, aim) }, onEdit = ::edit)
                             }
                         }
                     }

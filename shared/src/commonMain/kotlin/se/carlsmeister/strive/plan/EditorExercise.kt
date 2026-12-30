@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.TextUnit
@@ -106,6 +108,7 @@ import strive.shared.generated.resources.name_time
 import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.progression
 import strive.shared.generated.resources.remove_exercise
+import strive.shared.generated.resources.reorder_named
 import strive.shared.generated.resources.rest_all
 import strive.shared.generated.resources.rest_change
 import strive.shared.generated.resources.rir
@@ -122,12 +125,12 @@ internal class Filled(val key: Long, val from: Int)
 /**
  * One exercise of [draft] as the editor shows it (PL-05): its header, a row for each set, and Add set; the last of its block ends in the
  * Progression switch of them all. [last] is last time's sets, [foot] the open keypad's height. [onOpen] opens the keypad on a set's value,
- * [onEdit] changes the draft.
+ * [onEdit] changes the draft, and [reorder] drags the block by the grip.
  */
 @Composable
 internal fun EditorExercise(
     e: DraftExercise, draft: TemplateDraft, defaultRest: Int, defaultUnit: WeightUnit, last: List<WorkoutSet>?, typing: Typing?, foot: Dp, filled: Filled?,
-    onOpen: (Int, Aim) -> Unit, onEdit: (TemplateDraft.() -> TemplateDraft) -> Unit,
+    reorder: Reorder, onOpen: (Int, Aim) -> Unit, onEdit: (TemplateDraft.() -> TemplateDraft) -> Unit,
 ) {
     val exercise = e.exercise
     val sets = exercise.plan.sets
@@ -142,7 +145,7 @@ internal fun EditorExercise(
     val weighed = sets.indexOfFirst { it.kind.numbered }.takeIf { exercise.type.weighs }?.takeIf { it >= 0 }
     val weightRow = weighed != null && (e.weighing || sets.any { it.weight != null })
 
-    Header(e, draft, defaultRest, if (weighed != null && !weightRow) ({ onEdit { change(e.key) { it.copy(weighing = true) } } }) else null, onEdit)
+    Header(e, draft, defaultRest, if (weighed != null && !weightRow) ({ onEdit { change(e.key) { it.copy(weighing = true) } } }) else null, reorder, onEdit)
     AimLabels(aims(exercise.type))
     val kinds = exercise.kinds()
     val badges = badges(kinds)
@@ -221,7 +224,8 @@ internal fun EditorExercise(
 
 /** `.exh`: the name, ⋯ and the grip, with the cue under them. [onWeigh] shows the Target weight row; null where it stands already or cannot. */
 @Composable
-private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onWeigh: (() -> Unit)?, onEdit: (TemplateDraft.() -> TemplateDraft) -> Unit) {
+private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onWeigh: (() -> Unit)?, reorder: Reorder,
+                   onEdit: (TemplateDraft.() -> TemplateDraft) -> Unit) {
     val exercise = e.exercise
     val blocks = draft.blocks
     val at = blocks.indexOfFirst { e in it }
@@ -249,8 +253,8 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
                         MenuRow(stringResource(Res.string.cue), { close(); cueing = true }, icon = StriveIcons.Note)
                         if (e == block.last()) MenuRow(stringResource(Res.string.rest_all), { restMenu = true }, icon = StriveIcons.ChevR)
                         if (onWeigh != null) MenuRow(stringResource(Res.string.target_weight), { close(); onWeigh() }, icon = StriveIcons.Lift)
-                        if (at > 0) MenuRow(stringResource(Res.string.move_up, exercise.name), { close(); onEdit { move(at, at - 1) } }, icon = StriveIcons.ArrowUp)
-                        if (at < blocks.lastIndex) MenuRow(stringResource(Res.string.move_down, exercise.name), { close(); onEdit { move(at, at + 1) } },
+                        if (at > 0) MenuRow(stringResource(Res.string.move_up, exercise.name), { close(); onEdit { step(e.key, -1) } }, icon = StriveIcons.ArrowUp)
+                        if (at < blocks.lastIndex) MenuRow(stringResource(Res.string.move_down, exercise.name), { close(); onEdit { step(e.key, 1) } },
                             icon = StriveIcons.ArrowDown)
                         if (block.size > 1) MenuRow(stringResource(Res.string.superset_leave), { close(); onEdit { leave(e.key) } }, icon = StriveIcons.Link)
                         else if (others.isNotEmpty()) MenuRow(stringResource(Res.string.superset_create), { close(); pairing = true }, icon = StriveIcons.Link)
@@ -259,7 +263,17 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
                     }
                 }
             }
-            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+            val label = stringResource(Res.string.reorder_named, exercise.name)
+            val touch = StriveTheme.sizes.touch
+            // 32 dp on the page, as drawn, and 44 to the touch.
+            Box(
+                Modifier.layout { m, _ ->
+                    val box = m.measure(Constraints.fixed(touch.roundToPx(), touch.roundToPx()))
+                    val drawn = 32.dp.roundToPx()
+                    layout(drawn, drawn) { box.place((drawn - box.width) / 2, (drawn - box.height) / 2) }
+                }.lifts(reorder, e.key).semantics { contentDescription = label },
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(StriveIcons.Grip, contentDescription = null, Modifier.size(20.dp), tint = colors.onSurface)
             }
         }
@@ -271,6 +285,9 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
     }, onDismiss = { cueing = false }, singleLine = false)
     if (pairing) SupersetDialog(exercise.name, others.map { it.key to it.exercise.name }, { other -> onEdit { join(e.key, other) } }) { pairing = false }
 }
+
+/** Finds the block in the draft it changes, not the one on screen: a drop that was still settling may just have moved it. */
+private fun TemplateDraft.step(key: Long, by: Int): TemplateDraft = blockOf(key).let { move(it, it + by) }
 
 private val Aim.column get() = when (this) {
     Aim.Reps -> Res.string.col_reps

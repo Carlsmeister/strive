@@ -1,6 +1,7 @@
 package se.carlsmeister.strive.flows
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.navigationevent.DirectNavigationEventInput
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -33,6 +35,7 @@ import se.carlsmeister.strive.data.PlannedSet
 import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.Template
 import se.carlsmeister.strive.data.Workout
+import se.carlsmeister.strive.plan.draft
 import se.carlsmeister.strive.workout.now
 import strive.shared.generated.resources.Res
 import strive.shared.generated.resources.add_count
@@ -54,12 +57,14 @@ import strive.shared.generated.resources.finish
 import strive.shared.generated.resources.keep_editing
 import strive.shared.generated.resources.kind_drop
 import strive.shared.generated.resources.minimise
+import strive.shared.generated.resources.move_up
 import strive.shared.generated.resources.new_template
 import strive.shared.generated.resources.next
 import strive.shared.generated.resources.off_script
 import strive.shared.generated.resources.options_for
 import strive.shared.generated.resources.remove_exercise
 import strive.shared.generated.resources.rename
+import strive.shared.generated.resources.reorder_named
 import strive.shared.generated.resources.rest_change
 import strive.shared.generated.resources.same_for_rest
 import strive.shared.generated.resources.save
@@ -422,5 +427,34 @@ class TemplateEditorFlowTest {
         val after = before.copy(cue = "Skulderbladen ihop.", sets = listOf(aim.copy(rest = 90), aim, aim.copy(kind = SetKind.Drop)))
         waitFor { graph.templates().single().exercises.single().plan != before }
         assertEquals(after, graph.templates().single().exercises.single().plan)
+    }
+
+    @Test
+    fun aDraggedExerciseKeepsItsPlaceAfterDone() = sample { graph, _ ->
+        fun blocks() = graph.templates().single { it.name == "Push A" }.draft().blocks.map { block -> block.map { it.exercise.name } }
+        val bench = listOf(Bench)
+        val superset = listOf("Incline Press DB", "Lateral Raise DB")
+        val rest = listOf(listOf("Tricep Dips"), listOf("Tricep Pushdown"))
+        val before = listOf(bench, superset) + rest
+        assertEquals(before, blocks())
+        val editor = button(getString(Res.string.delete_template))
+        suspend fun grip(name: String) = onNode(hasContentDescription(getString(Res.string.reorder_named, name)))
+
+        edit("Push A")
+        // Unlike its bounds, a node's position is not cut to what shows of the page.
+        suspend fun top(name: String) = grip(name).fetchSemanticsNode().positionInRoot.y
+        // Three quarters of the superset: past its middle with the touch slop taken off, and clear of the edge that scrolls the page.
+        val by = (top("Tricep Dips") - top(superset.first())) * .75f
+        grip(Bench).performTouchInput { swipe(center, center + Offset(0f, by), durationMillis = 500) }
+        tap(Res.string.done)
+        waitFor { !shows(editor) && blocks() != before }
+        assertEquals(listOf(superset, bench) + rest, blocks())
+
+        edit("Push A")
+        tapIn(getString(Res.string.options_for, Bench))
+        tap(button(getString(Res.string.move_up, Bench)))
+        waitFor { !shows(hasTestTag("glass-menu")) }
+        tap(Res.string.done)
+        waitFor { !shows(editor) && blocks() == before }
     }
 }
