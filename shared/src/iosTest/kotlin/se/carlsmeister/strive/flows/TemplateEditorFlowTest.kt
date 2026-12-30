@@ -14,6 +14,8 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
@@ -39,10 +41,10 @@ import strive.shared.generated.resources.aim_cell
 import strive.shared.generated.resources.back_to_workout
 import strive.shared.generated.resources.bubble_from_template
 import strive.shared.generated.resources.cancel
-import strive.shared.generated.resources.close
 import strive.shared.generated.resources.col_reps
 import strive.shared.generated.resources.create_template
 import strive.shared.generated.resources.cue
+import strive.shared.generated.resources.delete
 import strive.shared.generated.resources.delete_template
 import strive.shared.generated.resources.discard_changes
 import strive.shared.generated.resources.done
@@ -175,6 +177,7 @@ class TemplateEditorFlowTest {
         waitFor { !shows(editor) }
     }
 
+    /** Deleted from the editor over its preview, the template takes both along, and the last way in is from Plan again. */
     @Test
     fun everyWayInOpensTheEditor() {
         val new = Res.string.template_empty
@@ -219,8 +222,11 @@ class TemplateEditorFlowTest {
                 pick(Res.string.edit)
             }
             opens(old) { tap(Res.string.edit) }
-            tapIcon(Res.string.close)
-            see(PushACard)
+            tap(Res.string.edit)
+            tapBelow(old)
+            tap(Res.string.delete)
+            val start = button(getString(Res.string.start_template))
+            waitFor { !shows(start) && !shows(PushACard) && graph.templates().none { it.name == "Push A" } }
             opens(new) {
                 onNode(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.HorizontalScrollAxisRange))
                     .performScrollToIndex(graph.templates().count { !it.archived })
@@ -320,8 +326,15 @@ class TemplateEditorFlowTest {
                 see(clickLabel(getString(Res.string.back_to_workout)))
                 edit("Push A")
                 renameTo("Push B")
+                val finish = hasText(getString(Res.string.finish))
                 opening.value = true
-                see(hasText(getString(Res.string.finish)))
+                see(finish)
+                tapIcon(Res.string.minimise)
+                waitFor { !shows(finish) }
+                see(button(getString(Res.string.delete_template)))
+                assertEquals(true, shows(hasText("Push B")))
+                opening.value = true
+                see(finish)
                 logAllAndFinish(graph)
                 val headline = hasText(getString(Res.string.off_script))
                 see(headline)
@@ -360,6 +373,29 @@ class TemplateEditorFlowTest {
         val made = TimeSource.Monotonic.markNow()
         waitFor { made.elapsedNow() > 200.milliseconds }
         assertEquals(listOf("Axlar"), graph.templates().map { it.name })
+    }
+
+    /** Plan's + lies under Done, and shows as the editor slides down. */
+    @Test
+    fun aSecondTapWhereDoneWasOpensNoEditor() = on9November { graph ->
+        tap(Res.string.tab_plan)
+        val plus = onNode(hasContentDescription(getString(Res.string.new_template))).fetchSemanticsNode().boundsInRoot
+        tapIcon(Res.string.new_template)
+        build("Axlar", Overhead)
+        val done = onNode(button(getString(Res.string.done)))
+        val spot = done.fetchSemanticsNode().boundsInRoot.center
+        assertEquals(true, plus.contains(spot))
+        mainClock.autoAdvance = false
+        done.performClick()
+        mainClock.advanceTimeBy(200)
+        onAllNodes(isRoot())[0].performTouchInput { click(spot) }
+        mainClock.autoAdvance = true
+        waitForIdle()
+        see(card("Axlar"))
+        assertEquals(false, shows(hasText(getString(Res.string.template_empty))))
+        assertEquals(listOf("Axlar"), graph.templates().map { it.name })
+        // Once the editor is gone, + opens a new one.
+        opens(Res.string.template_empty) { tapIcon(Res.string.new_template) }
     }
 
     @Test

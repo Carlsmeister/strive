@@ -28,17 +28,13 @@ class StartBubblesTest {
     }
 
     @Test
-    fun twoBubblesTakeTheArcsInnerPair() =
-        assertEquals(listOf(DpOffset((-47).dp, (-157).dp), DpOffset(47.dp, (-157).dp)), bubbleCentres(2))
-
-    @Test
     fun threeAndFourBubblesTakeTheBoardsPositions() {
         assertEquals(listOf(DpOffset((-112).dp, (-106).dp), DpOffset(0.dp, (-164).dp), DpOffset(112.dp, (-106).dp)), bubbleCentres(3))
         assertEquals(listOf(DpOffset((-112).dp, (-106).dp), DpOffset((-47).dp, (-157).dp), DpOffset(47.dp, (-157).dp), DpOffset(112.dp, (-106).dp)), bubbleCentres(4))
     }
 
     @Test
-    fun moreThanFourBubblesAreRefused() {
-        assertFailsWith<IllegalArgumentException> { bubbleCentres(5) }
+    fun aCountNoBoardDrawsIsRefused() {
+        for (count in listOf(0, 2, 5)) assertFailsWith<IllegalArgumentException>("$count") { bubbleCentres(count) }
     }
 }

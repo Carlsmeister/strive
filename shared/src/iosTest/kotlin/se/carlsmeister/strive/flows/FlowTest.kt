@@ -2097,7 +2097,7 @@ class FlowTest {
     /** Without a template: SH-03-first. */
     @Test
     fun fourBubblesSitInTheArcOverStart() = flow {
-        tapDesc(s(Res.string.tab_start))
+        tapDesc(s(Res.string.tab_start)); seeDesc(s(Res.string.create_template)); idle()
         val start = centre(s(Res.string.close_start))
         // P2: dp from Start's centre, at density 3, within a pixel.
         for ((bubble, x, y) in listOf(
@@ -2149,6 +2149,7 @@ class FlowTest {
 
     /** How far the Empty workout and Run bubbles move between 16 ms after Start's tap and settling: the larger, in px. */
     private suspend fun Flow.bubbleMovesAfterTheTap(): Float {
+        graph.templates.create("Push A", "", emptyList()) // or Create comes among them once the templates are read, and moves them too
         test.mainClock.autoAdvance = false
         test.onNode(hasContentDescription(s(Res.string.tab_start))).performClick()
         test.mainClock.advanceTimeBy(16)
@@ -2166,6 +2167,7 @@ class FlowTest {
     @Test
     fun moStartFramesInDarkAndDarkHc() = inEnglish {
         for ((highContrast, mode) in listOf(false to "dark", true to "dark-hc")) flow(dark = true, highContrast = highContrast) {
+            graph.templates.create("Push A", "", emptyList()) // the board's three bubbles: without a template there are four
             test.mainClock.autoAdvance = false
             test.onNode(hasContentDescription(s(Res.string.tab_start))).performClick()
             test.savePng(BOARD_SHOTS, "MO-start-0-$mode")
@@ -2306,7 +2308,7 @@ class FlowTest {
 
     @Test
     fun aTapOnThePanelBetweenTheBubblesLeavesStartOpen() = flow {
-        tapDesc(s(Res.string.tab_start))
+        tapDesc(s(Res.string.tab_start)); seeDesc(s(Res.string.create_template)); idle()
         val empty = centre(s(Res.string.bubble_empty_desc))
         val from = centre(s(Res.string.bubble_from_template))
         test.onAllNodes(isRoot())[0].performTouchInput { click(Offset((empty.x + from.x) / 2, empty.y)) }

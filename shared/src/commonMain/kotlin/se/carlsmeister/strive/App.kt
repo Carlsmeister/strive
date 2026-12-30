@@ -75,6 +75,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -224,6 +225,8 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
         // Held here, not in TabsScreen, which leaves the composition while a session is open.
         val stacks = remember { Tab.entries.associateWith { mutableStateListOf<Screen>(Stub(it, 1)) } }
         var selected by remember { mutableStateOf(Tab.Home) }
+        // Whether a template's editor is on screen, also while it slides away.
+        var editing by remember { mutableStateOf(false) }
         val sessions = graph.sessions
         // A workout already open as the app starts was left open by the app being killed (R5), or by a restore or undo reopening the
         // log (#95): its id, until it is opened once.
@@ -319,7 +322,9 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                             onAddExercises = { id -> if (root.last() == Tabs) root += PickExercises(id) },
                             onSwap = { e -> if (root.last() == Tabs) root += SwapExercise(e.id, e.exerciseId) }, onAgain = ::startAgain,
                             onTemplate = { id -> if (root.last() == Tabs) root += TemplatePreview(id) },
-                            onEditTemplate = { id -> if (root.last() == Tabs) root += EditTemplate(TemplateEditor(id)) })
+                            // Not while one leaves: a double tap's second tap on Done lands on Plan's + under it. The tabs' own transition cannot
+                            // tell, as they come back without an animation and theirs is over at once.
+                            onEditTemplate = { id -> if (root.last() == Tabs && !editing) root += EditTemplate(TemplateEditor(id)) })
                     }
                     is Session -> NavEntry(route) {
                         Page { Placeholder(stringResource(route.title), Modifier.safeContentPadding(), close = { root.pop() }) }
@@ -386,12 +391,19 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                     is EditTemplate -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
                             val editor = route.editor
+                            DisposableEffect(Unit) {
+                                editing = true
+                                onDispose { editing = false }
+                            }
                             // Closed before the write, so a second tap finds the editor gone: it would make the template twice.
                             fun done() {
                                 if (root.last() != route) return
                                 val draft = editor.draft
                                 val name = draft.name.trim()
                                 val note = draft.note.trim()
+                                val changed = editor.changed
+                                // Nothing is left to discard, so back does not ask while the editor slides away.
+                                editor.original = draft
                                 if (editor.id == null) {
                                     showPlan()
                                     scope.launch {
@@ -402,7 +414,7 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                     root.pop()
                                     // Only a real change: a superset parted and joined again reads as one in the store, and would silence the
                                     // question after the open workout.
-                                    if (editor.changed) scope.launch { graph.templates.edit(editor.id, name, note, draft.plans) }
+                                    if (changed) scope.launch { graph.templates.edit(editor.id, name, note, draft.plans) }
                                 }
                             }
                             TemplateEditorScreen(editor, safe, saves = scope,
@@ -481,7 +493,9 @@ private fun TabsScreen(
     // Open, Start shows its bubbles over the screen, or the templates while picking one.
     var startOpen by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
-    val templates by remember { graph.templates.all().map { it.forStart() } }.collectAsState(emptyList())
+    // Null until the first read, when Start does not know yet that there are none.
+    val templates by remember { graph.templates.all().map { it.forStart() } }.collectAsState(null)
+    val noTemplates = templates?.isEmpty() == true
     // An edit's dock covers the screen's foot, where the bottom stack would lie over it.
     var dockOpen by remember { mutableStateOf(false) }
     val tabState = rememberSaveableStateHolder()
@@ -569,7 +583,7 @@ private fun TabsScreen(
             onBackCompleted = { if (picking) picking = false else startOpen = false })
         val create = stringResource(Res.string.create_template)
         fun onCreate() { startOpen = false; onEditTemplate(null) }
-        val choices = startChoices(open != null, templates.isNotEmpty())
+        val choices = startChoices(open != null, templates = !noTemplates)
         // Beside Create the labels break after their first word (SH-03-first).
         val creating = StartChoice.Create in choices
         fun String.broken() = replaceFirst(' ', '\n')
@@ -595,11 +609,12 @@ private fun TabsScreen(
             }
         }
         val never = stringResource(Res.string.never_done)
-        val grid = listOf(BubbleItem(StriveIcons.ChevL, stringResource(Res.string.back)) { picking = false }) + templates.map { t ->
+        val back = BubbleItem(StriveIcons.ChevL, stringResource(Res.string.back)) { picking = false }
+        val grid = listOf(back) + if (noTemplates) listOf(BubbleItem(StriveIcons.Pencil, create, onClick = ::onCreate)) else templates.orEmpty().map { t ->
             val done = t.lastDone?.let { shortDay(local(it)) }
             val description = if (done != null) stringResource(Res.string.last_done_desc, t.name, done) else stringResource(Res.string.name_time, t.name, never)
             BubbleItem(StriveIcons.Lift, t.name, done ?: never, description = description) { startOpen = false; onStartTemplate(t.id) }
-        }.ifEmpty { listOf(BubbleItem(StriveIcons.Pencil, create, onClick = ::onCreate)) }
+        }
         // Under the bottom stack, as the board's panel (z 4) is under the tab bar (z 5); the arc rises over the workout bar.
         StartBubbles(startOpen, items, startAbove = gap + tabBarHeight / 2, lift = if (open != null) stackHeight - tabBarHeight else 0.dp,
             closeLabel = stringResource(Res.string.close_start), onDismiss = { startOpen = false }, grid = grid, picking = picking)

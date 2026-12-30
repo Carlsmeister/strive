@@ -202,9 +202,6 @@ class TemplateActionFlowTest {
         graph.sessions.discard(today)
         tapIcon(Res.string.tab_start)
         see(hasContentDescription(getString(Res.string.bubble_from_template)))
-        // Until the templates are read, Start offers to create one.
-        val create = hasContentDescription(getString(Res.string.create_template))
-        waitFor { !shows(create) }
         block(graph)
     }
 
@@ -247,7 +244,9 @@ class TemplateActionFlowTest {
     @Test
     fun aDoubleTapInTheGridStartsOneWorkout() = fromStart { graph ->
         tapIcon(Res.string.bubble_from_template)
-        onNode(hasContentDescription("Pull A, last done Thu 5 Nov")).performTouchInput { click(); click() }
+        val pullA = hasContentDescription("Pull A, last done Thu 5 Nov")
+        see(pullA)
+        onNode(pullA).performTouchInput { click(); click() }
         see(hasText(getString(Res.string.finish)))
         onlyOpen(graph, graph.sessions.open().first()!!.id)
     }
@@ -258,7 +257,7 @@ class TemplateActionFlowTest {
         val from = onNode(hasContentDescription(getString(Res.string.bubble_from_template)))
         val spot = from.fetchSemanticsNode().boundsInRoot.run { Offset(center.x, top + height / 4) }
         tapThenKeepTapping(from, spot)
-        assertEquals(true, shows(hasContentDescription("Push B, last done Sat 7 Nov")))
+        see(hasContentDescription("Push B, last done Sat 7 Nov"))
         assertEquals(null, graph.sessions.open().first())
     }
 

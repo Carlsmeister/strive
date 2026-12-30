@@ -83,12 +83,11 @@ internal fun startChoices(workoutOpen: Boolean, templates: Boolean) =
     if (workoutOpen) listOf(StartChoice.Continue)
     else listOfNotNull(StartChoice.Create.takeIf { !templates }, StartChoice.Empty, StartChoice.Template, StartChoice.Run)
 
-/** The bubbles' centres from Start's centre, raised by [lift] (P2: SH-03-today, SH-03-run, SH-03-inprog; two take the inner pair). */
+/** The bubbles' centres from Start's centre, raised by [lift] (P2: one on SH-03-inprog, three on SH-03-run, four on SH-03-first). */
 internal fun bubbleCentres(count: Int, lift: Dp = 0.dp): List<DpOffset> {
-    require(count in 1..4) { "Start has room for one to four bubbles, not $count" }
+    require(count == 1 || count in 3..4) { "Start has one, three or four bubbles, not $count" }
     val arc = when (count) {
         1 -> listOf(0 to -160)
-        2 -> listOf(-47 to -157, 47 to -157)
         3 -> listOf(-112 to -106, 0 to -164, 112 to -106)
         else -> listOf(-112 to -106, -47 to -157, 47 to -157, 112 to -106)
     }
