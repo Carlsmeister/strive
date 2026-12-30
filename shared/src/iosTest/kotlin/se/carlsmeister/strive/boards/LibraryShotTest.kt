@@ -132,7 +132,7 @@ class LibraryShotTest {
 }
 
 /** The exercises, and not the chips over them, which scroll too. */
-private val ExerciseList = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+internal val ExerciseList = hasScrollToNodeAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
 
 private fun rowOf(name: String) = hasText(name) and hasClickAction()
 
@@ -187,14 +187,14 @@ private suspend fun ComposeUiTest.tapChip(chip: StringResource, scrolled: Int) {
 
 /** Scrolls the list until [name]'s row, already in it, starts [y] pt down the screen. */
 @OptIn(ExperimentalTestApi::class)
-private fun ComposeUiTest.placeRow(name: String, y: Int) {
+internal fun ComposeUiTest.placeRow(name: String, y: Int) {
     val by = onNode(rowOf(name)).fetchSemanticsNode().positionInRoot.y - y * 3
     onNode(ExerciseList).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, by) }
 }
 
 /** Ticks [name]'s row in the picker through the row's own action, as its bar or a heading may lie over it. */
 @OptIn(ExperimentalTestApi::class)
-private fun ComposeUiTest.tick(name: String) {
+internal fun ComposeUiTest.tick(name: String) {
     onNode(ExerciseList).performScrollToNode(rowOf(name))
     onNode(rowOf(name)).performSemanticsAction(SemanticsActions.OnClick)
     waitForIdle()

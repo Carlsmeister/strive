@@ -8,8 +8,8 @@
 
 A template is a workout to start again and again: its exercises in order, with a cue, and target sets
 with ranges of reps and RIR. A workout started from one shows the cue while it is done and the RIR goal
-in its summary afterwards. The rep goal is stored and not shown yet (#45). The template will change: #61
-edits it, and its ⋯ can delete it. The workout must read the same after that, since a summary
+in its summary afterwards. The rep goal is stored and not shown yet (#45). The template changes: the editor
+(#61) edits it, and its ⋯ can delete it. The workout must read the same after that, since a summary
 says how it went against the goal that held that day.
 
 The log is on a phone and has no other copy than its backups, so the migration may lose nothing.
@@ -58,14 +58,15 @@ templates.
   `SqlTemplates.start`, `copySession` and `again`; on `session_exercise`, by `SqlTemplates.start`,
   `copyExercise` and `again`; on `workout_set`, by `insertPlannedSet`, `copySets`, `copyTargets` and
   `insertSet`.
-- **Update writes the template's exercises and sets anew, under the same template id.** The workouts done
-  from it keep their link. The id of an exercise or a set in a template does not last past an update.
+- **Update and an edit write the template's exercises and sets anew, under the same template id.** The workouts
+  done from it keep their link. The id of an exercise or a set in a template does not last past either.
 - **What a workout changed is found at Finish and never stored.** It is held while the summary shows, so an
   app killed there never asks. Each exercise and set is matched to the template by its place: the start
   stores the workout's id and the row ids of its first exercise and its first set in Settings (`OPENED_KEY`),
-  and the other rows follow in the template's order. That holds while the template is unchanged, so #61 must handle the key if it lets a
-  template be edited while its workout is open.
-- **Not built:** the editor (#61), and the step in weight from one time to the next (#45), which
+  and the other rows follow in the template's order. That holds while the template's exercises are unchanged, so `Templates.edit` clears the
+  key when it changes them while a workout from the template is open, and that workout asks nothing at Finish. Nor does one that is finished
+  while the template is open in the editor under it: the editor's Done would write over the update.
+- **Not built:** the step in weight from one time to the next (#45), which
   `template_exercise.progression` is for.
 - **Revisit when** a template's own history should be shown, which this does not keep. Taking the copies
   out again costs a migration.

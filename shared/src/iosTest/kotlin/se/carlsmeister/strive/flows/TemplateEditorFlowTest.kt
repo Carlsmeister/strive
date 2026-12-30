@@ -38,8 +38,6 @@ import se.carlsmeister.strive.data.Workout
 import se.carlsmeister.strive.plan.draft
 import se.carlsmeister.strive.workout.now
 import strive.shared.generated.resources.Res
-import strive.shared.generated.resources.add_count
-import strive.shared.generated.resources.add_exercises
 import strive.shared.generated.resources.aim_cell
 import strive.shared.generated.resources.back_to_workout
 import strive.shared.generated.resources.bubble_from_template
@@ -118,20 +116,6 @@ class TemplateEditorFlowTest {
         see(hasText(name))
     }
 
-    /** From the editor on a new template: names it and adds [exercises] from the picker. */
-    private suspend fun ComposeUiTest.build(name: String, vararg exercises: String) {
-        search(name)
-        tap(Res.string.add_exercises)
-        // The name's field first leaves with the editor.
-        waitFor { !shows(hasSetTextAction() and hasText(name)) }
-        for (exercise in exercises) {
-            search(exercise)
-            tap(button(exercise))
-        }
-        tap(button(getString(Res.string.add_count, exercises.size)))
-        see(hasContentDescription(getString(Res.string.options_for, exercises.last())))
-    }
-
     /** Taps what [label] describes in the editor, scrolled into view. */
     private fun ComposeUiTest.tapIn(label: String) {
         val what = hasContentDescription(label)
@@ -159,7 +143,7 @@ class TemplateEditorFlowTest {
         graph.toastHoldMillis = Long.MAX_VALUE // so a slow machine cannot miss the toast
         tap(Res.string.tab_plan)
         tapIcon(Res.string.new_template)
-        build("Axlar", Overhead, "Lateral Raise DB")
+        buildTemplate("Axlar", Overhead, "Lateral Raise DB")
         openCell(Res.string.col_reps, Overhead)
         keys("8–10")
         tap(Res.string.next)
@@ -371,7 +355,7 @@ class TemplateEditorFlowTest {
     fun aDoubleTapOnDoneMakesOneTemplate() = on9November { graph ->
         tap(Res.string.tab_plan)
         tapIcon(Res.string.new_template)
-        build("Axlar", Overhead)
+        buildTemplate("Axlar", Overhead)
         onNode(button(getString(Res.string.done))).performTouchInput { click(); click() }
         see(card("Axlar"))
         // Long enough for a second one to have been written.
@@ -388,7 +372,7 @@ class TemplateEditorFlowTest {
         see(new)
         val plus = onNode(new).fetchSemanticsNode().boundsInRoot
         tapIcon(Res.string.new_template)
-        build("Axlar", Overhead)
+        buildTemplate("Axlar", Overhead)
         val done = onNode(button(getString(Res.string.done)))
         val spot = done.fetchSemanticsNode().boundsInRoot.center
         assertEquals(true, plus.contains(spot))

@@ -37,7 +37,7 @@ every write takes that id as it takes a workout's. `saveEdit` moves the copy's c
 workout in one transaction, and the workout keeps its id. `discard(-id)` is Cancel.
 
 **The rule for later issues: a query over finished workouts says `id > 0`.** `finishedRows`,
-`recentExercises`, `previousSets`, `previousNote` and `copyLastTime` do.
+`recentExercises`, `lastSetsOf`, `previousSets`, `previousNote` and `copyLastTime` do.
 
 **"Last time" for a copy also leaves out its own workout, as `abs(id)`.** The last three queries
 above do this, and it holds only while a copy's id is its workout's id negated. `id > 0` hides the

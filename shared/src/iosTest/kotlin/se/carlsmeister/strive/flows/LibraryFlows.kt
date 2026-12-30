@@ -45,6 +45,8 @@ import se.carlsmeister.strive.fixture.SampleData
 import se.carlsmeister.strive.theme.LocalTextScale
 import se.carlsmeister.strive.workout.wallClock
 import strive.shared.generated.resources.Res
+import strive.shared.generated.resources.add_count
+import strive.shared.generated.resources.add_exercises
 import strive.shared.generated.resources.all_activities
 import strive.shared.generated.resources.bubble_empty_desc
 import strive.shared.generated.resources.edit
@@ -136,6 +138,21 @@ internal suspend fun ComposeUiTest.openPreview() {
 /** Opens [template]'s ⋯, on its card, its preview or the archived list. */
 @OptIn(ExperimentalTestApi::class)
 internal suspend fun ComposeUiTest.openOptions(template: String) = tap(hasContentDescription(getString(Res.string.options_for, template)))
+
+/** From the editor on a new template: names it and adds [exercises] from the picker. */
+@OptIn(ExperimentalTestApi::class)
+internal suspend fun ComposeUiTest.buildTemplate(name: String, vararg exercises: String) {
+    search(name)
+    tap(Res.string.add_exercises)
+    // The name's field first leaves with the editor.
+    waitFor { !shows(hasSetTextAction() and hasText(name)) }
+    for (exercise in exercises) {
+        search(exercise)
+        tap(button(exercise))
+    }
+    tap(button(getString(Res.string.add_count, exercises.size)))
+    see(hasContentDescription(getString(Res.string.options_for, exercises.last())))
+}
 
 /** Waits until [id] is the open workout, and proves that it is the only one: without it none is. */
 @OptIn(ExperimentalTestApi::class)
