@@ -73,8 +73,11 @@ class AppGraph internal constructor(private val driver: SqlDriver, alerts: RestA
     }
 }
 
-/** Raise when files/exercises.json changes, so installed apps take the new seed (#41). */
-internal const val EXERCISE_SEED = 4
+/**
+ * Raise when files/exercises.json changes, so installed apps take the new seed (#41). The first seed from 5 on that a log takes also
+ * releases exercises edited before version 10 (ADR 0017).
+ */
+internal const val EXERCISE_SEED = 5
 
 /** How a screen reaches the graph: `LocalAppGraph.current.settings`. */
 internal val LocalAppGraph = staticCompositionLocalOf<AppGraph> { error("App provides the AppGraph") }

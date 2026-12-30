@@ -95,6 +95,12 @@ WHERE id = ?;
 setEdited:
 UPDATE exercise SET edited = 1 WHERE id = ?;
 
+editedSeed:
+SELECT * FROM exercise WHERE seed_name = ? AND edited = 1;
+
+clearEdited:
+UPDATE exercise SET edited = 0 WHERE id = ?;
+
 setArchived:
 UPDATE exercise SET archived = ? WHERE id = ?;
 

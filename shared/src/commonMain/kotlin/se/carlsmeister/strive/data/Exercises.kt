@@ -234,7 +234,7 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
         }
     }
 
-    suspend fun seed(rows: List<SeedExercise>) = withContext(io) {
+    suspend fun seed(rows: List<SeedExercise>, releaseEdited: Boolean = false) = withContext(io) {
         database.transaction {
             val seeded = queries.seedNames().executeAsList().toSet()
             val taken = queries.names().executeAsList().map { it.name }
@@ -245,12 +245,29 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
                     queries.insertSeed(r.name, r.aliases, r.primaryMuscle, secondary, r.pattern, r.equipment, r.type, r.perSide, r.step,
                         r.bar, r.category, r.stepsEn, r.tipsEn, r.stepsSv, r.tipsSv)
                 }
+                if (releaseEdited) release(r)
                 queries.updateSeed(r.aliases, r.primaryMuscle, secondary, r.pattern, r.equipment, r.type, r.perSide, r.category, r.stepsEn,
                     r.tipsEn, r.stepsSv, r.tipsSv, r.name)
                 queries.updateSeedStep(r.step, r.name)
                 queries.updateSeedBar(r.bar, r.name)
             }
         }
+    }
+
+    /**
+     * Before version 10 a changed step, bar or unit set edited too. An edited exercise that differs from the seed in nothing else takes
+     * corrections again, and the step and bar that differ are Carl's; any other stays edited (ADR 0017).
+     */
+    private fun release(r: SeedExercise) {
+        val e = queries.editedSeed(r.name, ::exercise).executeAsOneOrNull() ?: return
+        val seeded = exercise(
+            e.id, r.name, r.aliases, r.primaryMuscle, r.secondaryMuscles.joinToString(","), r.pattern, r.equipment, r.type, r.perSide, r.step,
+            r.bar, r.category, r.stepsEn, r.tipsEn, r.stepsSv, r.tipsSv, e.mark?.name, e.note, false, e.archived, e.unit?.key, r.name,
+            e.alternativeId, false, false,
+        )
+        if (e.copy(step = r.step, bar = r.bar) != seeded) return
+        queries.clearEdited(e.id)
+        keepOwn(seeded, e.step, e.bar)
     }
 
     @Suppress("LongParameterList")
@@ -274,7 +291,8 @@ private val json = Json { ignoreUnknownKeys = true }
 internal suspend fun seedExercises(seedJson: String, version: Int, exercises: SqlExercises, settings: Settings) {
     val taken = settings.get(SEED_VERSION).first()?.toIntOrNull() ?: 0
     if (taken >= version) return
-    exercises.seed(json.decodeFromString<List<SeedExercise>>(seedJson))
+    // Seed 5 is the first one shipped with version 10.
+    exercises.seed(json.decodeFromString<List<SeedExercise>>(seedJson), releaseEdited = taken < 5)
     settings.put(SEED_VERSION, version.toString())
 }
 

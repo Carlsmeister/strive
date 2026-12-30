@@ -205,6 +205,41 @@ class MigrationTest {
     }
 
     @Test
+    fun theLogSurvivesTheMigrationToOwnStepsAndBars() = runTest {
+        val old = fileDriver(name, StriveDatabase.Schema)
+        val database = StriveDatabase(old)
+        listOf("Bench Press BB" to "chest", "Squat BB" to "quads").forEach { (name, muscle) ->
+            database.exerciseQueries.insertSeed(name, "", muscle, "", "", "Skivstång", "weight_reps", false, 2.5, 20.0, "strength",
+                "", "", "", "")
+        }
+        val exercises = SqlExercises(database)
+        val sessions = SqlSessions(database)
+        val bench = exercises.all().first().first { it.name == "Bench Press BB" }.id
+        exercises.setSettings(bench, 1.25, null, WeightUnit.Lb)
+        old.execute(null, "UPDATE exercise SET edited = 1 WHERE id = $bench", 0) // as setSettings did in version 9
+        SqlTemplates(database).create("Push A", "", listOf(PlannedExercise(bench, listOf(PlannedSet(reps = 6..8)))))
+        val done = sessions.start("Done", 0)
+        sessions.add(done, listOf(bench))
+        val set = sessions.workout(done).first()!!.exercises.single().sets.single()
+        sessions.saveSet(set.copy(weight = 80.0, reps = 8, done = true))
+        sessions.finish(done, Finish.WithoutThem, 1)
+        sessions.add(sessions.start("Open", 2), listOf(bench))
+        val before = database.log() to SqlTemplates(database).all().first()
+        old.downgradeTo(9)
+        old.close()
+
+        val driver = fileDriver(name, StriveDatabase.Schema)
+        try {
+            val migrated = StriveDatabase(driver)
+            assertEquals(before, migrated.log() to SqlTemplates(migrated).all().first())
+            assertEquals(listOf<Long?>(1, 0), driver.numbers("SELECT edited FROM exercise ORDER BY name"))
+            assertEquals(listOf<Long?>(0, 0), driver.numbers("SELECT own_step + own_bar FROM exercise"))
+        } finally {
+            driver.close()
+        }
+    }
+
+    @Test
     fun aMigrationThatFailsHalfWayLeavesTheLogAsItWas() = runTest {
         val (before, _) = versionEight()
         val failure = assertFails { fileDriver(name, SchemaFailing).numbers("PRAGMA user_version") }

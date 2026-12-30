@@ -342,4 +342,36 @@ class OwnExercisesTest {
         seed(6, "1. New.", "Bench Press BB", "Squat BB", step = 5.0, bar = 15.0)
         assertEquals(before, exercises.library().first())
     }
+
+    /** Until version 10 a changed step, bar or unit set edited too, so such a row is written here by hand. */
+    @Test
+    fun anExerciseEditedBeforeTheSplitKeepsWhatCarlChanged() = runTest {
+        val names = arrayOf("Bench Press BB", "Incline Press BB", "Squat BB", "Deadlift BB")
+        seed(4, "1. Old.", *names)
+        val (bench, incline, squat, deadlift) = names.map { named(it).id }
+        fun edit(id: Long, change: String) = driver.execute(null, "UPDATE exercise SET $change, edited = 1 WHERE id = $id", 0)
+        edit(bench, "step = 1.25")
+        edit(incline, "bar = NULL, unit = 'kg'")
+        edit(squat, "step = 1.25, pattern = 'Annat'")
+        edit(deadlift, "name = 'Marklyft'")
+        val before = exercises.library().first()
+        seed(5, "1. Old.", *names)
+        assertEquals(before, exercises.library().first())
+
+        seed(6, "1. New.", *names, step = 5.0, bar = 15.0)
+        assertEquals(listOf("1. New.", 1.25, 15.0, null), seeded(bench))
+        assertEquals(listOf("1. New.", 5.0, null, WeightUnit.Kg), seeded(incline))
+        assertEquals(listOf("1. Old.", 1.25, 20.0, null), seeded(squat))
+        assertEquals(listOf("1. Old.", 2.5, 20.0, null), seeded(deadlift))
+    }
+
+    @Test
+    fun aFieldSetToWhatALaterSeedShipsStaysCarls() = runTest {
+        seed(5, "1. Old.", "Bench Press BB")
+        val id = named("Bench Press BB").id
+        for (swedish in listOf(false, true)) assertTrue(exercises.update(id, read(id).draft(swedish).copy(steps = "Own."), swedish))
+        seed(6, "1. Own.", "Bench Press BB")
+        seed(7, "1. New.", "Bench Press BB")
+        assertEquals("1. Own." to "1. Own.", read(id).let { it.stepsEn to it.stepsSv })
+    }
 }
