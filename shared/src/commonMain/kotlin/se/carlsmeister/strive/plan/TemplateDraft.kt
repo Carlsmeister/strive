@@ -9,6 +9,7 @@ import se.carlsmeister.strive.data.Template
 import se.carlsmeister.strive.data.TemplateExercise
 import se.carlsmeister.strive.data.join
 import se.carlsmeister.strive.data.leave
+import se.carlsmeister.strive.data.renumbered
 import se.carlsmeister.strive.data.tidy
 import se.carlsmeister.strive.workout.groups
 
@@ -33,12 +34,6 @@ internal fun Template.draft(): TemplateDraft = TemplateDraft(name, note, exercis
 /** Whether name, note or plans differ, ignoring spaces around name and note and the numbers of the supersets. */
 internal fun TemplateDraft.differsFrom(other: TemplateDraft): Boolean =
     name.trim() != other.name.trim() || note.trim() != other.note.trim() || renumbered(plans) != renumbered(other.plans)
-
-/** The supersets numbered in the order they appear: [join] can give a pair parted and joined again a new number. */
-private fun renumbered(plans: List<PlannedExercise>): List<PlannedExercise> {
-    val order = plans.mapNotNull { it.superset }.distinct()
-    return plans.map { plan -> plan.copy(superset = plan.superset?.let { order.indexOf(it).toLong() }) }
-}
 
 /** [picked] last, with three empty sets each; two or more can be a [superset] of their own. */
 internal fun TemplateDraft.add(picked: List<Exercise>, superset: Boolean): TemplateDraft {

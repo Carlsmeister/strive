@@ -374,6 +374,18 @@ class TemplatesTest {
         assertEquals(before, opened(workout))
     }
 
+    @Test
+    fun aNewNameAndOnlyOtherSupersetNumbersKeepTheOpenWorkoutsPlaces() = runTest {
+        fun pair(superset: Long) = listOf(bench, row).map { PlannedExercise(it, listOf(target), superset = superset) }
+        val id = templates.create("Push A", "", pair(1))
+        val workout = templates.start(id, 1)!!
+        val rows = templates.firstRows(workout)
+        templates.edit(id, "Push B", "", pair(2))
+        assertEquals("Push B", read(id).name)
+        assertNotNull(rows)
+        assertEquals(rows, templates.firstRows(workout))
+    }
+
     private fun count(rows: String) = driver.executeQuery(null, "SELECT COUNT(*) FROM $rows", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value
 
     @Test

@@ -75,6 +75,12 @@ internal interface Templates {
     suspend fun delete(id: Long)
 }
 
+/** The supersets numbered in the order they appear: [join] can give a pair parted and joined again a new number. */
+internal fun renumbered(plans: List<PlannedExercise>): List<PlannedExercise> {
+    val order = plans.mapNotNull { it.superset }.distinct()
+    return plans.map { plan -> plan.copy(superset = plan.superset?.let { order.indexOf(it).toLong() }) }
+}
+
 /** What a template keeps of the workout: every exercise not skipped that has a set. The time over a distance is a result, not a target. */
 internal fun Workout.planned(): List<PlannedExercise> {
     val kept = exercises.filter { !it.skipped && it.sets.isNotEmpty() }
@@ -171,7 +177,7 @@ internal class SqlTemplates(private val database: StriveDatabase, private val io
         database.transaction {
             val before = stored(id) ?: return@transaction
             queries.setText(name, note, id)
-            if (before.exercises.map { it.plan } == exercises) return@transaction
+            if (renumbered(before.exercises.map { it.plan }) == renumbered(exercises)) return@transaction
             clear(id)
             fill(id, exercises)
             if (sessions.openRows().executeAsList().any { it.template_id == id }) database.settingQueries.put(OPENED_KEY, "")

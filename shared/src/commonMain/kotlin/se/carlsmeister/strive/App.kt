@@ -412,8 +412,6 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                                     }
                                 } else {
                                     root.pop()
-                                    // Only a real change: a superset parted and joined again reads as one in the store, and would silence the
-                                    // question after the open workout.
                                     if (changed) scope.launch { graph.templates.edit(editor.id, name, note, draft.plans) }
                                 }
                             }
