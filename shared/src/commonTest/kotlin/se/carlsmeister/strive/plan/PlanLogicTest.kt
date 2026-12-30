@@ -33,6 +33,19 @@ class PlanLogicTest {
         assertEquals(15, estimatedMinutes(listOf(exercise(4), exercise(3)), default = 120))
     }
 
+    /** The sets a rest line follows, "B2" for the second of the second exercise. */
+    @Test
+    fun aRestLineFollowsTheLastSetOfEveryRoundButTheLast() {
+        fun lines(vararg sets: Int): List<String> {
+            val block = sets.map { n -> PlannedExercise(1, List(n) { PlannedSet() }) }
+            return block.flatMapIndexed { e, plan -> plan.sets.indices.filter { block.restsAfter(e, it) }.map { "${'A' + e}${it + 1}" } }
+        }
+        assertEquals(
+            listOf(listOf("A1", "A2"), listOf("B1", "B2"), listOf("A3", "B1", "B2"), listOf("B1", "B2", "B3"), emptyList()),
+            listOf(lines(3), lines(3, 3), lines(4, 2), lines(2, 4), lines(1, 1)),
+        )
+    }
+
     private fun sample(exercise: String) = SampleData.templates.first().exercises.first { it.first == exercise }.second.sets
 
     private val nothing = TargetLine(

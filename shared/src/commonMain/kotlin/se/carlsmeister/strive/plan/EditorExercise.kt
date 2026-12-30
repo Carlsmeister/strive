@@ -135,7 +135,9 @@ internal fun EditorExercise(
     val exercise = e.exercise
     val sets = exercise.plan.sets
     val block = draft.blocks.first { e in it }
-    val ends = e == block.last()
+    val plans = block.map { it.exercise.plan }
+    val place = block.indexOf(e)
+    val ends = place == block.lastIndex
     val swedish = Locale.current.language == "sv"
     val own = typing?.takeIf { it.key == e.key }
     val fill = filled?.takeIf { it.key == e.key }
@@ -185,9 +187,9 @@ internal fun EditorExercise(
             if (sets.size == 1) row { it() }
             else SwipeToDelete(RowShape, remove) { row { tap(it) } }
         }
-        if (ends && i < sets.lastIndex) {
+        if (plans.restsAfter(place, i)) {
             val open = own?.set == i && own.aim == Aim.Rest
-            val letter = if (block.size > 1) "${'A' + block.lastIndex}" else ""
+            val letter = if (block.size > 1) "${'A' + place}" else ""
             Box(Modifier.clearOf(open, foot)) {
                 RestLine(set.rest ?: defaultRest, now = open, stringResource(Res.string.rest_change, letter + badges[i]), tight = true) { onOpen(i, Aim.Rest) }
             }
@@ -229,6 +231,8 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
     val blocks = draft.blocks
     val at = blocks.indexOfFirst { e in it }
     val block = blocks[at]
+    val place = block.indexOf(e)
+    val rests = place == block.lastIndex || block.map { it.exercise.plan }.let { plans -> exercise.plan.sets.indices.any { plans.restsAfter(place, it) } }
     val others = draft.exercises.filter { it.key != e.key }
     val colors = MaterialTheme.colorScheme
     val focus = LocalFocusManager.current
@@ -244,7 +248,7 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
     )
     Column(Modifier.padding(top = StriveTheme.spacing.s16), Arrangement.spacedBy(3.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(StriveTheme.spacing.s8), verticalAlignment = Alignment.CenterVertically) {
-            if (block.size > 1) Tag("${'A' + block.indexOf(e)}")
+            if (block.size > 1) Tag("${'A' + place}")
             Text(exercise.name, Modifier.weight(1f).padding(vertical = 6.dp).semantics { heading() }, color = colors.primary,
                 style = MaterialTheme.typography.titleMedium.css())
             Box {
@@ -255,7 +259,7 @@ private fun Header(e: DraftExercise, draft: TemplateDraft, defaultRest: Int, onW
                         onEdit { sets(e.key) { sets -> sets.map { it.copy(rest = rest) } } }
                     } else {
                         MenuRow(stringResource(Res.string.cue), { close(); cueing = true }, icon = StriveIcons.Note)
-                        if (e == block.last()) MenuRow(stringResource(Res.string.rest_all), { restMenu = true }, icon = StriveIcons.ChevR)
+                        if (rests) MenuRow(stringResource(Res.string.rest_all), { restMenu = true }, icon = StriveIcons.ChevR)
                         if (onWeigh != null) MenuRow(stringResource(Res.string.target_weight), { close(); onWeigh() }, icon = StriveIcons.Lift)
                         for ((word, by) in moves) MenuRow(word, { close(); onEdit { step(e.key, by) } },
                             icon = if (by < 0) StriveIcons.ArrowUp else StriveIcons.ArrowDown)

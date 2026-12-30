@@ -19,6 +19,10 @@ internal fun estimatedMinutes(exercises: List<PlannedExercise>, default: Int): I
     return (seconds + 299) / 300 * 5
 }
 
+/** Whether this block rests after the [set] of its [exercise], as in the workout: the set is the last of its round, and another round follows. */
+internal fun List<PlannedExercise>.restsAfter(exercise: Int, set: Int): Boolean =
+    drop(exercise + 1).none { set in it.sets.indices } && any { set + 1 in it.sets.indices }
+
 /** An exercise's targets in one line's parts. [sets] counts working and failure sets, [failure] their numbers; ranges run over all of them. */
 internal data class TargetLine(
     val warmups: Int, val weight: ClosedRange<Double>?, val sets: Int, val reps: IntRange?, val metres: ClosedRange<Double>?, val seconds: IntRange?,
