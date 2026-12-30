@@ -157,6 +157,28 @@ class TemplateDraftTest {
     }
 
     @Test
+    fun aSetThatStopsBeingAWorkingOneLosesTheTargetWeight() {
+        val sets = List(2) { PlannedSet(reps = 8..10, weight = 80.0) }
+        for (kind in listOf(SetKind.Warmup, SetKind.Drop))
+            assertEquals(listOf(PlannedSet(kind, reps = 8..10), sets[1]), sets.withKind(0, kind), "$kind")
+    }
+
+    @Test
+    fun aSetThatBecomesAWorkingOneTakesTheTargetWeight() {
+        val sets = listOf(PlannedSet(SetKind.Warmup), PlannedSet(SetKind.Drop, weight = 40.0), PlannedSet(weight = 80.0))
+        assertEquals(listOf(PlannedSet(weight = 80.0), sets[1], sets[2]), sets.withKind(0, SetKind.Normal))
+        assertEquals(listOf(sets[0], PlannedSet(SetKind.Failure, weight = 80.0), sets[2]), sets.withKind(1, SetKind.Failure))
+        assertEquals(listOf(null, null), sets.take(2).withKind(1, SetKind.Normal).map { it.weight })
+    }
+
+    @Test
+    fun aTypeThatChangesNothingForTheWeightLeavesIt() {
+        val sets = listOf(PlannedSet(weight = 80.0), PlannedSet(weight = 85.0), PlannedSet(SetKind.Warmup, weight = 40.0))
+        assertEquals(listOf(sets[0], PlannedSet(SetKind.Failure, weight = 85.0), sets[2]), sets.withKind(1, SetKind.Failure))
+        assertEquals(listOf(sets[0], sets[1], PlannedSet(SetKind.Drop, weight = 40.0)), sets.withKind(2, SetKind.Drop))
+    }
+
+    @Test
     fun aTemplateNeedsANameAndAnExercise() {
         assertTrue(draft(null).ready)
         assertFalse(draft(null).copy(name = " ").ready)

@@ -164,9 +164,8 @@ internal fun EditorExercise(
                         }),
                     Arrangement.spacedBy(space.s8), Alignment.CenterVertically,
                 ) {
-                    SetBadge(badges[i], set.kind, numberAsWorking(kinds, i), { kind ->
-                        onEdit { sets(e.key) { it.mapIndexed { j, s -> if (j == i) s.copy(kind = kind) else s } } }
-                    }, guard = { open -> guard { focus.clearFocus(); open() } })
+                    SetBadge(badges[i], set.kind, numberAsWorking(kinds, i), { kind -> onEdit { sets(e.key) { it.withKind(i, kind) } } },
+                        guard = { open -> guard { focus.clearFocus(); open() } })
                     Text(previousOf(kinds, i, last)?.let { setText(it, exercise.type, swedish) } ?: "–", Modifier.weight(1f),
                         color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.css(), maxLines = 1,
                         overflow = TextOverflow.Ellipsis)

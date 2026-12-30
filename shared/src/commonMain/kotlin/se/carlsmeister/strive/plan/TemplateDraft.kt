@@ -3,6 +3,7 @@ package se.carlsmeister.strive.plan
 import se.carlsmeister.strive.data.Exercise
 import se.carlsmeister.strive.data.PlannedExercise
 import se.carlsmeister.strive.data.PlannedSet
+import se.carlsmeister.strive.data.SetKind
 import se.carlsmeister.strive.data.Slot
 import se.carlsmeister.strive.data.Template
 import se.carlsmeister.strive.data.TemplateExercise
@@ -99,6 +100,15 @@ private fun PlannedSet.with(aim: Aim, from: PlannedSet): PlannedSet = when (aim)
     Aim.Seconds -> copy(seconds = from.seconds)
     Aim.Rest -> copy(rest = from.rest)
     Aim.Weight -> copy(weight = from.weight)
+}
+
+/** The set at [index] as a [kind]. Only working and failure sets have the target weight: one that becomes such a set takes it, one that stops loses its. */
+internal fun List<PlannedSet>.withKind(index: Int, kind: SetKind): List<PlannedSet> = mapIndexed { i, s ->
+    when {
+        i != index -> s
+        kind.numbered == s.kind.numbered -> s.copy(kind = kind)
+        else -> s.copy(kind = kind, weight = if (kind.numbered) firstOrNull { it.kind.numbered }?.weight else null)
+    }
 }
 
 /** Working and failure sets take [weight]; null clears every set's. */
