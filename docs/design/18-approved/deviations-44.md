@@ -10,18 +10,18 @@ into `/tmp/strive-board-shots`; `python3 tools/compare.py <ID>` renders the boar
 were shot again with part 2's ⋯ on them, and that added no difference. No phone check is reported, and Android is not checked. What a
 shot cannot show, such as motion and a longer note, is read from the code and `motion.json`. A difference under 1 pt is not listed.
 
-**#61 built the template editor, and this list was changed for it on 2026-12-30, from the code.** Five lines on what waited for the editor are
-gone, and the lines on PL-01-notmpl's title and on Plan with every template archived are rewritten. PL-01-saved, PL-01-notmpl, PL-03-menu,
-PL-03-delete, PL-03-archived and PL-04 have changed and have not been shot since. SH-04-none, one of part 2's ten, was not built on
-2026-12-29: its shot showed Start's two bubbles. It is built now and not compared, and its lines are in deviations-61.
+**#61 built the template editor, and the boards it changed were shot and compared again on 2026-12-30:** PL-01-saved, PL-01-notmpl, PL-03-menu,
+PL-03-delete, PL-03-archived and PL-04. Five lines on what waited for the editor are gone, and so is the one on PL-01-notmpl's title, which
+now sits 0.7 pt from the board's. The line on Plan with every template archived is rewritten from the code. SH-04-none, one of part 2's
+ten, was not built on 2026-12-29: its shot showed Start's two bubbles. It is built and compared since, and its lines are in deviations-61.
 
 **Remaining differences per board,** the same in dark-HC and dark but for WO-22's glass, which is dark's alone. A board counts the lines
 below that name it, those of its whole kind ("all") included where it draws the element. "Not a difference", motion, and lines whose board
-is "None" are not counted. 52 in all, counted from the table on 2026-12-30: 29 on part 1's boards and 23 on part 2's. Before #61 they were 61.
+is "None" are not counted. 51 in all, counted from the table on 2026-12-30: 28 on part 1's boards and 23 on part 2's. Before #61 they were 61.
 
 | Boards | Remaining differences |
 |---|---|
-| PL-01 | saved 7 · notmpl 3 |
+| PL-01 | saved 7 · notmpl 2 |
 | PL-04 | pusha 3 · pulla 1 · never 4 |
 | WO-02 | s1 1 · benA 2 · pulla 2 |
 | WO-21, WO-23 | 21-empty 0 · 23-summary 3 · 23-edit 3 |
@@ -46,7 +46,6 @@ where the Home placeholder's button shows through), and, on the WO-02 boards, th
 
 | Board | Element | Difference | Reason | Owner |
 |---|---|---|---|---|
-| PL-01-notmpl | The large title | "Plan" sat 2.3 pt higher (74.7–99.0 against 77.0–101.3) on 2026-12-29, with no button in its row. The + is there since, 44 pt tall as on the board, and the title has not been measured again | The board's ⋯ and + make the title's row taller | #61 |
 | PL-01, all | The week and the programme | No week card, day card, or ⋯ in the title and the bar. All templates stand in one row, newest first. The boards order them by the programme and have a second row, "Outside the programme", with Workout 9 Nov and Armar | Programmes are not built | #47 |
 | PL-01-notmpl | The first-use card's glyph and padding | A glyph of 44 pt and padding of 32 and 16. The board has 32, and 24 and 20 | The shared `EmptyState` (`ui/Cards.kt`), which follows the CSS's `.empty` | #44, by design |
 | PL-01, all | Exercise library's second line | "558 exercises". The boards say 553 | The library has 558 | Not a difference |

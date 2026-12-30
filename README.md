@@ -43,8 +43,8 @@ a template, start one from Start, and update it after a workout that differs fro
 simulator and compared on 2026-12-29 (`docs/design/18-approved/deviations-44.md`). No phone check is reported yet, and
 nothing of it has been checked on Android.
 The template editor is built (#61): make a template by hand from Plan or Start, or change one, with ranges of reps and RIR, set types,
-rests, cues, a target weight, supersets and reordering by drag. Its flow and shot tests are compiled and have not run. No board of it is compared yet
-(`docs/design/18-approved/deviations-61.md`), and it is not checked on a phone or on Android.
+rests, cues, a target weight, supersets and reordering by drag. Its 12 boards were shot in the simulator and compared on 2026-12-30
+(`docs/design/18-approved/deviations-61.md`). It is not checked on a phone or on Android.
 Not yet: the buttons in the expanded Dynamic Island and the lock screen for a workout open without rest
 (#97, part 2), hints, records, programmes, runs, and the
 export of runs, CSV and GPX (#70, part 2). Home and You remain placeholders. Plan has its templates and leads to
