@@ -97,8 +97,8 @@ internal interface Exercises {
 
     /**
      * False, with nothing changed, when no exercise has the [id], when the name is taken as [create] says, or when the exercise has sets
-     * and the type differs, or per side does for a time exercise. A change to anything but mark, alternative and note ends the seed's
-     * corrections to it (ADR 0015).
+     * and the type differs, or per side does for a time exercise. A change to anything but mark, alternative, note, step, bar and unit ends
+     * the seed's corrections to it (ADR 0015, ADR 0017).
      */
     suspend fun update(id: Long, draft: ExerciseDraft, swedish: Boolean): Boolean
 
@@ -116,6 +116,10 @@ internal interface Exercises {
     /** The sticky note, shown every time the exercise is done (Q15). */
     suspend fun setNote(id: Long, note: String)
 
+    /**
+     * A step or bar that differs from the stored one is Carl's from then on, and no seed writes over it; a missing step counts as 2.5
+     * (ADR 0017).
+     */
     suspend fun setSettings(id: Long, step: Double?, bar: Double?, unit: WeightUnit?)
 }
 
@@ -169,11 +173,20 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
             val rereads = new.type != old.type || (new.type == ExerciseType.Time && new.perSide != old.perSide)
             if (taken(draft.name, id) || (rereads && usageOf(id).executeAsOne().sets > 0)) return@transactionWithResult false
             save(new)
-            // Compared with an untouched form, not with the row: the form shows a missing step as 2.5.
+            // Compared with an untouched form, not with the row: saving drops a step or bar the type has no use for.
             val untouched = old.with(old.draft(swedish), swedish)
-            if (new != untouched.copy(mark = new.mark, alternativeId = new.alternativeId, note = new.note)) queries.setEdited(id)
+            keepOwn(untouched, new.step, new.bar)
+            val kept = untouched.copy(mark = new.mark, alternativeId = new.alternativeId, note = new.note, step = new.step, bar = new.bar,
+                unit = new.unit)
+            if (new != kept) queries.setEdited(id)
             true
         }
+    }
+
+    /** Makes the step and bar that differ from what the exercise [was] Carl's own; a missing step counts as the 2.5 every screen shows for it. */
+    private fun keepOwn(was: Exercise, step: Double?, bar: Double?) {
+        if ((step ?: 2.5) != (was.step ?: 2.5)) queries.setOwnStep(was.id)
+        if (bar != was.bar) queries.setOwnBar(was.id)
     }
 
     // In Kotlin: SQLite folds the capitals of ASCII only, not of å, ä and ö.
@@ -212,10 +225,16 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
     }
 
     override suspend fun setSettings(id: Long, step: Double?, bar: Double?, unit: WeightUnit?) {
-        withContext(io) { queries.setSettings(step, bar, unit?.key, id) }
+        withContext(io) {
+            database.transaction {
+                val old = queries.byId(id, ::exercise).executeAsOneOrNull() ?: return@transaction
+                keepOwn(old, step, bar)
+                queries.setSettings(step, bar, unit?.key, id)
+            }
+        }
     }
 
-    suspend fun seed(rows: List<SeedExercise>) = withContext(io) {
+    suspend fun seed(rows: List<SeedExercise>, releaseEdited: Boolean = false) = withContext(io) {
         database.transaction {
             val seeded = queries.seedNames().executeAsList().toSet()
             val taken = queries.names().executeAsList().map { it.name }
@@ -226,10 +245,29 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
                     queries.insertSeed(r.name, r.aliases, r.primaryMuscle, secondary, r.pattern, r.equipment, r.type, r.perSide, r.step,
                         r.bar, r.category, r.stepsEn, r.tipsEn, r.stepsSv, r.tipsSv)
                 }
-                queries.updateSeed(r.aliases, r.primaryMuscle, secondary, r.pattern, r.equipment, r.type, r.perSide, r.step, r.bar,
-                    r.category, r.stepsEn, r.tipsEn, r.stepsSv, r.tipsSv, r.name)
+                if (releaseEdited) release(r)
+                queries.updateSeed(r.aliases, r.primaryMuscle, secondary, r.pattern, r.equipment, r.type, r.perSide, r.category, r.stepsEn,
+                    r.tipsEn, r.stepsSv, r.tipsSv, r.name)
+                queries.updateSeedStep(r.step, r.name)
+                queries.updateSeedBar(r.bar, r.name)
             }
         }
+    }
+
+    /**
+     * Before version 10 a changed step, bar or unit set edited too. An edited exercise that differs from the seed in nothing else takes
+     * corrections again, and the step and bar that differ are Carl's; any other stays edited (ADR 0017).
+     */
+    private fun release(r: SeedExercise) {
+        val e = queries.editedSeed(r.name, ::exercise).executeAsOneOrNull() ?: return
+        val seeded = exercise(
+            e.id, r.name, r.aliases, r.primaryMuscle, r.secondaryMuscles.joinToString(","), r.pattern, r.equipment, r.type, r.perSide, r.step,
+            r.bar, r.category, r.stepsEn, r.tipsEn, r.stepsSv, r.tipsSv, e.mark?.name, e.note, false, e.archived, e.unit?.key, r.name,
+            e.alternativeId, false, false,
+        )
+        if (e.copy(step = r.step, bar = r.bar) != seeded) return
+        queries.clearEdited(e.id)
+        keepOwn(seeded, e.step, e.bar)
     }
 
     @Suppress("LongParameterList")
@@ -238,6 +276,7 @@ internal class SqlExercises(private val database: StriveDatabase, private val io
         perSide: Boolean, step: Double?, bar: Double?, category: String, stepsEn: String, tipsEn: String, stepsSv: String,
         tipsSv: String, mark: String?, note: String?, @Suppress("UNUSED_PARAMETER") edited: Boolean,
         archived: Boolean, unit: String?, @Suppress("UNUSED_PARAMETER") seedName: String?, alternativeId: Long?,
+        @Suppress("UNUSED_PARAMETER") ownStep: Boolean, @Suppress("UNUSED_PARAMETER") ownBar: Boolean,
     ) = Exercise(
         id, name, aliases.split("|").map { it.trim() }.filter { it.isNotEmpty() }, Muscle.of(primary),
         secondary.split(",").filter { it.isNotEmpty() }.map(Muscle::of), pattern, equipment, ExerciseType.of(type), perSide, step, bar,
@@ -252,7 +291,8 @@ private val json = Json { ignoreUnknownKeys = true }
 internal suspend fun seedExercises(seedJson: String, version: Int, exercises: SqlExercises, settings: Settings) {
     val taken = settings.get(SEED_VERSION).first()?.toIntOrNull() ?: 0
     if (taken >= version) return
-    exercises.seed(json.decodeFromString<List<SeedExercise>>(seedJson))
+    // Seed 5 is the first one shipped with version 10.
+    exercises.seed(json.decodeFromString<List<SeedExercise>>(seedJson), releaseEdited = taken < 5)
     settings.put(SEED_VERSION, version.toString())
 }
 

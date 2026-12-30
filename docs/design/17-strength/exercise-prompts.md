@@ -6640,3 +6640,63 @@ End position: Elbows bent with the upper arms about horizontal and the hips lowe
 Primary muscles (saturated red): triceps brachii.
 Secondary muscles (light red): anterior deltoid, pectoralis major.
 ```
+
+## Wall Balls
+
+```
+Exercise: Wall Balls.
+Equipment: black medicine ball and a plain wall.
+View: side, chosen so the primary muscles face the viewer.
+Start position: in a deep squat facing the wall, thighs parallel to the floor, holding the ball at the chest
+End position: standing tall with hips and knees extended and arms overhead, the ball just released towards the wall
+Primary muscles (saturated red): quadriceps femoris, gluteus maximus, deltoid.
+Secondary muscles (light red): triceps brachii, rectus abdominis.
+```
+
+## Sandbag Lunges
+
+```
+Exercise: Sandbag Lunges.
+Equipment: black sandbag.
+View: side, chosen so the primary muscles face the viewer.
+Start position: standing tall with the sandbag across the upper back, both hands holding it
+End position: in a long lunge with the front thigh parallel to the floor, the back knee just above it and the torso upright
+Primary muscles (saturated red): quadriceps femoris.
+Secondary muscles (light red): gluteus maximus, biceps femoris, rectus abdominis.
+```
+
+## Burpee Broad Jump
+
+```
+Exercise: Burpee Broad Jump.
+Equipment: none.
+View: side, chosen so the primary muscles face the viewer.
+Start position: lying with the chest on the floor, hands beside the chest and toes on the floor
+End position: in the air in a long forward jump from both feet, arms swung forward and knees bent for the landing
+Primary muscles (saturated red): quadriceps femoris, gluteus maximus, pectoralis major.
+Secondary muscles (light red): triceps brachii, deltoid.
+```
+
+## Sled Pull
+
+```
+Exercise: Sled Pull.
+Equipment: weight sled loaded with black plates and a long rope on a gym turf strip.
+View: side, chosen so the primary muscles face the viewer.
+Start position: standing facing the sled with knees bent, hips back and a flat back, holding the taut rope with straight arms
+End position: leaning back slightly with the rope pulled to the waist and elbows behind the torso, the sled closer
+Primary muscles (saturated red): latissimus dorsi, rhomboids, trapezius.
+Secondary muscles (light red): biceps brachii, brachioradialis, biceps femoris.
+```
+
+## Rowing Machine
+
+```
+Exercise: Rowing Machine.
+Equipment: indoor rowing machine.
+View: side, chosen so the primary muscles face the viewer.
+Start position: seated forward on the sliding seat with knees bent and shins upright, arms straight and both hands on the handle
+End position: legs straight and torso leaning back slightly, the handle pulled to the lower ribs with elbows behind the torso
+Primary muscles (saturated red): quadriceps femoris, latissimus dorsi, gluteus maximus.
+Secondary muscles (light red): rhomboids, biceps femoris, biceps brachii.
+```

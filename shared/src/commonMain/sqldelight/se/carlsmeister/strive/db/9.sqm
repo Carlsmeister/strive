@@ -1,0 +1,6 @@
+import kotlin.Boolean;
+
+-- Version 9 to 10: Carl's own step and bar, apart from the other fields (#40, ADR 0017). Which of them he had changed is not known here:
+-- the next seed finds out (SqlExercises.release).
+ALTER TABLE exercise ADD COLUMN own_step INTEGER AS Boolean NOT NULL DEFAULT 0;
+ALTER TABLE exercise ADD COLUMN own_bar INTEGER AS Boolean NOT NULL DEFAULT 0;

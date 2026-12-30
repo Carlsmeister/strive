@@ -7,8 +7,11 @@ import app.cash.sqldelight.db.SqlSchema
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
 import se.carlsmeister.strive.db.StriveDatabase
+import se.carlsmeister.strive.export.striveJson
 import se.carlsmeister.strive.fixture.SampleData
+import se.carlsmeister.strive.fixture.exerciseSeed
 import se.carlsmeister.strive.workout.wallClock
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -76,13 +79,19 @@ internal suspend fun AppHost.log() = graph!!.settings.get("log").first()
 private fun StriveDatabase.benchPress(muscle: String = "chest", type: String = "weight_reps") =
     exerciseQueries.insertSeed("Bench Press BB", "", muscle, "", "Horisontell press", "Skivstång", type, false, 2.5, 20.0, "strength", "", "", "", "")
 
-/** A version-5 file, by [downgradeTo], with one finished workout, "Old", on Bench Press BB. */
+/**
+ * A version-5 file, by [downgradeTo], with today's exercises stored as seed 2, one finished workout, "Old", on Bench Press BB, and that
+ * exercise's step and Squat BB's bar changed as the settings sheet did before version 10.
+ */
 internal suspend fun olderLog(): ByteArray = fileOf { driver ->
     val database = StriveDatabase(driver)
-    database.benchPress()
+    val exercises = SqlExercises(database)
+    seedExercises(exerciseSeed(), 2, exercises, SqlSettings(database))
+    driver.execute(null, "UPDATE exercise SET step = 1.25, edited = 1 WHERE name = 'Bench Press BB'", 0)
+    driver.execute(null, "UPDATE exercise SET bar = NULL, edited = 1 WHERE name = 'Squat BB'", 0)
     val sessions = SqlSessions(database)
     val id = sessions.start("Old", 0)
-    sessions.add(id, listOf(SqlExercises(database).all().first().single().id))
+    sessions.add(id, listOf(exercises.all().first().first { it.name == "Bench Press BB" }.id))
     val set = sessions.workout(id).first()!!.exercises.single().sets.single()
     sessions.saveSet(set.copy(weight = 80.0, reps = 8, done = true))
     sessions.finish(id, Finish.WithoutThem, 1)
@@ -93,10 +102,10 @@ internal suspend fun olderLog(): ByteArray = fileOf { driver ->
  * What a person has in the app: the open workout, the finished ones, the templates, every exercise with its note and mark, and the
  * settings: the unit, plates and bars.
  */
-internal suspend fun AppHost.all() = graph!!.let {
-    listOf(it.sessions.open().first(), it.sessions.history().first(), it.templates.all().first(), it.exercises.all().first(),
-        it.settings.get(UNIT_KEY).first(), it.settings.plates(WeightUnit.Lb).first(), it.settings.bars(WeightUnit.Lb).first())
-}
+internal suspend fun AppGraph.all() = listOf(sessions.open().first(), sessions.history().first(), templates.all().first(),
+    exercises.all().first(), settings.get(UNIT_KEY).first(), settings.plates(WeightUnit.Lb).first(), settings.bars(WeightUnit.Lb).first())
+
+internal suspend fun AppHost.all() = graph!!.all()
 
 /** Puts the sample data and three settings in the app. */
 internal suspend fun AppHost.fill() {
@@ -191,8 +200,45 @@ class RestoreTest {
         assertEquals(listOf(0, 0, 0, StriveDatabase.Schema.version.toInt()), version.map { it.toInt() })
         host.confirm()
         host.swap()
-        assertEquals(listOf("Old"), host.graph!!.sessions.history().first().map { it.name })
-        assertNull(host.graph!!.exercises.all().first().single().unit)
+        val graph = host.graph!!
+        assertEquals(listOf("Old"), graph.sessions.history().first().map { it.name })
+        assertTrue(graph.exercises.all().first().all { it.unit == null })
+        // The seed the app takes as it shows the restored log.
+        seedExercises(exerciseSeed(), EXERCISE_SEED, graph.exercises as SqlExercises, graph.settings)
+        val rows = graph.alone { StriveDatabase(it).exerciseQueries.library().executeAsList() }
+        fun settings(name: String) = rows.first { it.name == name }.run { listOf(step, bar, own_step, own_bar, edited) }
+        assertEquals(listOf<Any?>(1.25, 20.0, true, false, false), settings("Bench Press BB"))
+        assertEquals(listOf<Any?>(2.5, null, false, true, false), settings("Squat BB"))
+        host.shut()
+    }
+
+    @Test
+    fun aVersionNineBackupReadsAndExportsTheSame() = runTest {
+        suspend fun AppGraph.exported() = striveJson(sessions.history().first(), WeightUnit.Kg, TimeZone.of("Europe/Stockholm"))
+        lateinit var before: Pair<List<Any?>, String>
+        val backup = fileOf { driver ->
+            val graph = AppGraph(driver)
+            SampleData.load(graph)
+            val bench = graph.exercises.all().first().first { it.name == "Bench Press BB" }.id
+            graph.exercises.setSettings(bench, 1.25, null, WeightUnit.Lb)
+            graph.settings.put(SEED_VERSION, "4")
+            before = graph.all() to graph.exported()
+            graph.stop()
+            driver.execute(null, "UPDATE exercise SET edited = 1 WHERE id = $bench", 0)
+            driver.downgradeTo(9)
+        }
+        val host = AppHost(files)
+        suspend fun seedUp() = host.graph!!.let { seedExercises(exerciseSeed(), EXERCISE_SEED, it.exercises as SqlExercises, it.settings) }
+        seedUp() // the log on the phone has taken the seed already
+        host.restore(backup)
+        val graph = host.graph!!
+        assertEquals(before, graph.all() to graph.exported())
+        // The seed the app takes as it shows the restored log.
+        seedUp()
+        assertEquals(before, graph.all() to graph.exported())
+        assertEquals(0L, graph.alone { d ->
+            d.executeQuery(null, "SELECT SUM(edited) FROM exercise", { it.next(); QueryResult.Value(it.getLong(0)) }, 0).value
+        })
         host.shut()
     }
 

@@ -15,12 +15,15 @@ internal expect fun deleteFileDatabase(name: String)
 /** The folder [fileDriver] opens its databases in. */
 internal expect fun testFiles(): DatabaseFiles
 
-/** Turns a file with today's schema into one of [version], 5 to 8, by taking away what later migrations add, so that they run on it. */
+/** Turns a file with today's schema into one of [version], 5 to 9, by taking away what later migrations add, so that they run on it. */
 internal fun SqlDriver.downgradeTo(version: Int) {
-    listOf("template_set", "template_exercise", "template").forEach { execute(null, "DROP TABLE $it", 0) }
-    execute(null, "ALTER TABLE session DROP COLUMN template_id", 0)
-    execute(null, "ALTER TABLE session_exercise DROP COLUMN cue", 0)
-    listOf("reps_min", "reps_max", "rir_min", "rir_max").forEach { execute(null, "ALTER TABLE workout_set DROP COLUMN $it", 0) }
+    listOf("own_step", "own_bar").forEach { execute(null, "ALTER TABLE exercise DROP COLUMN $it", 0) }
+    if (version < 9) {
+        listOf("template_set", "template_exercise", "template").forEach { execute(null, "DROP TABLE $it", 0) }
+        execute(null, "ALTER TABLE session DROP COLUMN template_id", 0)
+        execute(null, "ALTER TABLE session_exercise DROP COLUMN cue", 0)
+        listOf("reps_min", "reps_max", "rir_min", "rir_max").forEach { execute(null, "ALTER TABLE workout_set DROP COLUMN $it", 0) }
+    }
     if (version < 8) {
         execute(null, "DROP TABLE deleted_seed", 0)
         execute(null, "ALTER TABLE exercise DROP COLUMN alternative_id", 0)
