@@ -9,6 +9,7 @@ import org.jetbrains.compose.resources.stringResource
 import se.carlsmeister.strive.data.TemplateExercise
 import se.carlsmeister.strive.data.WeightUnit
 import se.carlsmeister.strive.data.WorkoutSet
+import se.carlsmeister.strive.theme.TextSizeUpTo
 import se.carlsmeister.strive.ui.ActionButton
 import se.carlsmeister.strive.ui.ActionKind
 import se.carlsmeister.strive.ui.ButtonRow
@@ -44,13 +45,13 @@ internal fun TemplateExercise.kinds(): List<WorkoutSet> = plan.sets.map { Workou
 
 /**
  * The keypad's panel (PL-06) on [e]'s set and value in [typing]. [onType] gets each key as a change to the field, [onFill] is Same for the
- * rest, and [onOpen] moves the keypad to the set and value Next goes to.
+ * rest, and [onOpen] moves the keypad to the set and value Next goes to. Its text grows to twice its size at most, as the workout's dock's.
  */
 @Composable
 internal fun RangeDock(
     e: TemplateExercise, typing: Typing, defaultUnit: WeightUnit, haze: HazeState, onType: (Aim.(Field) -> Field) -> Unit, onFill: () -> Unit,
     onOpen: (Int, Aim) -> Unit, onClose: () -> Unit,
-) {
+) = TextSizeUpTo(2f) {
     val (_, set, aim) = typing
     val sets = e.plan.sets
     val word = when (aim) {
