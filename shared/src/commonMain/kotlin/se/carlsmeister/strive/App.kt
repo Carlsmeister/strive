@@ -431,12 +431,13 @@ fun App(graph: AppGraph, opening: Boolean = false, onOpened: () -> Unit = {}) = 
                     }
                     is PickForTemplate -> NavEntry(route, metadata = rise(reduceMotion)) {
                         Page {
-                            // Closed before the read, as the workout's picker above.
+                            // Closed after the read, in one step with the draft's change: Done, reached in between, would save without the picks. A
+                            // second tap finds the picker gone.
                             fun add(ids: List<Long>, superset: Boolean) {
-                                if (root.last() != route) return
-                                root.pop()
                                 scope.launch {
                                     val library = graph.exercises.library().first().associateBy { it.id }
+                                    if (root.last() != route) return@launch
+                                    root.pop()
                                     route.editor.draft = route.editor.draft.add(ids.mapNotNull(library::get), superset)
                                 }
                             }
