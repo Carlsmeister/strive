@@ -24,7 +24,7 @@ included.
 - **A table of his values.** Keeps both, and every query that reads a step or bar has to join it.
 - **One flag for all.** One column less, but a bar picked in a workout then freezes the step too.
 
-**Exercises edited before version 10**
+**Exercises edited before version 10 of the database (`9.sqm`)**
 
 - **Leave them edited.** No code, but it shuts out the exercises whose settings he has changed.
 - **Release those that differ from the seed in nothing but settings.** Few lines, and it has to guess
@@ -33,8 +33,10 @@ included.
 ## Decision
 
 **`exercise.own_step` and `exercise.own_bar` say that the value is Carl's, and no seed writes over
-it.** Each is set when the value saved differs from the one the exercise had, in the settings sheet,
-the dock or the form. A missing step counts as 2.5, which is what every screen shows for it.
+it.** In the settings sheet and the dock, each is set when the value saved differs from the stored one.
+In the form, it is set when the value differs from what saving the form untouched would store: that
+drops a step or bar the exercise's type has no use for, and the drop alone sets no flag. A missing step
+counts as 2.5, which is what every screen shows for it.
 
 **A changed step, bar or unit no longer sets `edited`.** In the form, a change to any other field but
 mark, alternative and note still does, and still ends every correction to that exercise.
@@ -54,7 +56,8 @@ changed.
 - **It happens once per log.** A restored backup that last took seed 4 or older goes through it as
   soon as the app shows the restored log.
 - **The comparison is with the seed bundled then.** An exercise whose other fields have been corrected
-  since he edited it stays edited, and a step or bar corrected since is kept as his.
+  since he edited it stays edited. In one that is released, where the seed has corrected a step or bar
+  since, the log's old value is kept as his.
 
 The code is `SqlExercises.seed`, `release`, `keepOwn`, `setSettings` and `update` in
 `data/Exercises.kt`, the queries in `Exercise.sq`, and `9.sqm`.
@@ -66,8 +69,8 @@ The code is `SqlExercises.seed`, `release`, `keepOwn`, `setSettings` and `update
   the default".
 - **An exercise edited under an older seed can keep that seed's step or bar as if it were his.** Seed 3
   corrected the EZ bar from 10 to 7.5 kg on eight exercises, so one of them whose step he changed before
-  that keeps 10 as his own bar until he sets it once in the settings sheet. Whether his log has such an
-  exercise is not checked.
+  that keeps 10 as his own bar until he picks another bar. Whether his log has such an exercise is not
+  checked.
 - **A value he set before version 10 that the releasing seed also has is not known to be his,** so a
   later seed can correct it.
 - **The check before a restore covers both columns,** since it reads every exercise through `library`
